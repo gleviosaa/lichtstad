@@ -52,6 +52,8 @@ export const G = {
   uWet: u(0),
   /** counts frames when the picture is built over time, else 0 */ uFrame: u(0), /** map of what stands overhead (overhead.ts): texture, and centre x, z, 1/extent, on */ uOverTex: u<any>(null), uOver: u(new THREE.Vector4(0, 0, 1 / 512, 0)), /** 0 low .. 3 ultra */ uShQ: u(2),
   uGlow: u(1),
+  /** drifting mist: patches in fog, low layer over water and meadows, how far the wind has carried it (x, z); and where wet ground lies (32 m cells) */ uMist: u(new THREE.Vector4(0, 0, 0, 0)), uMistMap: u<any>(null), /** dipped headlights in the air: place, direction and strength */ uBeamP: u(Array.from({ length: 6 }, () => new THREE.Vector4())), uBeamD: u(Array.from({ length: 6 }, () => new THREE.Vector3())), uBeamN: u(0),
+  /** how many of the finer effects are on: 0 none .. 3 all (quality.ts, lowered by the tuner) */ uFx: u(2), /** time of day in hours */ uHour: u(12), /** light out of shop windows (spill.ts): picture, and centre x, z, 1/extent, on */ uSpillTex: u<any>(null), uSpill: u(new THREE.Vector4(0, 0, 1 / 256, 0)),
   // closed rooms below the city: no sun, no sky, only their own lamps (the first one throws shadows)
   uIn: u(0), uInN: u(0), uInP: u(Array.from({ length: 14 }, () => new THREE.Vector4())), uInC: u(Array.from({ length: 14 }, () => new THREE.Vector3())), uInA: u(new THREE.Vector3()), uInCube: u<any>(null), uInK: u(new THREE.Vector4(20, 0, 0.012, 0)),
   uDepthTex: u<any>(null), uResV: u(new THREE.Vector2(1, 1)), uNFv: u(new THREE.Vector2(0.15, 5000)),

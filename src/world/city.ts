@@ -11,6 +11,8 @@ import { CLOTH, dress, freePlates, K, plateMesh, solidGeo } from './street';
 import { GH, GW } from './heightfield';
 import { Hedges } from './foliage';
 import type { Loader } from './loader';
+import type { Spill } from '../render/spill';
+import type { Doorsteps } from './doorstep';
 import type { Physics } from '../game/physics';
 import type { Pipeline } from '../render/pipeline';
 
@@ -19,7 +21,7 @@ const NEAR = 620, DROP = 860, ONEAR = 300, ODROP = 460, CNEAR = 110;
 export const archGeo = (a: any, x: number, y: number, z: number) => { const g = new THREE.BufferGeometry(); void x; void y; void z; g.setAttribute('position', new THREE.BufferAttribute(a.p, 3)); const ib = new THREE.InterleavedBuffer(a.n, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true)); g.setAttribute('aUv', new THREE.BufferAttribute(a.u, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(a.c, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(a.m, 4)); g.setIndex(new THREE.BufferAttribute(a.i, 1)); g.computeBoundingSphere(); return g; };
 /** Streams the real city: detailed facades near the camera, extruded sheets to the horizon, street furniture and collision around the player. */
 export class City {
-  group = new THREE.Group(); hedges = new Hedges(); props = furniture(); private bIx = new Set<string>(); private oIx = new Set<string>(); private tiles = new Map<number, Tile>(); private on: THREE.DataTexture; far: THREE.Mesh[] = []; private pl = new THREE.Vector3(); private camP = new THREE.Vector3(); shadows: Pipeline['shadows'] | null = null; tris = 0;
+  group = new THREE.Group(); hedges = new Hedges(); props = furniture(); private bIx = new Set<string>(); private oIx = new Set<string>(); private tiles = new Map<number, Tile>(); private on: THREE.DataTexture; far: THREE.Mesh[] = []; private pl = new THREE.Vector3(); private camP = new THREE.Vector3(); shadows: Pipeline['shadows'] | null = null; /** collects the shop fronts of loaded tiles */ spill: Spill | null = null; /** bins, pots and hedges beside the front doors */ steps: Doorsteps | null = null; tris = 0;
   constructor(private ld: Loader, private ph: Physics) {
     this.on = new THREE.DataTexture(new Uint8Array(NX * NZ), NX, NZ, THREE.RedFormat, THREE.UnsignedByteType); this.on.minFilter = this.on.magFilter = THREE.NearestFilter; this.on.needsUpdate = true; G.uTileOn.value = this.on; for (const p of this.props) this.group.add(p.f.group); this.group.add(this.hedges.group);
   }
@@ -44,9 +46,10 @@ export class City {
     const s = `${t.k % NX}_${Math.floor(t.k / NX)}`; if (!this.bIx.has(s)) { t.st = 2; return; } t.st = 1; const r = await this.ld.run({ k: 'bld', url: `world/b/${s}.bin`, x: t.x, z: t.z }, this.pr(t)); if (Math.min(this.dist(t, this.camP), this.dist(t, this.pl)) > DROP) { t.st = 0; return; } openHall(r, t.x, t.z);
     const g = new THREE.BufferGeometry(); const ib = new THREE.InterleavedBuffer(r.pos, 4); g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('aK', new THREE.InterleavedBufferAttribute(ib, 1, 3)); const nb = new THREE.InterleavedBuffer(r.nrm, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(nb, 3, 0, true)); g.setAttribute('aSeed', new THREE.InterleavedBufferAttribute(nb, 1, 3, true)); g.setAttribute('aW', new THREE.BufferAttribute(r.uv, 4)); g.setAttribute('aC', new THREE.BufferAttribute(r.col, 4, true)); g.setIndex(new THREE.BufferAttribute(r.idx, 1)); this.bounds(g, r);
     const m = new THREE.Mesh(g, facadeMat()); m.scale.setScalar(0.01); m.position.set(t.x, -YB, t.z); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.castShadow = true; (m as any).customShadow = facadeDepth(); m.name = 'buildings'; t.mesh = m; t.cut = [r.ni, r.nb, r.idx.length]; t.raw = { pos: r.pos, idx: r.idx.subarray(0, r.ni) }; // the added decoration stays out of the collision mesh
-    t.st = 3; this.tris += r.idx.length / 3; this.group.add(m); this.shadows?.add(m); this.on.image.data![t.k] = 255; this.on.needsUpdate = true;
+    t.st = 3; this.tris += r.idx.length / 3; this.group.add(m); this.shadows?.add(m); this.spill?.set(t.k, r.spill ?? null); this.steps?.set(t.k, r.spots ?? null); this.on.image.data![t.k] = 255; this.on.needsUpdate = true;
   }
-  private freeB(t: Tile) { if (t.cst === 1) return; const m = t.mesh!; this.tris -= m.geometry.index!.count / 3; this.group.remove(m); this.shadows?.remove(m); m.geometry.dispose(); t.mesh = undefined; t.raw = undefined; t.st = 0; t.cst = 0; this.ph.dropStatic('b' + t.k); this.on.image.data![t.k] = 0; this.on.needsUpdate = true; }
+  /** the houses and street furniture that are drawn now, by the name of their collision shape */ *solids(): Generator<[string, THREE.Mesh]> { for (const t of this.tiles.values()) if (t.mesh) yield ['b' + t.k, t.mesh]; }
+  private freeB(t: Tile) { if (t.cst === 1) return; const m = t.mesh!; this.tris -= m.geometry.index!.count / 3; this.group.remove(m); this.shadows?.remove(m); this.spill?.set(t.k, null); this.steps?.set(t.k, null); m.geometry.dispose(); t.mesh = undefined; t.raw = undefined; t.st = 0; t.cst = 0; this.ph.dropStatic('b' + t.k); this.on.image.data![t.k] = 0; this.on.needsUpdate = true; }
   private async loadC(t: Tile) { if (!t.raw) { t.cst = 2; return; } t.cst = 1; const r = await this.ld.run({ k: 'col', pos: t.raw.pos, idx: t.raw.idx.slice(), x: t.x, y: -YB, z: t.z }, -1); this.addBVH(r, 'b' + t.k); t.cst = 2; }
   private addBVH(r: any, tag: string) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3)); g.setIndex(new THREE.BufferAttribute(r.index, 1)); this.ph.addBVH(MeshBVH.deserialize({ version: 1, roots: r.roots, index: r.index } as any, g, { setIndex: false }), g, tag); }
   /** ground heights around a tile, for the worker that puts fences and furniture on it */

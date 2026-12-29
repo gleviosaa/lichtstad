@@ -70,7 +70,7 @@ vec2 xz=vWPos.xz;
 #else
  vec2 e=vec2(2.,0.); tN=normalize(vec3(groundH(xz-e.xy)-groundH(xz+e.xy),4.,groundH(xz-e.yx)-groundH(xz+e.yx))); int lay=gLayer(xz);
 #endif
-vec3 ae=texture(uAerial,wUV(xz)).rgb; ae=ae*ae*vec3(.40,.41,.36); float far=lay<0?1.:smoothstep(280.,520.,camD); vec3 cA=ae; float cR=.9,cO=1.; vec2 cN=vec2(0.); vec2 faceN=vec2(0.); float paved=0.;
+vec3 ae=texture(uAerial,wUV(xz)).rgb; ae=ae*ae*vec3(.40,.41,.36); float far=lay<0?1.:smoothstep(280.,520.,camD); vec3 cA=ae; float cR=.9,cO=1.; vec2 cN=vec2(0.); vec2 faceN=vec2(0.); float paved=0.; int gK=-1;
 if(far<.995){
   // every cell knows its material and the exact distance to the surveyed border, so edges stay ruler-straight
   vec2 p=gCell(xz)-.5; ivec2 c=ivec2(floor(p)); vec2 f=p-vec2(c); ivec4 K; vec4 Dd,An4,Mk,Bw=vec4((1.-f.x)*(1.-f.y),f.x*(1.-f.y),(1.-f.x)*f.y,f.x*f.y);
@@ -85,7 +85,7 @@ if(far<.995){
     kh=(is==11||is==12||is==13||is==16||is==23?.07:ih==3||ih==4?.05:.115)*smoothstep(.22,.34,vn2(xz*.085+17.))*(1.-.86*smoothstep(.1,.9,low)); vec3 vd=vWPos-cameraPosition; vec2 sh=-vd.xz*(kh/max(abs(vd.y),.05)); float sl=length(sh); sh*=min(1.,.42/max(sl,1e-4)); float d1=d0; if(camD<55.){ d1=sdfAt(xz+sh,lay,is); d1=mix(d0,d1,smoothstep(55.,35.,camD)); }
     float ds=d1>0.?d1:(d0>0.?d0:d0); if(d1<=0.&&d0>0.){ face=1.; fh=d0/max(d0-d1,1e-3); } bool top=d1>0.; int nx=top||face>.5?is:ih; if(nx!=ia){ ib=ia; float t=aa; aa=ab; ab=t; ia=nx; } I=ivec2(ia,ib); ed=face>.5?0.:abs(top?d1:d0); }
   bool soft=(I.x>=11&&I.x<=15||I.x>=21)&&(I.y>=11&&I.y<=15||I.y>=21); bool verge=(I.x>=8&&I.x<=15||I.x>=21)!=(I.y>=8&&I.y<=15||I.y>=21); float wd=max(soft?.30:verge?.05:.006,fp*.75);
-  gmat(I.x,aa*3.14159265,xz,mac,mes); vec3 A=mA; float H=mH,R=mR,O=mO; vec2 N2=mN; paved=I.x<=7?1.:0.;
+  gmat(I.x,aa*3.14159265,xz,mac,mes); vec3 A=mA; float H=mH,R=mR,O=mO; vec2 N2=mN; paved=I.x<=7?1.:0.; gK=I.x;
   if(I.y>=0&&ed<wd){ gmat(I.y,ab*3.14159265,xz,mac,mes); float t=.5+.5*clamp((ed+(H-mH)*(soft?.25:verge?.045:.0))/wd,-1.,1.); A=mix(mA,A,t); R=mix(mR,R,t); O=mix(mO,O,t); N2=mix(mN,N2,t); }
   // kerb stones, gutters, and the paint the orthophoto saw
   float ax=aa*3.14159265; vec2 al=vec2(cos(ax),sin(ax)); float lp=max(fp*.7,.0025);
@@ -123,6 +123,15 @@ if(paved>.06&&camD<88.){
   cO*=1.-mask*(.39*crack+.14*grime);
   cN+=mask*(.024+.065*age)*(1.-smoothstep(.006,.045,fp))*(h22(floor(xz*67.))-.5);
 }
+// Things that have been laid in, spilt or trodden onto the street. Each belongs to a cell of the world, so it lies in the same place for everyone; crossings and
+// painted signs are drawn on top of it.
+if(paved>.5&&camD<60.&&uFx>.5){
+  float kf=smoothstep(60.,38.,camD);
+  if(gK==7||gK==2){ // oil under parked cars; in the rain it shines and shows a little colour
+    vec2 cs=gK==7?vec2(2.7,3.1):vec2(9.,7.),mc=floor(xz/cs),mr=h22(mc+13.); if(h12(mc*3.1+2.)<(gK==7?.34:.16)){ vec2 o=xz-(mc+.25+.5*mr)*cs; float r=length(o*vec2(1.,.8+.5*mr.x))/(.16+.30*mr.y*mr.y)+(vn2(xz*11.)-.5)*.55+(vn2(xz*37.)-.5)*.2; float m=smoothstep(1.,.45,r)*kf; cA*=1.-.62*m; cR=mix(cR,.40,m*.7); float film=smoothstep(.35,.9,uWet)*smoothstep(1.35,.9,r)*smoothstep(.35,.8,r)*kf; cA+=(.5+.5*cos(6.28*(r*1.6+vec3(0.,.33,.67))))*film*.022; } }
+  if((gK==5||gK==6)&&camD<16.){ // trodden chewing gum, most of it where many people walk
+    vec2 mc=floor(xz/.36),mr=h22(mc+3.); float crowd=smoothstep(.45,.75,vn2(xz*.045+4.)); if(h12(mc+61.)<.03+.15*crowd){ vec2 o=xz-(mc+.15+.7*mr)*.36; float rr=.010+.014*mr.x,r=length(o*vec2(1.,.8+.4*mr.y))/rr+(vn2(xz*90.)-.5)*.3; float m=smoothstep(1.+fp/rr,.75,r)*smoothstep(16.,9.,camD); cA=mix(cA,mr.y<.55?vec3(.035,.034,.032):vec3(.30,.29,.27),m*.75); cR=mix(cR,.62,m); cN+=o/rr*m*.10; } }
+}
 if(camD<22.){
   for(int j=0;j<2;j++){
     vec4 shoe=uSoles[j];vec2 offset=xz-shoe.xy;
@@ -150,6 +159,7 @@ if(camD<22.){
   }
 }
 #endif
+if(paved>.3) fineLayer(xz,gX,gY,0,camD,13.,.85*paved,cA,cN,cR);
 diffuseColor.rgb=cA; gRough=cR; gAO=cO; gMetal=0.; gSoak=1.-paved;
 #ifndef FAR
 { // the Van Gogh cycle path in Nuenen: phosphorescent stones that swirl like his sky

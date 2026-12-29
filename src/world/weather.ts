@@ -54,6 +54,8 @@ export class Weather {
     G.uRain.value = n.rain; G.uWet.value = Math.max(this.wet, night * 0.10 + n.fog * 0.3); G.uPuddle.value = this.puddle;
     const rainy = sm(0, 0.3, n.rain); G.uCloud.value.set(780 - 260 * n.blanket, 1750 - 250 * n.blanket + 500 * n.storm, n.cover, 1); G.uCloudB.value.set(n.blanket, n.dark, Math.max(0.80 + 0.18 * sm(0.2, 0.9, n.blanket), 0.99 * n.fog), n.cirrus);
     G.uFog.value.x = G.uFog.value.x * (1 + n.fog * 11) + n.haze * 0.0006 + n.fog * 0.004; G.uFog.value.y = 0.020 + 0.028 * n.fog; G.uFog.value.w += n.haze * 0.00016 + rainy * 0.00012 + n.fog * 0.0042;
+    // drifting banks (drawn with the lamps' light in the air, pipeline.ts): in fog everywhere, on calm mornings as a low layer over water and meadows. The even fog gives way by as much.
+    { const M = G.uMist.value, on = G.uFx.value > 0.5 ? 1 : 0, dawn = sm(3.6, 5.4, hours) * sm(9.6, 7.4, hours) + 0.2 * sm(20.5, 23, hours); M.x = on * n.fog * 0.030; M.y = on * dawn * (1 - Math.min(1, n.wind * 0.55)) * (1 - rainy) * (0.040 + 0.03 * n.fog); const d = dt * (0.5 + 1.3 * n.wind); M.z = (M.z + Math.cos(this.dir) * d) % 1e4; M.w = (M.w + Math.sin(this.dir) * d) % 1e4; if (on) { G.uFog.value.x *= 1 - 0.45 * n.fog; G.uFog.value.w *= 1 - 0.45 * n.fog; } }
     this.storm(dt, cam); const inside = G.uIn.value > 0.5; this.rain.update(n.rain, !inside, night, cam, dt);
   }
   /** lightning: two or three flickers, a branching bolt in or below the cloud, thunder through the game's sound */

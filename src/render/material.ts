@@ -3,6 +3,8 @@ import { G, WORLD_GLSL } from './globals';
 import { SHADOW_GLSL, CLOUDSH_GLSL, FOG_GLSL, NOISE_GLSL, RAIN_GLSL, WAVE_GLSL } from './glsl';
 import { GLOW_GLSL } from './glows';
 import { OVER_GLSL } from './overhead';
+import { SPILL_GLSL } from './spill';
+import { T, TILE_M } from './textures';
 
 export interface MatHooks {
   name: string;
@@ -57,7 +59,8 @@ ${OVER_GLSL}
 ${RAIN_GLSL}
 ${WAVE_GLSL}
 ${GLOW_GLSL}
-uniform float uPuddle,uRain,uFlash; float gWave=1.,gMirror=0.,gSoak=0.; /* gSoak: turf and soil drink the rain instead of shining */
+${SPILL_GLSL}
+uniform float uFx; uniform float uPuddle,uRain,uFlash; float gWave=1.,gMirror=0.,gGlz=0.,gSoak=0.; /* gGlz: panes and lacquer, for what the screen can show in them */ /* gSoak: turf and soil drink the rain instead of shining */
 float gRough,gMetal,gAO,gSunVis,gSelf,gGlass,gCloud; vec3 gEmi,gSky;
 // world position derivatives that stay precise far from the origin
 vec3 wDx(){return (vec4(dFdx(-vViewPosition),0.)*viewMatrix).xyz;} vec3 wDy(){return (vec4(dFdy(-vViewPosition),0.)*viewMatrix).xyz;}
@@ -69,12 +72,18 @@ vec3 perturbN(vec3 N,vec3 mapN,vec2 uv){
   float det=max(dot(T,T),dot(B,B)); float sc=det==0.?0.:inversesqrt(det);
   return normalize(T*(mapN.x*sc)+B*(mapN.y*sc)+N*mapN.z);
 }
+// A second, much finer layer for whatever is close: pores and grit (0), grain (1), brushed and scratched metal (2). m: metres on the surface, mx, my its derivatives.
+// Grit is laid at an odd angle to the first layer, so the two never repeat together. far: metres at which it has gone.
+void fineLayer(vec2 m,vec2 mx,vec2 my,int kind,float cd,float far,float amt,inout vec3 alb,inout vec2 n,inout float r){
+  if(uFx<.5||cd>far) return; float k=smoothstep(far,far*.35,cd)*amt; float sc=kind==1?${(2.9 / TILE_M[T.wood]).toFixed(3)}:kind==2?${(1.7 / TILE_M[T.leather]).toFixed(3)}:${(4.3 / TILE_M[T.dirt]).toFixed(3)}; mat2 R=kind==0?mat2(.921,.390,-.390,.921):mat2(1.); float L=kind==1?${T.wood}.:kind==2?${T.leather}.:${T.dirt}.;
+  vec3 q=vec3(R*m*sc,L); vec2 dx=R*mx*sc,dy=R*my*sc; vec4 b=textureGrad(uTexB,q,dx,dy); float h=textureGrad(uTexA,q,dx,dy).a; vec2 g=b.rg*2.-1.;
+  n+=(kind==0?transpose(R)*g:g)*k*(kind==0?.42:kind==1?.30:.10); alb*=1.+(h-.5)*k*(kind==0?.55:kind==1?.30:.12); r=clamp(r-(h-.5)*k*.22,.05,1.); }
 vec3 bumpN(vec3 N,float h,float k){ vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition); vec3 r1=cross(sy,N),r2=cross(N,sx);
   float d=dot(sx,r1); vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2)*k; return normalize(abs(d)*N-g); }
 vec3 lampLight(vec3 wp,vec3 nW){
   vec4 l=texture(uLampMap,wUV(wp.xz));
   // the map is wide and soft: a steeper curve gives back pools of light with dark between them, and the warmth of the lamps
-  float h=max(wp.y-vGround,0.); return l.rgb*l.rgb*l.rgb*2.3*uLampI*gWave*exp(-h*h*.024)*(.62+.38*nW.y);
+  float h=max(wp.y-vGround,0.); return l.rgb*l.rgb*l.rgb*2.3*uLampI*gWave*exp(-h*h*.024)*(.62+.38*nW.y)+spillAt(wp,h,nW.y)*(uNight*uPower);
 }
 // lit windows, signs and lamps follow the story's wave of light without their shaders knowing it
 #define uPower (uPower*gWave)
@@ -151,11 +160,11 @@ export function hookShader(shader: any, h: MatHooks, isDepth = false) {
         if(uGlowN>.5) glowLight(vWPos,nW,normalize(cameraPosition-vWPos),material.diffuseContribution,material.specularColorBlended,material.roughness,reflectedLight.directDiffuse,reflectedLight.directSpecular);
         ${h.indoor ? '}' : ''}
         reflectedLight.directDiffuse*=1.-gGlass; reflectedLight.indirectDiffuse*=1.-gGlass;
-        ${h.light || ''} }`)
+        ${h.light || ''} gGlz=max(gGlz,max(gGlass,${h.coat ? `(${h.coat})*.55` : '0.'})); }`)
     .replace('#include <opaque_fragment>', `${h.final || ''}\n#include <opaque_fragment>
       #ifdef OPAQUE
         // alpha tells the later passes how much of this light came from everywhere (and may be darkened by corners) and how much straight from the sun
-        { vec3 lw=vec3(.2126,.7152,.0722); float dI=dot(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular,lw),dD=dot(reflectedLight.directDiffuse+reflectedLight.directSpecular+totalEmissiveRadiance,lw); gl_FragColor.a=clamp(dI/max(dI+dD,1e-5),0.,1.)*.98+floor(saturate(gMirror)*31.); }
+        { vec3 lw=vec3(.2126,.7152,.0722); float dI=dot(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular,lw),dD=dot(reflectedLight.directDiffuse+reflectedLight.directSpecular+totalEmissiveRadiance,lw); gl_FragColor.a=clamp(dI/max(dI+dD,1e-5),0.,1.)*.98+(gGlz>.04&&gMirror<.03&&uFx>1.5&&distance(vWPos,cameraPosition)<70.?32.+floor(saturate(gGlz)*31.):floor(saturate(gMirror)*31.)); }
       #endif`)
     .replace('#include <fog_fragment>', h.noFog ? '' : h.indoor ? 'if(uIn>.5){ float fd=1.-exp(-distance(vWPos,cameraPosition)*uInK.z); gl_FragColor.rgb=mix(gl_FragColor.rgb,uInA*.55,fd); } else gl_FragColor.rgb=applyAtmos(gl_FragColor.rgb,vWPos,cameraPosition);' : 'gl_FragColor.rgb=applyAtmos(gl_FragColor.rgb,vWPos,cameraPosition);');
   // One pixel that is no number (a drop of rain seen edge-on, a zero-length direction) would grow into a black block in the blurring passes. The bits

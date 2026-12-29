@@ -15,7 +15,8 @@ export function lay(st: number, r: number, g: number, b: number, seed: number, W
   const per = W < 7.5 ? nb : st <= 3 ? 3 : 4, di = seed % 2 < 0.5 ? 0 : per - 1; void b;
   return { nf, fH, nb, bw, ww, wh, sill, front, shop, door: (ci: number) => front && !shop && st < 7 && nb > 1 && ci % per === di };
 }
-export function addDetail(R: Raw, tx: number, tz: number): Raw & { ni: number; nb: number } {
+export function addDetail(R: Raw, tx: number, tz: number): Raw & { ni: number; nb: number; spill: Float32Array; spots: Float32Array } {
+  /** every lit shop front, for the light on the pavement (spill.ts) */ const spill: number[] = []; /** room beside a front wall, clear of its doors (doorstep.ts) */ const spots: number[] = [];
   const { n, pos, nrm, col, uv, idx } = R; const ni = idx.length;
   // growable output for the extra quads
   let cap = 4096, m = 0, fine = false; const fin: boolean[] = []; let P = new Int16Array(cap * 16), N = new Int8Array(cap * 16), C = new Uint8Array(cap * 16), U = new Uint16Array(cap * 16);
@@ -35,6 +36,10 @@ export function addDetail(R: Raw, tx: number, tz: number): Raw & { ni: number; n
   for(let i=0;i<n;i++)if(!(pos[4*i+3]&255)){
     if ((pos[4*i+3]>>8)!==9) col[4*i+3]&=~16;
   }
+  // the long display windows of the department stores have no sign of their own, but light the pavement as well
+  { const had=new Set<string>(); for(let i=0;i<n;){ let j=i+1,lo=i,hi=i; const same=(q:number)=>q<n&&nrm[4*q]===nrm[4*i]&&nrm[4*q+2]===nrm[4*i+2]&&uv[4*q+2]===uv[4*i+2]&&pos[4*q+3]===pos[4*i+3]; while(same(j)){ if(uv[4*j]<uv[4*lo])lo=j; if(uv[4*j]>uv[4*hi])hi=j; j++; }
+    if(!(pos[4*i+3]&255)&&col[4*i+3]&16){ const w=(uv[4*hi]-uv[4*lo])*.01; if(w>1.5){ const ux=(pos[4*hi]-pos[4*lo])*.01/w,uz=(pos[4*hi+2]-pos[4*lo+2])*.01/w,u=uv[4*lo]*.01,W=uv[4*i+2]*.01,x=pos[4*lo]*.01-ux*u+tx,z=pos[4*lo+2]*.01-uz*u+tz,k=Math.round(x)+'_'+Math.round(z)+'_'+Math.round(W);
+      if(!had.has(k)){ had.add(k); spill.push(x,z,x+ux*W,z+uz*W,-uz,ux,.9,.8,.62,(pos[4*i+3]>>12)&15,nrm[4*i+3],3.4); } } } i=j; } }
   const tile=((tx+4096)/256-.5)+'_'+((tz+3072)/256-.5);
   for (const [start,end,center,half,height,label,type] of fronts[tile]??[]){
     if(end>n || (pos[4*start+3]&255)!==0)continue;
@@ -51,6 +56,7 @@ export function addDetail(R: Raw, tx: number, tz: number): Raw & { ni: number; n
     const ux=(pos[4*hi]-pos[4*lo])*.01/du,uz=(pos[4*hi+2]-pos[4*lo+2])*.01/du;
     const u=uv[4*lo]*.01;
     const f:F={u:[ux,0,uz],n:[-uz,0,ux],o:[pos[4*lo]*.01-ux*u,(pos[4*lo+1]-uv[4*lo+1])*.01+3,pos[4*lo+2]*.01-uz*u]};
+    spill.push(f.o[0]+tx,f.o[2]+tz,f.o[0]+ux*uv[4*start+2]*.01+tx,f.o[2]+uz*uv[4*start+2]*.01+tz,f.n[0],f.n[2],rgb[0]/255,rgb[1]/255,rgb[2]/255,display,nrm[4*start+3],height);
     const left=center-half,right=center+half,top=height-.035,bottom=height-.68;
     const trim=[30,33,34],brass=[178,149,91];
     fine=false;
@@ -128,12 +134,19 @@ export function addDetail(R: Raw, tx: number, tz: number): Raw & { ni: number; n
       // sills of the storeys a pedestrian looks at
       if (front && st <= 4) for (let cj = 0; cj < Math.min(2, L.nf); cj++) for (let ci = 0; ci < L.nb; ci++) { if ((cj === 0 && (L.shop || L.door(ci))) || (balc && cj && ci % every === 0)) continue; const u = (ci + 0.5) * L.bw, v = cj * L.fH + L.sill; if (!inside(p, u - L.ww / 2, v) || !inside(p, u + L.ww / 2, v + 0.4)) continue; box(f, u - L.ww / 2 - 0.05, u + L.ww / 2 + 0.05, v - 0.065, v, -0.02, 0.055, 4, st, s, st === 1 || st === 2 ? [96, 90, 86] : st >= 3 ? [150, 146, 140] : [178, 174, 164], 7); }
       if (front && !L.shop && st < 7) for (let ci = 0; ci < L.nb; ci++) if (L.door(ci)) { const u = (ci + 0.5) * L.bw; if (!inside(p, u - 0.5, 0.4) || !inside(p, u + 0.5, 2.5)) continue; box(f, u - 0.62, u + 0.62, -0.25, 0.05, -0.02, 0.34, 4, st, s, [142, 140, 134], 27); const r = rnd(); if (ok && st >= 1 && r < 0.6) { const v = Math.min(2.62, L.fH - 0.18) + 0.07; box(f, u - 0.75, u + 0.75, v, v + (st === 1 ? 0.13 : 0.09), 0, st === 1 ? 0.62 : 0.8, 4, st, s, st === 1 ? [186, 182, 172] : r < 0.3 ? [214, 212, 206] : [62, 66, 70]); } }
+      if (front && !L.shop && st < 7 && ok) for (let ci = 0; ci < L.nb; ci++) if (!L.door(ci) && inside(p, (ci + 0.5) * L.bw, 0.5)) { const q = at(f, (ci + 0.5) * L.bw, 0, 0.5); spots.push(q[0] + tx, q[2] + tz, Math.atan2(f.n[0], f.n[2]), s / 127, L.bw); }
       fine = false; // flats get balconies: a slab, a railing on three sides
       if (balc) { const w = Math.min(L.bw * (rnd() < 0.5 ? 1 : 0.94), 4.2), dp = 1.15 + rnd() * 0.35, gl = rnd(), cc = gl < 0.35 ? [70, 76, 80] : gl < 0.6 ? [206, 206, 200] : gl < 0.8 ? [150, 160, 164] : [96, 112, 132];
         for (let cj = 1; cj < L.nf; cj++) for (let ci = 0; ci < L.nb; ci += every) { const u = (ci + 0.5) * L.bw, v = cj * L.fH; const a = u - w / 2 + 0.04, b = u + w / 2 - 0.04; if (!rectIn(p, Math.max(a, 0.02), Math.min(b, W - 0.02), v, v + 1.2)) continue; box(f, a, b, v - 0.2, v - 0.02, -0.02, dp, 4, st, s, [168, 166, 160]);
           const rk = gl < 0.35 ? 9 : 4; // open bars are cut out by the shader, the rest is panel
           for (const [x0, x1, e0, e1, nn, back] of [[a, b, dp - 0.03, dp - 0.03, f.n, 0], [b, a, dp - 0.06, dp - 0.06, neg(f.n), 1], [a, a, 0, dp - 0.03, neg(f.u), 0], [a + 0.02, a + 0.02, dp - 0.03, 0, f.u, 1], [b, b, dp - 0.03, 0, f.u, 0], [b - 0.02, b - 0.02, 0, dp - 0.03, neg(f.u), 1]] as [number, number, number, number, V3, number][]) quad(at(f, x0, v + 0.02, e0), at(f, x1, v + 0.02, e1), at(f, x1, v + 1.02, e1), at(f, x0, v + 1.02, e0), nn, rk === 9 ? 7 : 4, rk === 9 ? 2 : st, s, Math.hypot(x1 - x0, e1 - e0), 1, cc, back);
-          box(f, a - 0.02, b + 0.02, v + 1.02, v + 1.07, dp - 0.09, dp + 0.01, 4, st, s, [60, 64, 68], 31); } p.ch |= 32; }
+          box(f, a - 0.02, b + 0.02, v + 1.02, v + 1.07, dp - 0.09, dp + 0.01, 4, st, s, [60, 64, 68], 31);
+          { // what people keep out there: a trough of plants on the rail, a chair and a small table, a crate, a folded screen
+            const q = Math.sin(cx * 12.9 + cj * 78.2 + ci * 37.7 + cz * 4.1) * 43758.5, r = q - Math.floor(q), r2 = (r * 17.3) % 1, m0 = a + 0.25 + r2 * Math.max(0.1, w - 1.7), fl = v - 0.02; fine = true;
+            if (r < 0.34) { box(f, m0, m0 + 0.8, v + 0.80, v + 0.98, dp, dp + 0.17, 4, st, s, r2 < 0.5 ? [150, 84, 58] : [70, 74, 76], 31); for (let i = 0; i < 6; i++) { const e = m0 + 0.06 + i * 0.125, t = 0.10 + ((r2 * 31 * (i + 3)) % 1) * 0.14; box(f, e, e + 0.10, v + 0.96, v + 0.98 + t, dp + 0.03, dp + 0.14, 4, st, s, i % 3 === 1 ? [196, 70, 92] : [74 + i * 5, 112, 52], 27); } }
+            if (r > 0.22 && r < 0.62) { const c = r2 < 0.4 ? [66, 70, 74] : r2 < 0.7 ? [168, 128, 84] : [212, 208, 198]; box(f, m0, m0 + 0.44, fl + 0.40, fl + 0.44, dp - 0.72, dp - 0.28, 4, st, s, c, 31); box(f, m0, m0 + 0.44, fl + 0.44, fl + 0.86, dp - 0.76, dp - 0.72, 4, st, s, c, 31); for (const e of [0.02, 0.39]) for (const d of [0.7, 0.32]) box(f, m0 + e, m0 + e + 0.03, fl, fl + 0.4, dp - d - 0.03, dp - d, 4, st, s, [50, 53, 56], 25); box(f, m0 + 0.55, m0 + 0.95, fl + 0.58, fl + 0.61, dp - 0.7, dp - 0.3, 4, st, s, c, 31); box(f, m0 + 0.73, m0 + 0.77, fl, fl + 0.58, dp - 0.52, dp - 0.48, 4, st, s, [50, 53, 56], 25); }
+            if (r > 0.55 && r < 0.78) { box(f, b - 0.55, b - 0.1, fl, fl + 0.34, 0.06, 0.42, 4, st, s, r2 < 0.5 ? [44, 96, 120] : [150, 116, 74], 27); if (r2 > 0.4) box(f, b - 0.5, b - 0.15, fl + 0.34, fl + 0.62, 0.08, 0.38, 4, st, s, [178, 172, 160], 27); }
+            fine = false; } } p.ch |= 32; }
       // awnings and hanging signs over shops
       if (ok && L.shop && L.nf >= 1) for (let k = 0; k * 3 < L.nb; k++) { const u0 = k * 3 * L.bw + 0.06, u1 = Math.min(k * 3 + 3, L.nb) * L.bw - 0.06, r = rnd(); if (!rectIn(p, u0, u1, 0.6, L.fH - 0.1)) continue; const c = [[150, 40, 36], [30, 74, 62], [38, 52, 92], [206, 196, 172], [58, 58, 60], [176, 120, 44]][Math.floor(rnd() * 6)];
         if (r < 0.34 && u1 - u0 > 2) { const v = L.fH - 0.70, d = 1.05, h = 0.42; const A = at(f, u0, v, 0.03), B = at(f, u1, v, 0.03), D = at(f, u1, v - h, d), E = at(f, u0, v - h, d); if (v - h - 0.22 > 2.05) { const ny = d / Math.hypot(d, h), nh = h / Math.hypot(d, h); quad(E, D, B, A, [f.n[0] * nh, ny, f.n[2] * nh], 8, 0, s, u1 - u0, 1.1, c); quad(A, B, D, E, [-f.n[0] * nh, -ny, -f.n[2] * nh], 8, 0, s, u1 - u0, 1.1, c); const E2 = at(f, u0, v - h - 0.2, d), D2 = at(f, u1, v - h - 0.2, d); quad(E2, D2, D, E, f.n, 8, 1, s, u1 - u0, 0.2, c); quad(D2, E2, E, D, neg(f.n), 8, 1, s, u1 - u0, 0.2, c); } }
@@ -159,5 +172,5 @@ export function addDetail(R: Raw, tx: number, tz: number): Raw & { ni: number; n
   const nn = n + m * 4; const oP = new Int16Array(nn * 4), oN = new Int8Array(nn * 4), oC = new Uint8Array(nn * 4), oU = new Uint16Array(nn * 4), oI = new Uint32Array(ni + m * 6); oP.set(pos); oP.set(P.subarray(0, m * 16), n * 4); oN.set(nrm); oN.set(N.subarray(0, m * 16), n * 4); oC.set(col); oC.set(C.subarray(0, m * 16), n * 4); oU.set(uv); oU.set(U.subarray(0, m * 16), n * 4); oI.set(idx); for (let i = 0; i < n; i++) if (gid[i] >= 0 && pls[gid[i]].ch) oC[i * 4 + 3] |= pls[gid[i]].ch;
   // large pieces first, then the small ones that only a pedestrian next to them can see
   let o = ni, nb = 0; for (const f of [false, true]) { for (let q = 0; q < m; q++) { if (fin[q] !== f) continue; const v = n + q * 4; oI[o++] = v; oI[o++] = v + 1; oI[o++] = v + 2; oI[o++] = v; oI[o++] = v + 2; oI[o++] = v + 3; } if (!f) nb = o; }
-  return { n: nn, pos: oP, nrm: oN, col: oC, uv: oU, idx: oI, ni, nb };
+  return { spill: new Float32Array(spill), spots: new Float32Array(spots), n: nn, pos: oP, nrm: oN, col: oC, uv: oU, idx: oI, ni, nb };
 }

@@ -133,6 +133,12 @@ Parklarda ve geniş meydanlarda gündüz top oynayan küçük gruplar çıkar. T
 
 Günlüğün (`J`) altında 32 başarım durur: hikâye, keşif, hareket ve direksiyon. Hikâyeyi etkilemezler, ilerlemeleri kayıtla birlikte saklanır.
 
+## Işık ve görüntü
+
+Menüde görüntü ayarı Düşük, Orta, Yüksek veya En yüksek seçilir. İnce yüzey dokusu, vitrinlerin kaldırıma düşen ışığı, sürüklenen sis, cam yansımaları ve kapı önü eşyaları bu ayara bağlıdır; Düşük ayarda kapalıdır. **Renk karakteri** Doğal, Sıcak veya Soğuk olabilir.
+
+Fotoğraf modunda, dışarıdayken **Işın izleme (yavaş)** açılabilir. Yumuşak gölge, yansıma ve duvarlardan seken ışık yazılımla hesaplanır, kamera durunca birkaç saniyede birikir. Resim kaydederken `Esc` vazgeçer. Telefonda ve Düşük, Orta ayarlarda görünmez.
+
 ## Tuşlar
 
 Aynı liste oyunda da var: `Esc`, sonra **Hareketler ve tuşlar**.

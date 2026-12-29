@@ -10,10 +10,11 @@ export function identity(label:number,type:string) {
   let hash=0; for(const c of name)hash=(Math.imul(hash,31)+c.charCodeAt(0))>>>0;
   const color=colors[name]??palette[hash%palette.length];
   const theatre=/^(cinema|theatre|arts_centre|museum|gallery)$/.test(type);
-  const display=theatre||/bank|post_office|pharmacy|clinic|dentist|doctor|hotel|travel_agency|estate_agent|insurance|hairdresser|beauty|optician|laundry/.test(type)?5:
+  const display=theatre||/bank|post_office|pharmacy|clinic|dentist|doctor|hotel|travel_agency|estate_agent|insurance|optician|laundry|dry_cleaning/.test(type)?5:
+    /hairdresser|beauty|massage|tattoo/.test(type)?8:/bicycle|car_repair/.test(type)?9:/fast_food|food_court|seafood/.test(type)?10:/furniture|interior|bed$|kitchen|houseware|^art$|craft|second_hand/.test(type)?11:
     /clothes|shoes|fashion|department_store|tailor|sports/.test(type)?0:
     /books|stationery|library|newsagent/.test(type)?1:/bakery|pastry|confectionery/.test(type)?2:
     /electronics|mobile_phone|computer|camera/.test(type)?3:/florist|garden_centre|greengrocer/.test(type)?4:
-    /restaurant|pub|bar|cafe|ice_cream|fast_food/.test(type)?6:7;
+    /restaurant|pub|bar|cafe|ice_cream/.test(type)?6:7;
   return {rgb:[color>>16,(color>>8)&255,color&255],display,hash,theatre};
 }

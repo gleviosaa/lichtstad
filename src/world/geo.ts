@@ -157,11 +157,16 @@ export function archMat() {
       bool slick=vMat.z>254.5; if(slick){ /* a sprayed coat: the mean of the surface, a trace of orange peel, thin scratches */ a=textureLod(uTexA,vec3(.5,.5,float(L)),12.); b=textureLod(uTexB,vec3(.5,.5,float(L)),12.); float near=smoothstep(9.,2.,cd); b.rg=vec2(.5)+(vec2(vn2(vUvM*310.),vn2(vUvM*310.+7.))-.5)*.035*near; b.b=(L==${T.metal}||L==${T.zinc}?.40:.34)+.16*vn2(vUvM*vec2(9.,3.)); b.a=1.; float sc=smoothstep(.985,1.,vn2(vUvM*vec2(26.,190.)))*near; a.rgb*=1.+.35*sc; b.b+=.2*sc; }
       vec3 al=a.rgb*a.rgb; diffuseColor.rgb=al*tint; tsN=vec3((b.rg*2.-1.)*mix(1.,.45,smoothstep(40.,200.,cd)),1.); tsN.z=sqrt(max(.1,1.-dot(tsN.xy,tsN.xy))); gRough=b.b; gAO=b.a*vCol.a;
       gMetal=L==${T.zinc}?.75:(L==${T.metal}?.85:(L==${T.brass}?1.:0.)); if(slick) gMetal*=.4;
+      if(!slick&&L!=${T.hedge}&&L!=${T.bark}) fineLayer(vUvM,dFdx(vUvM),dFdy(vUvM),L==${T.wood}?1:(L==${T.zinc}||L==${T.metal}||L==${T.brass})?2:0,cd,12.,(L==${T.plaster}?.35:.8)*(uIn>.5?.35:1.),diffuseColor.rgb,tsN.xy,gRough);
+      if(uIn>.5){ /* kept rooms: no rain stains; painted walls are smooth, boards are planed, and a waxed floor shows what stands on it */
+        tsN.xy*=L==${T.wood}?.22:L==${T.plaster}?.10:1.; if(L==${T.plaster}) diffuseColor.rgb=mix(textureLod(uTexA,vec3(.5,.5,float(L)),9.).rgb*textureLod(uTexA,vec3(.5,.5,float(L)),9.).rgb*tint,diffuseColor.rgb,.10);
+        if(vWNrm.y>.95&&(L==${T.wood}||L==${T.slabs})&&uFx>1.5){ gRough*=.62; gMirror=.44+.12*vn2(vWPos.xz*2.); } }
+      else {
       // weathering that ignores UV seams: large soft stains, rain streaks, splash zone, moss on ledges
       float n=fbm2(vec2(vWPos.x+vWPos.z,vWPos.y*.35)*.35); float str=vn2(vec2((vWPos.x-vWPos.z)*3.1,vWPos.y*.18)); float hg=vWPos.y-vGround;
       diffuseColor.rgb*=.78+.40*n; diffuseColor.rgb*=1.-.22*smoothstep(.55,.95,str)*(1.-abs(vWNrm.y));
       float spl=smoothstep(1.3,.0,hg+n*.9-.3)*step(-.5,hg); diffuseColor.rgb*=1.-.38*spl*(1.-gMetal);
-      float moss=smoothstep(.62,.95,vWNrm.y)*smoothstep(.52,.74,fbm2(vWPos.xz*.8+vWPos.y))*(1.-gMetal)*step(1.5,hg); if(L==${T.wood}||L==${T.leather}) moss*=.2; if(L==${T.asphalt}||L==${T.plaster}) moss*=.12; /* wheels and brooms keep these clean */ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.085,.024),moss*.6);
+      float moss=smoothstep(.62,.95,vWNrm.y)*smoothstep(.52,.74,fbm2(vWPos.xz*.8+vWPos.y))*(1.-gMetal)*step(1.5,hg); if(L==${T.wood}||L==${T.leather}) moss*=.2; if(L==${T.asphalt}||L==${T.plaster}) moss*=.12; /* wheels and brooms keep these clean */ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.085,.024),moss*.6); }
       gEmi=tint*vMat.y*mix(.55,1.,uNight)*(vMat.w>1.5?vSig:mix(1.,max(uLampI,.02),vMat.w));`,
     normal: 'normal=perturbN(normal,tsN,tuv);',
   }));

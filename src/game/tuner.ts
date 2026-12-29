@@ -1,14 +1,14 @@
 import type { Game } from './game';
 import { QUALITY } from '../render/quality';
 
-/** What each step gives up, cheapest losses first. `res` picture size, `leaf` tree detail distance, `grass` blades, `mir` mirror every n-th frame, `sh` far shadow interval. */
+/** What each step gives up, cheapest losses first. `res` picture size, `leaf` tree detail distance, `grass` blades, `mir` mirror every n-th frame, `sh` far shadow interval, `fx` steps off the finer effects. */
 const STEPS = [
-  { res: 1, leaf: 1, grass: 1, mir: 1, sh: 1 },
-  { res: 1, leaf: 0.8, grass: 0.9, mir: 2, sh: 1 },
-  { res: 0.88, leaf: 0.65, grass: 0.8, mir: 2, sh: 2 },
-  { res: 0.78, leaf: 0.5, grass: 0.65, mir: 3, sh: 2 },
-  { res: 0.68, leaf: 0.4, grass: 0.5, mir: 3, sh: 2 },
-  { res: 0.58, leaf: 0.3, grass: 0.4, mir: 4, sh: 3 },
+  { res: 1, leaf: 1, grass: 1, mir: 1, sh: 1, fx: 0 },
+  { res: 1, leaf: 0.8, grass: 0.9, mir: 2, sh: 1, fx: 0 },
+  { res: 0.88, leaf: 0.65, grass: 0.8, mir: 2, sh: 2, fx: 1 },
+  { res: 0.78, leaf: 0.5, grass: 0.65, mir: 3, sh: 2, fx: 1 },
+  { res: 0.68, leaf: 0.4, grass: 0.5, mir: 3, sh: 2, fx: 2 },
+  { res: 0.58, leaf: 0.3, grass: 0.4, mir: 4, sh: 3, fx: 3 },
 ];
 
 /** Keeps the game fluid: watches the time between frames and steps the picture down or up. */
@@ -18,7 +18,7 @@ export class Tuner {
   /** the quality the player picked is the ceiling */
   ceiling(res: number, grass: number) { QUALITY.scale = res; QUALITY.grass = grass; this.apply(); }
   apply() {
-    const s = STEPS[this.step], g = this.g; g.forest.detail(QUALITY.trees * s.leaf); g.grass.quality = QUALITY.grass * s.grass; g.pipe.water.every = Math.max(s.mir, [4, 2, 2, 1][QUALITY.reflections]); g.pipe.shadows.lazy = Math.max(s.sh, QUALITY.shadows < 1 ? 2 : 1);
+    const s = STEPS[this.step], g = this.g; g.forest.detail(QUALITY.trees * s.leaf); g.grass.quality = QUALITY.grass * s.grass; g.pipe.water.every = Math.max(s.mir, [4, 2, 2, 1][QUALITY.reflections]); g.pipe.shadows.lazy = Math.max(s.sh, QUALITY.shadows < 1 ? 2 : 1); g.pipe.fxDrop = s.fx;
     const k = QUALITY.scale * s.res; g.pipe.configure(QUALITY); g.pipe.game = g; if (g.pipe.scale !== k || !g.pipe.w) { g.pipe.scale = k; g.resize(); }
   }
   set(step: number) { this.step = Math.max(0, Math.min(STEPS.length - 1, step)); this.slow = this.good = 0; this.rest = 1.2; this.apply(); }
