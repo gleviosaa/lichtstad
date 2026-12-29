@@ -4,7 +4,8 @@ import { makeMat } from '../render/material';
 import { KEEP } from './detail';
 import { Geo } from './geo';
 import { CELL, Faces, printMat } from './prints';
-import { JUNC, NAMES, STOPS } from './street-data';
+import { JUNC } from './street-data';
+import { NAMES, STOPS } from './bus-stops';
 import type { Heightfield } from './heightfield';
 
 type V3 = [number, number, number]; const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);

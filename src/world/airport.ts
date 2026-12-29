@@ -8,6 +8,7 @@ import { LIGHTS, RUNWAY, STANDS, WINDSOCK } from './airfield-data';
 import { Geo } from './geo';
 import { LIVERIES, plane } from './plane';
 import { Glass } from './square';
+import { airpark } from './airpark';
 
 /**
  * Eindhoven Airport as it stands since the end of 2026: the terminal of 1993 with its raised hall, the hotel slab on top
@@ -110,7 +111,7 @@ export class Airport {
     this.group.name = 'airport'; this.near.name = 'airport-near'; this.group.add(this.near, this.field, this.sky);
     this.steps = [() => { const g = new Geo(); old(g); hotel(g); wing(g); fin(g, 'terminal', this.group); },
       () => { const g = new Geo(), gl = new Glass(); hall(g, gl); court(g, gl, lamp, h); const o = fin(g, 'hall'), m = gl.mesh(); o.add(m); this.boards(o); },
-      () => this.stands(ph), () => this.lamps()];
+      () => this.stands(ph), () => this.lamps(), () => this.near.add(airpark(hf, ph, lm))];
   }
   private boards(o: THREE.Object3D) {
     const put = (m: THREE.Mesh, x: number, y: number, z: number, r = 0) => { m.position.set(x, y, z); m.rotation.y = r; m.updateMatrixWorld(true); o.add(m); };

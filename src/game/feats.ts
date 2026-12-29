@@ -5,7 +5,7 @@ import { STEPS } from './story';
 
 type Pair = [string, string];
 /** running totals, kept with the save */
-export type Tally = Partial<Record<'walk' | 'ride' | 'drive' | 'glide' | 'far' | 'hang' | 'wall' | 'rope' | 'lamp' | 'clean' | 'hard' | 'cars' | 'wreck' | 'high' | 'storm' | 'late' | 'pass' | 'photo' | 'train' | 'all' | 'one' | 'bail' | 'poles' | 'smile' | 'slip', number>>;
+export type Tally = Partial<Record<'walk' | 'ride' | 'drive' | 'glide' | 'far' | 'hang' | 'wall' | 'rope' | 'lamp' | 'clean' | 'hard' | 'cars' | 'wreck' | 'high' | 'storm' | 'late' | 'pass' | 'photo' | 'train' | 'bus' | 'all' | 'one' | 'bail' | 'poles' | 'smile' | 'slip', number>>;
 export interface Feat { id: string; group: 0 | 1 | 2 | 3; name: Pair; how: Pair; goal: number; /** km and so on, for the counter */ unit?: string; val: (g: Game, t: Tally) => number }
 const bits = (n: number) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
 const done = (g: Game, f: (p: Game['quest']['list'][number]) => boolean) => g.quest.list.filter((p) => f(p) && p.done).length;
@@ -26,6 +26,7 @@ export const FEATS: Feat[] = [
   { id: 'storm', group: 1, name: ['Fırtına yürüyüşü', 'Storm walker'], how: ['Fırtınada bir dakika yürü', 'Walk through a storm for a minute'], goal: 60, unit: 's', val: (_g, t) => t.storm ?? 0 },
   { id: 'photo', group: 1, name: ['Işık avcısı', 'Light hunter'], how: ['On fotoğraf çek (P)', 'Take ten photographs (P)'], goal: 10, val: (_g, t) => t.photo ?? 0 },
   { id: 'train', group: 1, name: ['Spoorzoeker', 'Spoorzoeker'], how: ['Trenle bir istasyondan ötekine git', 'Take the train from one station to the other'], goal: 1, val: (_g, t) => t.train ?? 0 },
+  { id: 'bus', group: 1, name: ['Volgende halte', 'Volgende halte'], how: ['Şehir otobüsüyle beş kez durak değiştir', 'Ride a city bus to another stop five times'], goal: 5, val: (_g, t) => t.bus ?? 0 },
   { id: 'pass', group: 1, name: ['Mahalle maçı', 'Street football'], how: ['Top oynayan bir grupla on kez paslaş', 'Swap ten passes with people playing football'], goal: 10, val: (_g, t) => t.pass ?? 0 },
   { id: 'hang', group: 2, name: ['Parmak uçları', 'Fingertips'], how: ['25 kez kenara tutun', 'Catch an edge 25 times'], goal: 25, val: (_g, t) => t.hang ?? 0 },
   { id: 'wall', group: 2, name: ['Duvardan duvara', 'Wall to wall'], how: ['20 kez duvardan sıçra', 'Jump off a wall 20 times'], goal: 20, val: (_g, t) => t.wall ?? 0 },

@@ -11,7 +11,8 @@ import { Folk, Moves, ON, type Look } from './life-folk';
 import { area, BODY, busy, cast, chill, dress, hello, NEL, purpose, type Role } from './life-look';
 import { Gear } from './life-gear';
 import { Dogs } from './life-dog';
-import { STOPS } from '../world/street-data';
+import { STOPS } from '../world/bus-stops';
+import { bays } from '../world/busstation';
 import type { Game } from './game';
 import { clamp, damp, smooth } from '../core/noise';
 import type { Source } from '../core/voices';
@@ -85,6 +86,7 @@ export class People {
     const g = this.g, C = g.hpos, r = this.rnd, h = g.atmo.hours, rain = G.uRain.value; const add = (key: string, x: number, z: number, kind: Site['kind'], mk: () => Site['seats']) => { if (Math.hypot(x - C.x, z - C.z) > 115 || this.sites.has(key)) return; this.sites.set(key, { key, x, z, kind, seats: mk(), t: 0, who: [] }); };
     for (const p of g.city.props) { const T = SEATS[p.t]; if (!T) continue; for (const [k, a] of p.f.tiles) for (let o = 0; o < a.length; o += ST) { const x = a[o], y = a[o + 1], z = a[o + 2], yaw = a[o + 3]; if (Math.abs(x - C.x) < 115 && Math.abs(z - C.z) < 115) add(p.t + '_' + k + '_' + o, x, z, T.kind, () => T.at.map(([u, v, t]) => ({ x: x + Math.cos(yaw) * u + Math.sin(yaw) * v, y: y + T.y, z: z - Math.sin(yaw) * u + Math.cos(yaw) * v, h: yaw + t, sit: true }))); } }
     for (let i = 0; i < STOPS.length; i += 5) { const x = STOPS[i], z = STOPS[i + 1], q = STOPS[i + 2]; add('s' + i, x, z, 'stop', () => { const o: Site['seats'] = [], cx = Math.cos(q), sz = -Math.sin(q); for (const [a, b] of [[-0.9, -0.4], [0.7, -0.6], [1.9, -0.9], [-2.1, -0.7], [3.1, -0.5], [2.6, -1.5], [-3.2, -1.1], [-1.4, -1.6]]) { const px = x + cx * a + Math.sin(q) * b, pz = z + sz * a + Math.cos(q) * b; if (PAVE.has(g.hf.id(px, pz)) && this.free(px, pz, 0.3)) o.push({ x: px, y: g.hf.at(px, pz), z: pz, h: q }); } return o; }); }
+    for (const b of bays) add('bay' + b.letter, b.x, b.z, 'stop', () => b.wait.map(([x, z]) => ({ x, y: g.hf.at(x, z) + 0.14, z, h: 1.34, up: true })));
     for (const [i, H] of g.traffic.rail.halts.entries()) for (const q of [-1, 0, 1]) { const tx = H.pz, tz = -H.px, x = H.x + tx * q * 24, z = H.z + tz * q * 24; add('rail' + i + '_' + q, x, z, 'stop', () => { const o: Site['seats'] = []; for (let k = 0; k < 5; k++) { const u = (k - 2) * 4.3 + (r() - 0.5) * 3, w = 3.1 + r() * 1.1, px = x + tx * u + H.px * w, pz = z + tz * u + H.pz * w, y0 = g.hf.at(H.x, H.z); const f = g.ph.raycast(new THREE.Vector3(px, y0 + 3.2, pz), new THREE.Vector3(0, -1, 0), 4, { movers: false }); if (f && f.point.y > y0 + 0.7 && f.point.y < y0 + 1.6 && !g.ph.overlaps(V.set(px, f.point.y + 0.3, pz), 0.35, 1.4)) o.push({ x: px, y: f.point.y, z: pz, h: Math.atan2(-H.px, -H.pz), up: true }); } return o; }); }
     for (const s of this.sites.values()) { const d = Math.hypot(s.x - C.x, s.z - C.z); if (d > 150) { this.sites.delete(s.key); continue; } s.who = s.who.filter((w) => this.walk.includes(w)); s.t -= 2; if (s.t > 0 || s.who.length || !s.seats.length) continue; if ((!jump && this.seen(s.x, s.z)) || this.taboo(s.x, s.z)) continue; s.t = 40 + r() * 60; const k = area(s.x, s.z, GREEN.has(g.hf.id(s.x + 3, s.z + 3))), b = s.key.startsWith('rail') ? (h < 5.3 || h > 24 ? 0.12 : (h > 6.6 && h < 9.4) || (h > 15.8 && h < 18.8) ? 1 : 0.6) : busy(k, h, rain);
       const plain = (q: Role): Role => (q === 'jogger' || q === 'push' || q === 'dog' ? 'stroll' : q);

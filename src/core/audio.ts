@@ -153,6 +153,9 @@ export class Sound {
       case 'umbrella': N(0, 900, 0.8, 0.12, 0.22, 'bandpass', 0.05, 2200); T(0.24, 700, 0.04, 0.03); break;
       case 'doors': for (const [a, f0, l] of [[0, 784, 0.45], [0.26, 622, 0.7]]) { T(a, f0, 0.07, l, { a: 0.006 }); T(a, f0 * 2.01, 0.02, l * 0.5, { a: 0.004 }); } N(0.62, 2600, 0.8, 0.13, 0.55, 'bandpass', 0.02, 900); T(1.16, 105, 0.15, 0.14, { to: 60 }); N(1.16, 700, 0.9, 0.06, 0.07); break; // two notes, a sigh of air, the rubber lips
       case 'brake': T(0, 2350, 0.03, 0.6, { a: 0.2, to: 1900 }); N(0, 3000, 5, 0.03, 0.6, 'bandpass', 0.2); break;
+      case 'stopbell': T(0, 1320, 0.09, 0.5, { a: 0.003 }); T(0, 2640, 0.03, 0.3, { a: 0.003 }); break;
+      case 'checkin': T(0, 1760, 0.07, 0.09, { a: 0.004 }); break;
+      case 'chime': T(0, 660, 0.06, 0.35, { a: 0.01 }); T(0.22, 880, 0.06, 0.5, { a: 0.01 }); break;
       case 'airbrake': N(0, 3800, 0.6, 0.16, 0.35, 'highpass', 0.01); break;
       case 'honk': { const f0 = 330 + r * 90, l = 0.34 + r * 0.5; for (const q of [f0, f0 * 1.26]) { T(0.12, q, 0.075, l, { type: 'sawtooth', a: 0.012 }); if (r > 0.55) T(0.24 + l, q, 0.075, 0.3, { type: 'sawtooth', a: 0.012 }); } break; }
       case 'trainhorn': for (const [a, q] of [[0, [370, 466]], [0.7, [311, 392]]] as const) for (const f0 of q) T(a, f0, 0.16, 0.6, { type: 'sawtooth', a: 0.04 }); break;

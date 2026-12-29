@@ -136,7 +136,7 @@ export class Game {
         out&&P.grounded&&!P.biking&&!P.driving&&!P.mover?Math.max(.15,1-Math.max(0,b.y-P.pos.y-.105)*4.5):0);
     }
     { const v = !(this.rig.inside || this.rig.close || this.rig.tight || this.trip.riding) || !!this.work?.shift; this.hero.root.visible = v; VEIL.value = this.rig.veil; this.hero.scarf.mesh.visible = v && !((this.hero.seat?.back ?? 0) > 0.5); }
-    if (!this.fly) this.rig.update(dt, this.drive.driving ? this.drive.pos : this.trip.riding ? this.trip.pos : this.hpos, inp, { speed: s.speed, vy: s.vy, air: !P.grounded, glide: P.gliding, bike: P.biking, yaw: P.yaw + (this.drive.driving && this.drive.v > 0 ? this.slide = damp(this.slide, this.drive.drift * 0.62 * smooth(4, 9, this.drive.pace), 7, dt) : 0), car: this.drive.driving ? { L: this.drive.rig!.car.L, v: this.drive.v, far: this.drive.view === 1 } : this.trip.riding && !this.trip.view ? { L: 24, v: this.trip.speed, far: true, free: true } : undefined }); this.ui?.update(dt); inp.end();
+    if (!this.fly) this.rig.update(dt, this.drive.driving ? this.drive.pos : this.trip.riding ? this.trip.pos : this.hpos, inp, { speed: s.speed, vy: s.vy, air: !P.grounded, glide: P.gliding, bike: P.biking, yaw: P.yaw + (this.drive.driving && this.drive.v > 0 ? this.slide = damp(this.slide, this.drive.drift * 0.62 * smooth(4, 9, this.drive.pace), 7, dt) : 0), car: this.drive.driving ? { L: this.drive.rig!.car.L, v: this.drive.v, far: this.drive.view === 1 } : this.trip.riding && !this.trip.view ? { L: this.trip.bus.a ? 13 : 24, v: this.trip.speed, far: true, free: !this.trip.bus.a, own: true } : undefined }); this.ui?.update(dt); inp.end();
     this.show(dt, out);
   }
   /** everything that follows from where the camera stands, and the picture itself */

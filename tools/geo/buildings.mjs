@@ -2,7 +2,7 @@
 import fs from 'fs'; import zlib from 'zlib'; import { execFileSync } from 'child_process'; import { HX,HZ,TILE,toWorld,ll,BB,SX } from './rd.mjs'; import { CACHE,OUT as OUT0,GW,GH,scan,bbox } from './lib.mjs'; import * as EC from '../../node_modules/three/src/extras/lib/earcut.js'; const earcut=EC.default;
 const OUT=process.env.OUT_DIR||OUT0; const FOOT=process.argv.includes('--foot'); const T0=Date.now(),log=(...a)=>console.log(((Date.now()-T0)/1000).toFixed(1)+'s',...a); const files=fs.readdirSync(CACHE+'bag'); const NX=2*HX/TILE,NZ=2*HZ/TILE;
 // landmarks that get a hand-built model instead of the laser-scan massing (point in footprint)
-export const HERO=[['evoluon',51.44351,5.44686],['church',51.43686,5.47925]].map(([n,a,b])=>[n,...ll(a,b)]).concat([['blob',173,95],['dome',319,46],['stadion-n',-390.6,-51.5],['stadion-s',-453.2,35.3],['stadion-w',-487.5,-57.3],['stadion-e',-354.5,38.7],['airport',-5666,-1824]].map(([n,x,z])=>[n,x+SX,z]));
+export const HERO=[['evoluon',51.44351,5.44686],['church',51.43686,5.47925]].map(([n,a,b])=>[n,...ll(a,b)]).concat([['blob',173,95],['dome',319,46],['stadion-n',-390.6,-51.5],['stadion-s',-453.2,35.3],['stadion-w',-487.5,-57.3],['stadion-e',-354.5,38.7],['airport',-5666,-1824],['airpark',-5647,-1716]].map(([n,x,z])=>[n,x+SX,z]));
 // facades everyone in the city would recognise: [style, x, z, colour bytes]: Gio Ponti's green ceramic Bijenkorf (1969), the white Witte Dame (1931)
 // 10 glass curtain wall (colour byte 0 picks the framing: silver, coloured panels, dark steel) · 11 the 1956 station's concrete raster · 12 hand-made brick museum · 13 slate-clad museum wing
 const oldMuseum=(x,z)=>x<613.5&&z-770>(x-580.8)*.453-1.5;

@@ -113,6 +113,7 @@ Strijp-S'teki stüdyo baştan senindir. Bergen'deki daireyi ve Lichttoren'in ça
 - **Telefon** (`O`): harita, işler, taksi, araçlar, kamera, galeri, müzik, notlar ve ayarlar tek yerde.
 - **Araçlarım**: on araba modelinden altı tanesine kadar satın al, on iki renkten birine boyat, plakasını kendin yaz. Araban en yakın park yerine çağrılır, bıraktığın yerde kalır, istersen satılır. Sokaktaki arabaları ödünç almak ücretsiz kalır.
 - **Bisikletler**: omafiets, yarış, kasalı ve elektrikli. Boyası ücretsizdir.
+- **Şehir otobüsü**: gerçek Eindhoven hatları (400–408, 1–24, 114, 317–324 ve bölge hatları) kendi yollarında ve duraklarında gider. Durakta `E` sıradaki otobüsleri gösterir; birini seçersen gelene kadar beklersin. Açık kapıda `E` ile bin (€2). Yolda `E` durak ister, kapı açıkken `E` indirir, `C` görüşü değiştirir, `Enter` ile sıradaki bir durağa atlarsın. Hat haritanın dışına çıkıyorsa haritadaki son durakta biter. Sefer aralıkları oyunun kendisine aittir, gerçek tarife değildir.
 - **Kiralık scooter**: yer imlerinin yakınında durur, yanında `E` ile kiralanır. Başlangıç €1, sonra her iki dakikada €1. Sürerken kask kendiliğinden takılır.
 - **Kıyafet**: HEMA ve De Bijenkorf'ta mont, üst, alt, ayakkabı, şapka ve çanta denenir. Denemek ücretsizdir.
 - **Kafe**: The Happiness Café'de ve fırında masaya otur, menüden seç, garson getirsin.
@@ -258,13 +259,15 @@ MAP=west node tools/geo/flat.mjs . .cache/geo-west/out/height.bin
 MAP=west node tools/geo/ledge.mjs
 MAP=west node tools/geo/apron.mjs      # apron ve yeni terminalin zemini
 MAP=wide node tools/geo/roads.mjs      # pist ve taksi yolu çizgileri (airfield.mjs)
+node tools/geo/neckerspoel.mjs         # otobüs garından köprüye çıkan rampa
 node tools/geo/merge.mjs               # şehir + şerit -> public/world
 LANES=.cache/geo-west/lanes-world.txt node tools/check-roads.mjs   # geliştirme sunucusu açıkken
 MAP=west node tools/geo/decks.mjs && node tools/geo/merge.mjs
 node tools/geo/airfield.mjs            # src/world/airfield-data.ts
+node tools/geo/buslines.mjs            # otobüs hatları ve durak direkleri; yol numaraları değiştiği için her merge.mjs'ten sonra
 ```
 
-`merge.mjs` şehrin dosyalarını ilk çalıştırmada `.cache/geo/city-world/` içine kopyalar ve hep oradan okur.
+`merge.mjs` şehrin dosyalarını ilk çalıştırmada `.cache/geo/city-world/` içine kopyalar ve hep oradan okur. `buslines.mjs`, Overpass'tan alınan otobüs hatlarını (`type=route`, `route=bus` ilişkileri, üyeleri ve durak noktaları) `.cache/geo/osm/bus.json` içinde bekler.
 
 ## Kaynaklar ve lisanslar
 
@@ -272,7 +275,7 @@ node tools/geo/airfield.mjs            # src/world/airfield-data.ts
 |---|---|---|
 | © 3DBAG by tudelft3d and 3DGI | Bina biçimleri | CC BY 4.0 |
 | Beeldmateriaal Nederland, PDOK üzerinden | Renkler | CC BY 4.0 |
-| © OpenStreetMap katkıcıları | Şeritler, yönler, geçitler, duraklar | ODbL 1.0 |
+| © OpenStreetMap katkıcıları | Şeritler, yönler, geçitler, duraklar, otobüs hatları (`public/world/bus.json`), peronlar | ODbL 1.0 |
 | AHN, PDOK üzerinden | Arazi yüksekliği | CC0 |
 | BGT, PDOK üzerinden | Yol, su ve bitki alanları | CC0 1.0 (PDOK API kaydına göre) |
 | Gemeente Eindhoven, "Bomen" | Ağaç yerleri ve türleri | Kamu malı |

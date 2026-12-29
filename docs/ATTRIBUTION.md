@@ -6,7 +6,7 @@ This file lists everything in Lichtstad that was not made for the game, with its
 |---|---|---|
 | © 3DBAG by tudelft3d and 3DGI | Building shapes | CC BY 4.0 |
 | Beeldmateriaal Nederland, through PDOK | Aerial colours of ground and roofs | CC BY 4.0 |
-| © OpenStreetMap contributors | Lanes, directions, crossings, stops | ODbL 1.0 |
+| © OpenStreetMap contributors | Lanes, directions, crossings, stops, bus lines (`public/world/bus.json`), bus platforms | ODbL 1.0 |
 | AHN, through PDOK | Height of the land | CC0 |
 | BGT, through PDOK | Outlines of roads, water and green | CC0 1.0, as registered for the PDOK API |
 | Gemeente Eindhoven, "Bomen" | Places and species of the trees | Public domain |
