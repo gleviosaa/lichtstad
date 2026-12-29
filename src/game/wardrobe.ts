@@ -1,49 +1,36 @@
 import {tx} from '../ui/text';
 import type {Game} from './game';
 import type {Night} from './night';
-import type {Reply} from '../ui/conversation';
 
 export const clothes=()=>[
   {name:tx('Fenerci','Lamplighter'),price:0,shop:-1},
   {name:tx('Dommel · Petrol yeşili trençkot','Dommel · Teal trench'),price:8,shop:1},
   {name:tx('Yağmur · Sarı reflektörlü mont','Rain · Yellow reflective shell'),price:14,shop:1},
   {name:tx('Strijp · Bordo ekose','Strijp · Oxblood check'),price:18,shop:0},
-  {name:tx('Lichttoren · Gece mavisi ve altın','Lichttoren · Midnight and gold'),price:28,shop:0}
+  {name:tx('Lichttoren · Gece mavisi ve altın','Lichttoren · Midnight and gold'),price:28,shop:0},
+  {name:tx('Kempen · Kapitone kısa mont','Kempen · Short quilted jacket'),price:24,shop:1},
+  {name:tx('Stratum · Kot ceket','Stratum · Denim jacket'),price:20,shop:1},
+  {name:tx('Vestdijk · Deve tüyü palto','Vestdijk · Camel overcoat'),price:34,shop:0}
 ];
 
 export class Wardrobe {
   constructor(private g:Game,private night:Night){}
   get flags(){return this.night.flags;}
   owned(i:number){return i===0||this.flags.has('owned:'+i);}
-  get wearing(){return Math.max(0,clothes().findIndex((_,i)=>this.owned(i)&&this.flags.has('wear:'+i)));}
+  get wearing(){return this.flags.has('wear:none')&&this.g.life.wear.top?-1:Math.max(0,clothes().findIndex((_,i)=>this.owned(i)&&this.flags.has('wear:'+i)));}
   get balance(){return this.g.wallet.balance;}
   restore(){this.g.hero.coat.value=this.wearing;}
   label(){return tx('Gardırop','Wardrobe')+'   ·   €'+this.balance;}
-  open(shop=-1){
-    const n=this.night;
-    this.restore();this.g.rig.view=null;
-    const list:Reply[]=[];
-    clothes().forEach((a,i)=>{
-      if(shop===-1&&!this.owned(i)||shop!==-1&&a.shop!==shop&&i!==0)return;
-      const price=this.owned(i)?(this.wearing===i?'✓ ':''):'€'+a.price+'  ';
-      list.push([price+a.name,()=>this.fit(i,shop)]);
-    });
-    list.push([tx('Kapat','Close'),n.close]);
-    n.talk(this.label(),shop===-1?
-      tx('Kıyafetlerini burada değiştir. HEMA ve De Bijenkorf’ta yenilerini dene. İş panosundaki vardiyalar, kasetler ve teslimatlar para kazandırır.','Change outfits here. Try new ones at HEMA and De Bijenkorf. Shifts from the job board, recordings and deliveries earn euros.'):
-      tx('Ücretsiz dene. Yalnızca satın alırsan ödeme yaparsın.','Try on any coat. Only buying it spends your in-game euros.'),list);
+  /** the window that shows the clothes; set by the interface */
+  on:{open?:(shop:number)=>void}={};
+  open(shop=-1){this.night.close();this.restore();this.g.rig.view=null;this.on.open?.(shop);}
+  /** put on a coat, or none (-1) */
+  wear(i:number){
+    clothes().forEach((_,j)=>this.flags.delete('wear:'+j));this.flags.delete('wear:none');
+    this.flags.add(i<0?'wear:none':'wear:'+i);this.restore();this.g.story.on.change?.();
   }
-  private fit(i:number,shop:number){
-    const n=this.night,a=clothes()[i],owned=this.owned(i),enough=this.balance>=a.price;
-    this.g.hero.coat.value=i;
-    const options:Reply[]=[];
-    if(owned||enough)options.push([owned?tx('Giy','Wear'):tx('Satın al ve giy','Buy and wear')+' · €'+a.price,()=>{
-      if(!this.owned(i)&&this.balance<a.price)return;
-      this.flags.add('owned:'+i);
-      clothes().forEach((_,j)=>this.flags.delete('wear:'+j));this.flags.add('wear:'+i);
-      this.g.story.on.change?.();this.g.snd?.found();n.close();
-    }]);
-    options.push([tx('Geri','Back'),()=>this.open(shop)]);
-    n.talk(this.label(),a.name+(!owned&&!enough?'  ·  '+tx('Eksik tutar','Still needed')+' €'+(a.price-this.balance):''),options);
+  buy(i:number){
+    if(!this.owned(i)){if(this.balance<clothes()[i].price)return false;this.flags.add('owned:'+i);void this.balance;}
+    this.wear(i);return true;
   }
 }

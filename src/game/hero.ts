@@ -81,6 +81,16 @@ export class Animator {
   }
 }
 
+/** the wardrobe's own cloth: colour and weave from one vector, on top of the folds the cloth already has */
+const WEAVE = /* glsl */ `uniform float uCoat,uUnhood; uniform vec4 uTop,uLow,uShoe;
+void weave(vec4 g,vec3 p,inout vec3 col){
+  float f=clamp(.62+.42*cloF+.16*(fbm3(p*13.)-.5),.4,1.2); vec3 c=g.rgb; bool arm=abs(p.x)>.2&&p.y>1.; float along=arm?p.x:p.y, round_=arm?atan(p.y-1.385,p.z)*.055:atan(p.x,p.z)*.16;
+  if(g.w>4.5){ c*=.74+.5*vn3(p*vec3(260.,40.,260.)); c=mix(c,c*1.7+.02,.45*smoothstep(.12,.0,abs(abs(p.x)-.1))*smoothstep(.45,.75,p.y)*step(p.y,1.)); float d=abs(p.z+.004); c=mix(c,c*.45,(1.-smoothstep(.0015,.003,d))); }
+  else if(g.w>3.5){ vec2 q=abs(fract(vec2(round_,along)*(p.y<1.?22.:14.))-.5); float a=smoothstep(.2,.23,q.x),b=smoothstep(.2,.23,q.y); c*=mix(1.,.22,.5*(a+b)); c+=.05*(1.-smoothstep(.015,.03,abs(q.x-.1)))*step(1.,p.y); }
+  else if(g.w>2.5){ float r=round_*62.; cloH+=.0028*abs(sin(r*1.6))+.0035*abs(sin(along*62.+2.2*sin(r*.8)))*smoothstep(.3,.9,cos(r*.4)); }
+  else if(g.w>1.5){ float s=smoothstep(.42,.47,abs(fract(along*24.)-.5)*1.45); c=mix(c,vec3(.016,.03,.085),s*step(arm?0.:.9,arm?1.:p.y)*step(p.y,arm?9.:1.42)); }
+  col=c*f;
+}`;
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4();
 /** the walker can fade away when a wall pushes the lens up to the back of the head */
 export const VEIL = { value: 0 };
@@ -90,6 +100,8 @@ function veiled<T extends THREE.Material>(m: T): T {
 export class Hero {
   readonly unhood={value:0};
   readonly coat={value:0};
+  /** other clothes: colour and weave (0 = the lamplighter's own) */ readonly top={value:new THREE.Vector4()};readonly low={value:new THREE.Vector4()};readonly shoe={value:new THREE.Vector4()};
+  /** a backpack takes the place of bedroll and lamp pole */ pack=false;
   /** the colour of the lantern's light, also of the rope */ tone = new THREE.Color(0xffbf85); dye(d: { cloth: number[]; tip: number[]; light: number }) { this.tone.set(d.light); this.lantern.color.set(d.light); this.scarf.dye(d.cloth, d.tip); }
   root = new THREE.Group(); body = new THREE.Group(); mesh!: THREE.SkinnedMesh; an = new Animator(); lantern = new THREE.PointLight(0xffbf85, 0, 14, 1.7); lanternPos = new THREE.Vector3(); private phase = 0; private w: Record<string, number> = {}; private lean = 0; private pitch = 0; private lastAnim: Anim = 'ground'; private animT = 0; private idleT = 0; glider!: THREE.Group; private gl = 0; scarf!: Scarf; private look = 0; footCb: ((side: number) => void) | null = null; private lastFoot = 0; squash = 0; hipDrop = 0; /** where the saddle, pedals and grips are, in the hero's own space */ seat: { m: THREE.Matrix4; hip: THREE.Vector3; feet: THREE.Vector3[]; hands: THREE.Vector3[]; /** leaning towards the bar */ fwd?: number; /** 1 = leaning back in a car seat */ back?: number } | null = null;
   async load(base = '') {
@@ -97,15 +109,25 @@ export class Hero {
     h.meta.joints.forEach((j: any, i: number) => { const b = new THREE.Bone(); b.name = j.name; b.position.fromArray(j.t); b.quaternion.fromArray(j.r); an.bones.push(b); an.idx[j.name] = i; if (j.parent >= 0) an.bones[j.parent].add(b); });
     an.clips = a.meta.clips; an.Q = a.arrays.q; an.T = a.arrays.t; an.cur = new Float32Array(an.nj * 4); (an as any).acc = new Float32Array(an.nj * 4); h.meta.joints.forEach((j: any, i: number) => an.cur.set(j.r, i * 4)); an.rest = an.cur.slice(); an.hips.copy(an.bones[1].position);
     const g = toGeometry(h.arrays); drape(g); this.unpack(g); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2);
-    const mat = veiled(organicMat('hero', { bump: 0.8, uniforms:{uCoat:this.coat,uUnhood:this.unhood},pars:'uniform float uCoat,uUnhood;',extraSurface:`
+    const mat = veiled(organicMat('hero', { bump: 0.8, uniforms:{uCoat:this.coat,uUnhood:this.unhood,uTop:this.top,uLow:this.low,uShoe:this.shoe},pars:WEAVE,extraSurface:`
       if(uUnhood>.5&&vMat.z>.5&&abs(vMat.w-1.)<.1)discard;
       if(L==19&&vMat.z<.5) diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+.012,smoothstep(.5,1.,a.a)*.35);
-      if(vMat.z>.5&&vMat.w>.5&&vMat.w<3.5){
+      bool own=vMat.z>.5&&vMat.w>1.5&&vMat.w<2.5, open=uTop.w>.5&&(uCoat<-.5||(uCoat>4.5&&vRest.z>0.&&vRest.y>.8&&abs(vRest.x)<.012+.075*smoothstep(1.02,1.47,vRest.y)));
+      if(own&&abs(vRest.x)<.3&&vRest.y<(uCoat<-.5?.895:uCoat>4.5&&uCoat<6.5?.875:-1.)+.004*sin(vRest.x*70.))discard;
+      if(own&&open)weave(uTop,vRest,diffuseColor.rgb);
+      else if(uLow.w>.5&&vMat.z>.5&&vMat.w>2.5&&vMat.w<3.5)weave(uLow,vRest,diffuseColor.rgb);
+      else if(uShoe.w>.5&&vMat.z<.5&&L==19&&vRest.y<.62&&abs(vRest.x)<.4){
+        float top=uShoe.w<1.5?.118:.42,sole=1.-smoothstep(.024,.027,vRest.y);
+        if(vRest.y>top){ tN2*=.25; cloth(vRest,3,vec3(.04,.04,.045),cpx,diffuseColor.rgb); if(uLow.w>.5)weave(uLow,vRest,diffuseColor.rgb); }
+        else { float lum=dot(a.rgb*a.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(uShoe.rgb*(.72+.55*lum),uShoe.w<1.5?vec3(.78):vec3(.03),sole); gRough=uShoe.w<1.5?.62:.34; tN2*=uShoe.w<1.5?.35:.6; }
+      }
+      else if(vMat.z>.5&&vMat.w>.5&&(vMat.w<2.5||(vMat.w<3.5&&uCoat>.5&&uCoat<4.5))){
         vec3 p=vRest;float hem=abs(p.y-.806);
         float thread=1.-smoothstep(.002,.006,abs(hem-.016));
         float folds=clamp(dot(diffuseColor.rgb,vec3(.22,.7,.08))/max(.004,dot(tint,vec3(.22,.7,.08))),.2,1.35);
         if(uCoat>.5){
-          vec3 dye=uCoat<1.5?vec3(.021,.235,.20):uCoat<2.5?vec3(.97,.46,.022):uCoat<3.5?vec3(.415,.036,.053):vec3(.023,.042,.137);
+          vec3 dye=uCoat<1.5?vec3(.021,.235,.20):uCoat<2.5?vec3(.97,.46,.022):uCoat<3.5?vec3(.415,.036,.053):uCoat<4.5?vec3(.023,.042,.137):uCoat<5.5?vec3(.028,.03,.034):uCoat<6.5?vec3(.05,.105,.215):vec3(.42,.235,.095);
+          if(uCoat>4.5&&vMat.w<1.5)dye=uCoat<5.5?vec3(.028,.03,.034):uCoat<6.5?vec3(.3,.28,.25):vec3(.16,.1,.06);
           if(vMat.w>2.5)dye=uCoat<1.5?vec3(.105,.066,.04):vec3(.026,.034,.052);
           else if(uCoat<1.5){
             if(p.y>1.31)dye*=vec3(.4,.55,.57);
@@ -117,13 +139,16 @@ export class Hero {
             vec2 grid=abs(fract(vec2(p.x+p.z,p.y)*9.)-.5);
             dye*=.48+.52*smoothstep(.095,.12,min(grid.x,grid.y));
             dye+=vec3(.21,.12,.064)*(1.-smoothstep(.009,.032,abs(max(grid.x,grid.y)-.35)));
+          }else if(uCoat>4.5){
+            if(uCoat<5.5&&vMat.w>1.5){float q=(abs(p.x)>.2?p.x:p.y)/.072;float bulge=sqrt(abs(sin(q*3.14159)));cloH=.011*bulge+vn3(p*40.)*.0012;dye*=.62+.5*bulge;folds=mix(folds,1.,.6);gRough=.42;}
+            else if(uCoat<6.5&&vMat.w>1.5){float d=min(abs(abs(p.x)-.088),abs(p.y-1.3));dye=mix(dye*(.8+.5*vn3(p*60.)),vec3(.44,.25,.07),(1.-smoothstep(.0012,.003,abs(d-.004)))*.7*step(abs(p.x),.2)*step(p.y,1.31));}
           }else{
             float trim=1.-smoothstep(.005,.01,abs(hem-.021));
             float crest=abs(abs(p.x)+abs(p.y-1.30)-.117);
             dye=mix(dye,vec3(.93,.51,.087),max(trim,1.-smoothstep(.004,.01,crest)));
           }
           diffuseColor.rgb=dye*folds;
-        }else if(vMat.w>1.5&&vMat.w<2.5){
+        }else if(uCoat>-.5&&vMat.w>1.5&&vMat.w<2.5){
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.63,.285,.063)*folds,thread*.92);
         }
       }`, final: FUZZ }));
@@ -181,7 +206,7 @@ export class Hero {
     if (this.vOn) { /* over a wall: low and sideways, one hand on the stone, the legs swing past on the right */ const k = Math.sin(Math.PI * sat(this.vl / 1.4)), th = -0.92 * k; this.body.rotation.z += th; this.body.rotation.x += 0.22 * k; this.body.position.x = Math.sin(th) * 0.95; this.body.position.y += 0.95 * (1 - Math.cos(th)) - 0.42 * k; this.body.updateWorldMatrix(true, false);
       this.rotM('thigh.L', X, -0.95 * k); this.rotM('thigh.R', X, -0.45 * k); this.rotM('shin.L', X, 1.05 * k); this.rotM('shin.R', X, 0.65 * k); for (const q of ['L', 'R']) this.rotM('thigh.' + q, Z, -0.22 * k); this.pointArm('L', this.body.worldToLocal(this.vH.clone()), sat(k * 1.7)); this.pointArm('R', new THREE.Vector3(-0.5, 1.25, 0.34), k * 0.75); }
     this.look = damp(this.look, clamp(-s.yawRate * 0.25, -0.5, 0.5), 5, dt); this.rotM('head', Y, -this.look); this.rotM('spine.003', Y, -this.look * 0.4);
-    if (this.seat) this.ride(this.seat, X); else if (this.body.scale.x !== 1) { this.body.scale.setScalar(1); } if (!this.seat?.back && this.mesh.geometry.drawRange.count !== Infinity) this.mesh.geometry.setDrawRange(0, Infinity);
+    if (this.seat) this.ride(this.seat, X); else if (this.body.scale.x !== 1) { this.body.scale.setScalar(1); } if (this.pack) this.mesh.geometry.setDrawRange(0, this.bare); else if (!this.seat?.back && this.mesh.geometry.drawRange.count !== Infinity) this.mesh.geometry.setDrawRange(0, Infinity);
     this.shade.geometry.setDrawRange(0, this.mesh.geometry.drawRange.count === Infinity ? Infinity : this.shadeBare);
     this.root.updateMatrixWorld(true); this.mesh.skeleton.update();
     const l = this.lanternPos.clone(); const hm = _m.multiplyMatrices(an.bones[1].matrixWorld, this.mesh.skeleton.boneInverses[1]); l.applyMatrix4(hm); this.lantern.distance = this.seat ? 26 : 14; if (this.seat) l.set(0, 1.0, 1.7).applyMatrix4(this.root.matrixWorld); this.lantern.position.copy(l); this.lantern.intensity = (this.seat?.back ? 0 : 1) * (1.2 + G.uNight.value * (this.seat ? 24 : 9)) * (0.94 + 0.06 * Math.sin(this.idleT * 13) * Math.sin(this.idleT * 7.7));
@@ -206,6 +231,7 @@ export class Hero {
 /** Verlet scarf with a glowing hem: reads the player's speed and the wind. */
 const LD = new THREE.Vector3(), LC = new THREE.Vector3(), LY = new THREE.Vector3(0, 1, 0), L1 = new THREE.Vector3(1, 1, 1), LQ = new THREE.Quaternion(), LM = new THREE.Matrix4();
 export class Scarf {
+  /** how far out a backpack keeps the cloth */ back = 0;
   /** body and glowing end in another colour */
   dye(cloth: number[], tip: number[]) { const a = this.mesh.geometry.attributes.aCol as THREE.BufferAttribute, W = 5; for (let q = 0; q < a.count; q++) { const e = Math.floor(q / W) > this.n - 3 ? tip : cloth; a.setXYZ(q, e[0] / 255, e[1] / 255, e[2] / 255); } a.needsUpdate = true; }
   mesh: THREE.Mesh; private n = 15; private P: THREE.Vector3[] = []; private O: THREE.Vector3[] = []; private init = false; readonly L = 0.082; private pos: THREE.BufferAttribute; private nor: THREE.BufferAttribute;
@@ -220,7 +246,7 @@ export class Scarf {
   update(neck: THREE.Vector3, root: THREE.Object3D, s: HeroState, dt: number) {
     const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(root.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(root.quaternion); const a = neck.clone().addScaledVector(fw, -0.105).addScaledVector(rt, 0.045); a.y += 0.02; const P = this.P, O = this.O, n = this.n; if (!this.init || P[0].distanceTo(a) > 3) { for (let i = 0; i < n; i++) { P[i].copy(a).addScaledVector(fw, -i * 0.03); P[i].y -= i * 0.07; O[i].copy(P[i]); } this.init = true; }
     const h = Math.min(dt, 1 / 30) / 2; const t = G.uTime.value; for (let k = 0; k < 2; k++) { for (let i = 1; i < n; i++) { const p = P[i], o = O[i]; const vx = (p.x - o.x) * 0.975, vy = (p.y - o.y) * 0.975, vz = (p.z - o.z) * 0.975; o.copy(p); const w = 1.6 + s.vel.length() * 0.55; const tn = Math.sin(t * 7 + i * 0.75) * w, tn2 = Math.sin(t * 5.3 + i * 0.6 + 2) * w; p.x += vx + (s.wind.x * 3.2 - s.vel.x * 0.9 + rt.x * tn) * h * h * 3; p.y += vy + (-7.5 + tn2 * 0.9 - s.vel.y * 0.35 * 2) * h * h * 2; p.z += vz + (s.wind.z * 3.2 - s.vel.z * 0.9 + rt.z * tn) * h * h * 3; } P[0].copy(a); O[0].copy(a);
-      for (let it = 0; it < 6; it++) { for (let i = 1; i < n; i++) { const d = _v2.copy(P[i]).sub(P[i - 1]); const l = d.length() || 1e-3; const c = (l - this.L) / l; if (i === 1) P[i].addScaledVector(d, -c); else { P[i].addScaledVector(d, -c * 0.5); P[i - 1].addScaledVector(d, c * 0.5); } } for (let i = 1; i < n; i++) { const p = P[i]; const dx = p.x - neck.x, dz = p.z - neck.z; const back = dx * fw.x + dz * fw.z; const lim = p.y > neck.y - 0.55 ? -0.17 : -0.12; if (back > lim && Math.abs(dx * rt.x + dz * rt.z) < 0.28 && p.y > neck.y - 1.35) { p.addScaledVector(fw, lim - back); } } } }
+      for (let it = 0; it < 6; it++) { for (let i = 1; i < n; i++) { const d = _v2.copy(P[i]).sub(P[i - 1]); const l = d.length() || 1e-3; const c = (l - this.L) / l; if (i === 1) P[i].addScaledVector(d, -c); else { P[i].addScaledVector(d, -c * 0.5); P[i - 1].addScaledVector(d, c * 0.5); } } for (let i = 1; i < n; i++) { const p = P[i]; const dx = p.x - neck.x, dz = p.z - neck.z; const back = dx * fw.x + dz * fw.z; const lim = Math.min(this.back * (p.y > neck.y - 0.62 ? 1 : 0.5), p.y > neck.y - 0.55 ? -0.17 : -0.12); if (back > lim && Math.abs(dx * rt.x + dz * rt.z) < 0.28 && p.y > neck.y - 1.35) { p.addScaledVector(fw, lim - back); } } } }
     const W = 4; const B = this.pos.array as Float32Array, N = this.nor.array as Float32Array; for (let i = 0; i < n; i++) { const d = _v.copy(P[Math.min(n - 1, i + 1)]).sub(P[Math.max(0, i - 1)]).normalize(); const sd = _v2.copy(rt).addScaledVector(d, -rt.dot(d)).normalize(); const nn = new THREE.Vector3().crossVectors(d, sd).normalize(); const hw = lerp(0.045, 0.085, sat(i / 5)); for (let k = 0; k <= W; k++) { const q = (i * (W + 1) + k) * 3; const u = (k / W) * 2 - 1; const cv = Math.sin(u * 3 + i * 0.5 + t * 3) * 0.012; B[q] = P[i].x + sd.x * u * hw + nn.x * cv; B[q + 1] = P[i].y + sd.y * u * hw + nn.y * cv; B[q + 2] = P[i].z + sd.z * u * hw + nn.z * cv; N[q] = nn.x; N[q + 1] = nn.y; N[q + 2] = nn.z; } } this.pos.needsUpdate = true; this.nor.needsUpdate = true;
   }
 }

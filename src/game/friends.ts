@@ -76,6 +76,10 @@ class Friend {
 }
 
 export class Friends {
+  private hat=false;
+  /** a hat needs hair under it instead of the hood */
+  hatted(on:boolean){this.hat=on;this.dress();}
+  private dress(){style(this.g.hero,{...this.look,hair:this.look.hair||(this.hat?1:0)});}
   private look={...defaults};private room='';private token='';private next=0;private busy=false;
   private peers=new Map<string,Friend>();private status=document.createElement('small');
   private revision=0;private scarfIndex=0;private errorUntil=0;
@@ -83,7 +87,7 @@ export class Friends {
   constructor(private g:Game){
     this.badge.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);pointer-events:none;z-index:4;font:600 13px system-ui;color:white;border-radius:20px;background:#13222dda;padding:6px 12px;display:none';
     this.badge.className='room-badge';document.body.append(this.badge);
-    try{const a=JSON.parse(localStorage.getItem('lichtstad.look')||'null');if(a){this.look=a;style(g.hero,a);}}catch{}
+    try{const a=JSON.parse(localStorage.getItem('lichtstad.look')||'null');if(a){this.look=a;this.dress();}}catch{}
     addEventListener('pagehide',()=>this.leave());
   }
   private leave(){
@@ -96,7 +100,7 @@ export class Friends {
     const g=this.g,rev=this.revision;this.busy=true;
     try{
       const p=g.hpos;
-      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(4500),body:JSON.stringify({...this.look,token:this.token,room:this.room,x:p.x,y:p.y,z:p.z,yaw:g.player.yaw,speed:g.player.speed(),coat:g.night.wardrobe.wearing,scarf:this.scarfIndex,inside:g.rooms.cur?.id??'',title:g.work.title})});
+      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(4500),body:JSON.stringify({...this.look,token:this.token,room:this.room,x:p.x,y:p.y,z:p.z,yaw:g.player.yaw,speed:g.player.speed(),coat:Math.max(0,g.night.wardrobe.wearing)%5,scarf:this.scarfIndex,inside:g.rooms.cur?.id??'',title:g.work.title})});
       if(rev!==this.revision)return;
       if(!res.ok||!res.headers.get('content-type')?.includes('application/json')){
         this.status.textContent=res.status===409?tx('Bu takma ad kullanımda','Name taken'):res.status===429?tx('Oda dolu','Room full'):tx('Ortak sunucuya bağlanılamadı','Room server unavailable');
@@ -149,7 +153,7 @@ export class Friends {
       if(code&&(!/^[a-z0-9-]{4,32}$/.test(code)||!/^([\p{L}\p{N}_ -]){1,20}$/u.test(nick))){this.status.textContent=tx('Takma ad ve en az 4 harf/rakamdan oluşan oda kodu gir.','Enter a nickname and a room code of 4–32 letters or digits.');return;}
       const n=this.g.night;
       if(owned[+coat.value]){
-        clothes().forEach((_,i)=>n.flags.delete('wear:'+i));
+        clothes().forEach((_,i)=>n.flags.delete('wear:'+i));n.flags.delete('wear:none');
         n.flags.add('wear:'+owned[+coat.value].i);n.wardrobe.restore();this.g.story.on.change?.();
       }
       // Reuse a live session on edits so a delayed leave cannot race a rejoin.
@@ -157,7 +161,7 @@ export class Friends {
       if(!code)this.leave();
       else this.revision++;
       this.look={name:nick,hair:+hair.value,dye:+dye.value,eyes:+eyes.value};
-      localStorage.setItem('lichtstad.look',JSON.stringify(this.look));style(this.g.hero,this.look);
+      localStorage.setItem('lichtstad.look',JSON.stringify(this.look));this.dress();
       localStorage.setItem('lichtstad.scarf',scarf.value);this.scarf(this.g.hero,+scarf.value);
       this.room=code;this.next=0;
       this.status.textContent=code?tx('Bağlanıyor…','Connecting…'):tx('Tek oyuncu','Solo');

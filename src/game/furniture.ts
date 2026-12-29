@@ -17,7 +17,7 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const OAK = 0xb98a58, WALNUT = 0x5f3d26, BLACK = 0x1c1f21, WHITE = 0xeeeae1;
 const legs = (g: Geo, w: number, d: number, h: number, r: number, splay = 0) => { for (const x of [-1, 1]) for (const z of [-1, 1]) g.strut([x * (w / 2 + splay), 0, z * (d / 2 + splay)], [x * w / 2, h, z * d / 2], r, 10); };
 /** a filled cushion or upholstered part, from its bottom centre: round edges and a slight swell */
-function soft(g: Geo, x: number, y: number, z: number, w: number, h: number, d: number, r: number, swell = 0.012) {
+export function soft(g: Geo, x: number, y: number, z: number, w: number, h: number, d: number, r: number, swell = 0.012) {
   const b = new RoundedBoxGeometry(w, h, d, 4, Math.min(r, w * 0.49, h * 0.49, d * 0.49)), P = b.attributes.position, N = b.attributes.normal; const c = (v: number, s: number) => Math.cos((v / s) * Math.PI) ** 2;
   for (let i = 0; i < P.count; i++) { const px = P.getX(i), py = P.getY(i), pz = P.getZ(i); P.setXYZ(i, px + N.getX(i) * swell * c(py, h) * c(pz, d), py + N.getY(i) * swell * c(px, w) * c(pz, d), pz + N.getZ(i) * swell * c(px, w) * c(py, h)); }
   const so = g.solid; g.solid = false; g.push().at(x, y + h / 2, z); g.raw(P.array, N.array, b.index ? b.index.array : Array.from({ length: P.count }, (_, i) => i)); g.pop(); g.solid = so;
