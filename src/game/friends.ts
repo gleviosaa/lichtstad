@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as T from 'three';
 import {clothes} from './wardrobe';
 import {Hero,type HeroState} from './hero';
@@ -80,7 +81,7 @@ export class Friends {
   private badge=document.createElement('span');
   constructor(private g:Game){
     this.badge.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);pointer-events:none;z-index:4;font:600 13px system-ui;color:white;border-radius:20px;background:#13222dda;padding:6px 12px;display:none';
-    document.body.append(this.badge);
+    this.badge.className='room-badge';document.body.append(this.badge);
     try{const a=JSON.parse(localStorage.getItem('lichtstad.look')||'null');if(a){this.look=a;style(g.hero,a);}}catch{}
     addEventListener('pagehide',()=>this.leave());
   }
@@ -100,7 +101,7 @@ export class Friends {
         this.status.textContent=res.status===409?tx('Bu takma ad kullanımda','Name taken'):res.status===429?tx('Oda dolu','Room full'):tx('Ortak sunucuya bağlanılamadı','Room server unavailable');
         this.leave();
         this.errorUntil=performance.now()+15000;
-        this.status.textContent+=tx(' · Esc → Karakter ve arkadaşlar',' · Esc → Character & friends');
+        this.status.textContent+=touchMode?tx(' · Menü → Karakter ve arkadaşlar',' · Menu → Character & friends'):tx(' · Esc → Karakter ve arkadaşlar',' · Esc → Character & friends');
         return;
       }
       const {token,others}=await res.json() as {token:string;others:Peer[]};
@@ -163,7 +164,7 @@ export class Friends {
     });
     action(tx('Odadan ayrıl','Leave room'),()=>{this.leave();this.errorUntil=0;room.value='';this.status.textContent=tx('Tek oyuncu','Solo');});
     this.status.style.cssText='display:block;margin:10px 0;color:#ffdc94';
-    const tip=document.createElement('p');tip.textContent=tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. 1 ile 18 Septemberplein’de buluşun. Tek başına oynamak için odayı boş bırak.','Use different nicknames and the same server and room code. Press 1 to meet at 18 Septemberplein. Leave the room blank for solo play.');
+    const tip=document.createElement('p');tip.textContent=touchMode?tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. … → Meydana git ile buluşun. Tek başına oynamak için odayı boş bırak.', 'Use different nicknames and the same room code on this server. Tap … and choose Meet at square. Leave the room blank to play solo.'):tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. 1 ile 18 Septemberplein’de buluşun. Tek başına oynamak için odayı boş bırak.','Use different nicknames and the same server and room code. Press 1 to meet at 18 Septemberplein. Leave the room blank for solo play.');
     box.append(tip,this.status);return box;
   }
   scarf(h:Hero,i:number){

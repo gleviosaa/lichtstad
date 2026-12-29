@@ -42,7 +42,24 @@ export class StoryUI {
     h.hud.append(this.ob, this.mk, this.bag, this.ts, this.it); const root = h.hud.parentElement!; h.hud.after(this.cp, this.dg, this.fc, this.ch); void root; const S = g.story, q = g.quest; this.pics = itemIcons();
     S.on.item = (i) => { this.items.push(i); h.store(); }; S.on.step = () => { h.store(); this.power(); }; S.on.change = () => h.store();
     q.on.toast = (s) => this.toast(s); q.on.focus = (f) => this.focus(f); q.on.hours = (x) => this.wait(x); q.on.greet = (s, w) => { this.toast(L2(s), 2.6 + L2(s).length * 0.05); this.greetAt = w; h.snd.blip('you'); }; q.on.solved = () => { h.snd.found(); };
-    addEventListener('mousemove', (e) => this.move(e)); addEventListener('mousedown', (e) => this.press(e)); addEventListener('mouseup', (e) => this.lift(e)); addEventListener('wheel', (e) => { const f = q.focus; if (f && h.mode === 'focus' && f.hover >= 0) f.wheel?.(f.hover, Math.sign(e.deltaY) * -1); }, { passive: true }); addEventListener('contextmenu', (e) => { if (h.mode === 'focus') e.preventDefault(); });
+    let pointer:number|null=null, pressedAt=0;
+    g.canvas.addEventListener('pointerdown',e=>{
+      if(h.mode!=='focus'||pointer!==null)return;
+      pointer=e.pointerId;pressedAt=performance.now();
+      g.canvas.setPointerCapture(pointer);
+      this.mouse.x=e.clientX;this.mouse.y=e.clientY;this.press(e);
+    });
+    g.canvas.addEventListener('pointermove',e=>{
+      if(pointer===null||pointer===e.pointerId)this.move(e);
+    });
+    g.canvas.addEventListener('pointerup',e=>{
+      if(pointer!==e.pointerId)return;
+      pointer=null;this.lift(e,e.pointerType==='touch'&&performance.now()-pressedAt>480);
+    });
+    g.canvas.addEventListener('lostpointercapture',e=>{
+      if(pointer===e.pointerId){pointer=null;this.mouse.down=-1;}
+    });
+    addEventListener('wheel', (e) => { const f = q.focus; if (f && h.mode === 'focus' && f.hover >= 0) f.wheel?.(f.hover, Math.sign(e.deltaY) * -1); }, { passive: true }); addEventListener('contextmenu', (e) => { if (h.mode === 'focus') e.preventDefault(); });
     const bg = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0); this.beam = new THREE.Mesh(bg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 u; varying float f; void main(){ u=uv; vec4 p=modelViewMatrix*vec4(position,1.); vec3 n=normalize(normalMatrix*normal); f=abs(dot(n,normalize(-p.xyz))); gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec2 u; varying float f; uniform float k; void main(){ float a=pow(1.-u.y,1.6)*f*f*k; gl_FragColor=vec4(vec3(1.,.66,.28)*a,0.); }' })); this.beam.layers.set(L_TRANS); this.beam.frustumCulled = false; this.beam.visible = false; g.scene.add(this.beam); this.power();
   }
   /** the street lamps come back with every filament */
@@ -72,9 +89,9 @@ export class StoryUI {
   // ---- close-up of a panel
   private focus(f: Focus | null) { const g = this.g; if (f) { this.h.setMode('focus'); g.input.enabled = false; g.input.unlock(); const sh = f.cam.distanceTo(f.look) * Math.tan(((f.fov ?? 50) * Math.PI) / 360) * 0.13; g.rig.view = { cam: f.cam.clone().add(new THREE.Vector3(0, -sh, 0)), look: f.look.clone().add(new THREE.Vector3(0, -sh, 0)), fov: f.fov }; f.hover = -1; this.h.hud.classList.add('off'); } else if (this.h.mode === 'focus') { g.rig.view = null; document.body.style.cursor = ''; g.input.pressed.clear(); this.h.setMode('play'); g.input.enabled = true; g.input.lock(); } this.fc.classList.toggle('off', !f); }
   private hit(x: number, y: number) { const g = this.g, f = g.quest.focus; if (!f) return -1; if (f.pick && f.plane) { const { p, n } = f.plane(); this.ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), g.cam); const r = this.ray.ray, d = r.direction.dot(n); const t = p.clone().sub(r.origin).dot(n) / d; return t > 0 ? f.pick(r.at(t, new THREE.Vector3())) : -1; } let b = -1, bd = 1; for (const t of f.targets) { this.v.copy(t.p).project(g.cam); const sx = (this.v.x * 0.5 + 0.5) * innerWidth, sy = (0.5 - this.v.y * 0.5) * innerHeight; const R = (t.r / g.cam.position.distanceTo(t.p) / Math.tan((g.cam.fov * Math.PI) / 360)) * innerHeight * 0.5; const d = Math.hypot(sx - x, sy - y) / Math.max(R, 14); if (d < bd) { bd = d; b = t.id; } } return b; }
-  private move(e: MouseEvent) { const f = this.g.quest.focus; if (!f || this.h.mode !== 'focus') return; const m = this.mouse; m.x = e.clientX; m.y = e.clientY; if (m.down >= 0 && f.drag) { m.mx += Math.abs(e.movementX) + Math.abs(e.movementY); f.drag(m.down, e.movementX, e.movementY); return; } f.hover = this.hit(m.x, m.y); document.body.style.cursor = f.hover >= 0 ? (f.drag ? 'grab' : 'pointer') : 'default'; }
+  private move(e: MouseEvent) { const f = this.g.quest.focus; if (!f || this.h.mode !== 'focus') return; const m = this.mouse, dx=e.clientX-m.x, dy=e.clientY-m.y; m.x = e.clientX; m.y = e.clientY; if (m.down >= 0 && f.drag) { m.mx += Math.abs(dx) + Math.abs(dy); f.drag(m.down, dx, dy); return; } f.hover = this.hit(m.x, m.y); document.body.style.cursor = f.hover >= 0 ? (f.drag ? 'grab' : 'pointer') : 'default'; }
   private press(e: MouseEvent) { const f = this.g.quest.focus; if (!f || this.h.mode !== 'focus') return; e.preventDefault(); const m = this.mouse; m.down = this.hit(e.clientX, e.clientY); m.mx = 0; m.btn = e.button; f.hover = m.down; if (f.drag && m.down >= 0) document.body.style.cursor = 'grabbing'; }
-  private lift(e: MouseEvent) { const f = this.g.quest.focus, m = this.mouse; if (!f || this.h.mode !== 'focus' || m.down < 0) { m.down = -1; return; } const id = m.down; m.down = -1; if (!f.drag || m.mx < 4) f.click(id, e.button === 2); }
+  private lift(e: MouseEvent, reverse=false) { const f = this.g.quest.focus, m = this.mouse; if (!f || this.h.mode !== 'focus' || m.down < 0) { m.down = -1; return; } const id = m.down; m.down = -1; if (!f.drag || m.mx < 4) f.click(id, reverse || e.button === 2); }
   /** true when the key belonged to the panel */
   panelKey(c: string) { const f = this.g.quest.focus; if (!f) return false; if (c === 'Escape' || c === 'KeyE') { this.g.quest.open(null); return true; } if (f.keys?.includes(c)) f.click(c === 'KeyR' ? -1 : +c.slice(-1) - 1, false); return true; }
   // ---- the last decision

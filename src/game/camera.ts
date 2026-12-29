@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import type { Physics } from './physics';
 import type { Input } from '../core/input';
@@ -28,7 +29,10 @@ export class CameraRig {
     this.shake = damp(this.shake, 0, 5, dt); const t = performance.now() / 1000; const k = this.shake * 0.16; c.position.x += Math.sin(t * 47) * k; c.position.y += Math.sin(t * 53 + 1) * k; const look = o.clone().addScaledVector(dir, -4); c.up.set(0, 1, 0); c.lookAt(look);
     this.fpk = damp(this.fpk, this.fp ? 1 : 0, 9, dt); if (this.fpk > 0.001) { const e = target.clone(); e.y += 1.62; const k = smooth(0, 1, this.fpk); c.position.lerp(e, k); look.lerp(e.clone().addScaledVector(dir, -4), k); c.lookAt(look); }
     if (this.eye && this.vk < 0.01) { c.position.copy(this.eye).addScaledVector(new THREE.Vector3(0, 1, 0), this.dip * 0.2); look.copy(c.position).addScaledVector(dir, -4); c.lookAt(look); }
-    if (this.view) { this.vc.copy(this.view.cam); this.vl.copy(this.view.look); this.vf = this.view.fov || 50; } this.vk = damp(this.vk, this.view ? 1 : 0, 5, dt); if (this.vk > 0.002) { const k = smooth(0, 1, this.vk); c.position.lerp(this.vc, k); look.lerp(this.vl, k); c.lookAt(look); }
+    if (this.view) { this.vc.copy(this.view.cam); this.vl.copy(this.view.look); this.vf = this.view.fov || 50;
+      // Preserve the width of puzzle panels when the phone turns upright.
+      if(touchMode && c.aspect<1) this.vf=2*Math.atan(Math.tan(this.vf*Math.PI/360)/c.aspect)*180/Math.PI;
+     } this.vk = damp(this.vk, this.view ? 1 : 0, 5, dt); if (this.vk > 0.002) { const k = smooth(0, 1, this.vk); c.position.lerp(this.vc, k); look.lerp(this.vl, k); c.lookAt(look); }
     const f = lerp(this.fov, this.vf, this.vk > 0.002 ? smooth(0, 1, this.vk) : 0) + (car ? smooth(8, 48, s.speed) * (this.eye ? 10 : 15) + (this.eye ? 8 : 0) : smooth(7, 10, s.speed) * 3.5) + (s.glide ? 5 : 0) + big * smooth(20, 60, s.speed) * 16 + smooth(-14, -32, s.vy) * 6; if (Math.abs(c.fov - f) > 0.02) { c.fov = damp(c.fov, f, 5, dt); c.updateProjectionMatrix(); }
     if (this.cine) { const q = this.cine; q.t += dt; const u = Math.min(1, q.t / q.dur); q.f(u, this.cp, this.cl); q.blend = smooth(0, 1.0, q.t) * smooth(q.dur + 0.9, q.dur, q.t); const b = q.blend; const lk = look.clone().lerp(this.cl, b); c.position.lerp(this.cp, b); c.lookAt(lk); if (q.t > q.dur + 0.9) { this.cine = null; q.done?.(); } } { const cineB = this.cine ? this.cine.blend : 0;  this.focus.d = this.vk > 0.05 ? c.position.distanceTo(this.vl) : cineB > 0.05 ? c.position.distanceTo(this.cl) : c.position.distanceTo(o); /* a lens focused far away is sharp everywhere: panoramas stay clear */ this.focus.k = Math.max(smooth(0.1, 1, this.vk), cineB * 0.6 * smooth(45, 12, this.focus.d)); } void this.roll;
   }

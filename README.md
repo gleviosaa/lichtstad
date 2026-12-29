@@ -239,3 +239,14 @@ This is a small trusted-group preview. A room code is not an account or access c
 ## Street life and outfits
 
 Open **J → Wardrobe** to check your balance and change owned coats. At HEMA and De Bijenkorf talk to the clerk for fittings. Earn in-game euros from tape recovery, deliveries, wildlife encounters, circuits, and main quest milestones. Approach benches, sculpture, bike racks, cabinets or streetlights on foot and press **E** when prompted.
+
+## Playing on a phone
+
+Start **Multiplayer-Lichtstad.command** on a Mac with the dependencies installed, or run `npm run build` and `npm run coop`. Keep the host awake on the same trusted Wi-Fi. Open the **Network** URL in a WebGL2-capable phone browser. Landscape gives the widest view. Touch controls appear automatically, and adding `?touch=1` forces them on. Use `?touch=0` for keyboard controls. Phone mode starts at a lower texture resolution, with a 30 fps target and low graphics by default.
+
+- Move with the left stick. Push it to the edge to sprint. Swipe the view with another finger to turn.
+- Tap **Use** for the action shown, **Jump** again in midair to glide, or **Bike** to ride. In cars the stick steers and accelerates. Hold **Brake** to stop.
+- Tap the map icon to search for shops or set a route. Drag the map or pinch to zoom. Tap or drag puzzle controls and hold for reverse actions.
+- For multiplayer, set distinct nicknames and the same room code under **Character & friends**. Tap **… → Meet at square** to regroup. Saves stay in the current browser and address.
+
+The browser check in `tools/check-multiplayer.mjs` joins a desktop player and a touch player, checks simultaneous movement and camera input, jumping, the map and journal, and rotates the phone layout to portrait. It uses simulated pointer events and does not measure phone hardware performance.

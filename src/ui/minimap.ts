@@ -21,7 +21,7 @@ export function flag(c: CanvasRenderingContext2D, x: number, y: number) { c.save
 export class Minimap {
   el = document.createElement('canvas'); private c = this.el.getContext('2d')!; private src = document.createElement('canvas'); private sx = 1e9; private sz = 1e9; zoom = 1; readonly Z = [1.1, 0.62, 0.34]; readonly S = 232; private W = 0; private hover: Place | null = null; onPick: (p: Place) => void = () => {}; private hits: { p: Place; x: number; y: number; r: number }[] = [];
   constructor(private g: Game, private state: (p: Place) => 'new' | 'seen' | 'done') { const d = Math.min(2, devicePixelRatio || 1); this.el.width = this.el.height = this.S * d; this.el.style.width = this.el.style.height = this.S + 'px'; this.el.addEventListener('click', (e) => { const h = this.at(e); if (h) this.onPick(h); }); this.el.addEventListener('mousemove', (e) => { this.hover = this.at(e); this.el.style.cursor = this.hover ? 'pointer' : 'default'; }); this.el.addEventListener('mouseleave', () => (this.hover = null)); }
-  private at(e: MouseEvent) { const b = this.el.getBoundingClientRect(); const x = e.clientX - b.left, y = e.clientY - b.top; return this.hits.find((h) => Math.hypot(h.x - x, h.y - y) < h.r + 3)?.p || null; }
+  private at(e: MouseEvent) { const b = this.el.getBoundingClientRect(); const x = (e.clientX - b.left)*this.S/b.width, y = (e.clientY - b.top)*this.S/b.height; return this.hits.find((h) => Math.hypot(h.x - x, h.y - y) < h.r + 3)?.p || null; }
   private bake(x: number, z: number, W: number) {
     this.sx = x; this.sz = z; this.W = W; const s = this.src; s.width = s.height = W; const c = s.getContext('2d')!; const im = c.createImageData(W, W), d = im.data; const x0 = x - W / 2, z0 = z - W / 2, hf = this.g.hf;
     for (let j = 0, k = 0; j < W; j++) for (let i = 0; i < W; i++, k += 4) { const id = hf.id(x0 + i, z0 + j); let [r, q, b] = PAL[id] || PAL[0]; if (id === ID.building) { const n = hf.id(x0 + i - 1, z0 + j) !== id || hf.id(x0 + i, z0 + j - 1) !== id, m = hf.id(x0 + i + 1, z0 + j) !== id || hf.id(x0 + i, z0 + j + 1) !== id; const f = m ? 0.5 : n ? 1.12 : 1; r *= f; q *= f; b *= f; } else if (hf.id(x0 + i - 2, z0 + j - 2) === ID.building) { r *= 0.7; q *= 0.7; b *= 0.72; } d[k] = r; d[k + 1] = q; d[k + 2] = b; d[k + 3] = 255; } c.putImageData(im, 0, 0);
@@ -57,8 +57,54 @@ export class WorldMap {
   constructor(private g: Game, base: string, private state: (p: Place) => 'new' | 'seen' | 'done') {
     this.img.src = base + 'world/map.jpg'; this.el.className = 'wm'; const pick = (e: MouseEvent) => { const r = this.scr(); return PLACES.map((p) => ({ p, d: Math.hypot(r.w / 2 + (p.x - this.x) * this.k - e.clientX, r.h / 2 + (p.z - this.z) * this.k - e.clientY) })).filter((q) => q.d < 24).sort((a, b) => a.d - b.d)[0]?.p || null; };
     this.el.addEventListener('contextmenu', (e) => { e.preventDefault(); const r = this.scr(), x = (e.clientX - r.w / 2) / this.k + this.x, z = (e.clientY - r.h / 2) / this.k + this.z, R = this.g.route, q = R.pin; R.pin = q && Math.hypot(q.x - x, q.z - z) * this.k < 26 ? null : { x, z }; this.selection=undefined;this.onFlag?.();R.update(9, null); this.draw(); });
-    this.el.addEventListener('mousedown', (e) => { if (e.button === 0) this.drag = { x: e.clientX, y: e.clientY, m: 0 }; }); addEventListener('mousemove', (e) => { if (!this.open) return; if (this.drag) { const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; this.drag.m += Math.abs(dx) + Math.abs(dy); this.drag.x = e.clientX; this.drag.y = e.clientY; this.x -= dx / this.k; this.z -= dy / this.k; } this.hover = pick(e); this.el.style.cursor = this.hover||this.poi(e) ? 'pointer' : this.drag ? 'grabbing' : 'grab'; this.draw(); });
-    addEventListener('mouseup', (e) => { const d = this.drag; this.drag = null; if (this.open && d && d.m < 6) { const v=this.poi(e);if(v){this.choose?.(v);return} const p = pick(e); if (p) this.onPick(p); } }); this.el.addEventListener('wheel', (e) => { e.preventDefault(); const r = this.scr(); const f = Math.exp(-e.deltaY * 0.0016), k2 = Math.max(0.12, Math.min(3, this.k * f)); const mx = (e.clientX - r.w / 2) / this.k + this.x, mz = (e.clientY - r.h / 2) / this.k + this.z; this.k = k2; this.x = mx - (e.clientX - r.w / 2) / k2; this.z = mz - (e.clientY - r.h / 2) / k2; this.draw(); }, { passive: false });
+    // Track positions in CSS pixels. Pinch around the fingers, not the map centre.
+    const pointers=new Map<number,PointerEvent>();
+    let moved=false;
+    const span=()=>{
+      const [a,b]=[...pointers.values()];
+      return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,
+        d:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+    };
+    this.el.style.touchAction='none';
+    this.el.onpointerdown=e=>{
+      if(e.button!==0||pointers.size>=2)return;
+      this.el.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId,e);moved=pointers.size>1;
+      this.drag={x:e.clientX,y:e.clientY,m:0};
+    };
+    this.el.onpointermove=e=>{
+      if(!this.open)return;
+      const prev=pointers.get(e.pointerId);
+      if(prev&&this.drag){
+        if(pointers.size===2){
+          const a=span(),r=this.scr();
+          pointers.set(e.pointerId,e);
+          const b=span(),k=Math.max(.08,Math.min(3,this.k*b.d/a.d));
+          this.x+=(a.x-r.w/2)/this.k-(b.x-r.w/2)/k;
+          this.z+=(a.y-r.h/2)/this.k-(b.y-r.h/2)/k;
+          this.k=k;
+        }else{
+          const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY;
+          this.drag.m+=Math.hypot(dx,dy);
+          moved ||= this.drag.m>=7;
+          this.x-=dx/this.k;this.z-=dy/this.k;
+          pointers.set(e.pointerId,e);
+        }
+      }
+      this.hover=pick(e);
+      this.el.style.cursor=this.hover||this.poi(e)?'pointer':this.drag?'grabbing':'grab';
+      this.draw();
+    };
+    this.el.onpointerup=this.el.onpointercancel=this.el.onlostpointercapture=e=>{
+      if(!pointers.delete(e.pointerId)||pointers.size)return;
+      this.drag=null;
+      if(e.type!=='pointerup'||!this.open||moved)return;
+      const v=this.poi(e);
+      if(v){this.choose?.(v);return;}
+      const p=pick(e);if(p)this.onPick(p);
+    };
+    addEventListener('resize',()=>{if(this.open)this.draw();});
+    this.el.addEventListener('wheel', (e) => { e.preventDefault(); const r = this.scr(); const f = Math.exp(-e.deltaY * 0.0016), k2 = Math.max(0.12, Math.min(3, this.k * f)); const mx = (e.clientX - r.w / 2) / this.k + this.x, mz = (e.clientY - r.h / 2) / this.k + this.z; this.k = k2; this.x = mx - (e.clientX - r.w / 2) / k2; this.z = mz - (e.clientY - r.h / 2) / k2; this.draw(); }, { passive: false });
   }
   private scr() { return { w: innerWidth, h: innerHeight }; }
   show() { this.open = true; this.x = this.g.hpos.x; this.z = this.g.hpos.z; this.k = Math.max(innerWidth / 8192, innerHeight / 6144) * 1.5; this.x *= 0.6; this.z *= 0.6; if (this.img.complete) this.draw(); else this.img.onload = () => this.draw(); }

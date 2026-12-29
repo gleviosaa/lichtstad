@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import {tx} from './text';
 export type Reply=[string,()=>void];
 export type Talk=(who:string,line:string,replies:Reply[])=>void;
@@ -19,9 +20,9 @@ export class Conversation {
     const panel=this.panel;panel.replaceChildren();panel.hidden=false;this.choices=choices;
     panel.setAttribute('aria-label',who);
     const add=(tag:string,s:string)=>{const a=document.createElement(tag);a.textContent=s;panel.append(a);return a;};
-    const leave=add('button',tx('Esc  ·  Ayrıl','Esc  ·  Leave'));leave.className='dismiss';leave.onclick=()=>this.dismiss();
+    const leave=add('button',touchMode?tx('Ayrıl','Leave'):tx('Esc  ·  Ayrıl','Esc  ·  Leave'));leave.className='dismiss';leave.onclick=()=>this.dismiss();
     add('header',who);add('p',line);
-    choices.forEach(([label,run],i)=>{add('button',(i+1)+'   '+label).onclick=run;});
+    choices.forEach(([label,run],i)=>{add('button',touchMode?label:(i+1)+'   '+label).onclick=run;});
   };
   dismiss(){this.choices=[];this.panel.hidden=true;this.close();}
   key(e:KeyboardEvent){

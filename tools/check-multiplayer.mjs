@@ -34,7 +34,8 @@ async function test(){
     localStorage.setItem('lichtstad.lang','en');
     const [a,b]=await Promise.all([1,2].map(async i=>{
       const frame=document.createElement('iframe');
-      frame.src='/';
+      frame.src=i===1?'/?touch=0':'/?touch=1';
+      if(i===2)frame.style.cssText='width:844px;height:390px';
       document.body.append(frame);
       const w=frame.contentWindow;
       await new Promise(resolve=>frame.onload=resolve);
@@ -50,12 +51,54 @@ async function test(){
     await until(()=>sees(a,'Test Bas')&&sees(b,'Test Ada'),'avatars and scarves');
     log('Both avatars, scarves and room rosters loaded.');
     const pos=b.game.hpos.clone();
-    key(b,'KeyW');
+    const doc=b.document;
+    const touch=label=>doc.querySelector('#touch-controls button[aria-label="'+label+'"]');
+    const stick=doc.querySelector('.touch-stick'),canvas=b.game.canvas;
+    // Untrusted test events cannot establish native pointer capture.
+    const pointer=(el,type,id,x,y)=>{
+      const r=el.getBoundingClientRect();
+      el.setPointerCapture=()=>{};
+      el.dispatchEvent(new b.PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',
+        pointerId:id,clientX:r.left+r.width/2+x,clientY:r.top+r.height/2+y}));
+    };
+    const yaw=b.game.rig.yaw;
+    pointer(stick,'pointerdown',1,0,-42);
+    pointer(canvas,'pointerdown',2,0,0);
+    pointer(canvas,'pointermove',2,80,0);
+    pointer(canvas,'pointerup',2,80,0);
     try{
-      await until(()=>b.game.hpos.distanceTo(pos)>1&&peer(a)?.hero.root.position.distanceTo(pos)>1,'movement',15000);
-    }finally{key(b,'KeyW','keyup');}
-    log('Walking reached the other player.');
+      await until(()=>Math.abs(b.game.rig.yaw-yaw)>.05&&b.game.hpos.distanceTo(pos)>1&&peer(a)?.hero.root.position.distanceTo(pos)>1,'stick and camera',18000);
+    }finally{pointer(stick,'pointercancel',1,0,0);}
+    if(b.game.input.stick.y!==0||b.game.input.stick.run)throw Error('Stuck movement');
+    log('Touch movement reached desktop while turning the camera.');
+    pointer(touch('Jump'),'pointerdown',3,0,0);
+    await until(()=>!b.game.player.grounded,'jump',6000);
+    pointer(touch('Jump'),'pointerup',3,0,0);
+    await until(()=>b.game.player.grounded,'landing',6000);
+    touch('Map').click();
+    await until(()=>b.ui.mode==='map'&&touch('Close'),'map');
+    const map=doc.querySelector('.wm'),zoom=b.ui.map.k;
+    pointer(map,'pointerdown',4,0,0);
+    pointer(map,'pointerdown',5,50,0);
+    pointer(map,'pointermove',5,110,0);
+    pointer(map,'pointerup',5,110,0);
+    pointer(map,'pointerup',4,0,0);
+    if(b.ui.map.k<=zoom)throw Error('Pinch failed');
+    touch('Close').click();
+    await until(()=>touch('Journal'),'close map');
+    touch('Journal').click();
+    await until(()=>b.ui.mode==='menu','journal');
     key(b,'Escape');key(b,'Escape','keyup');
+    await until(()=>touch('Menu'),'resume');
+    log('Jump, landing, map pinch and journal passed.');
+    b.frameElement.style.cssText='width:390px;height:844px';
+    await until(()=>b.innerWidth===390,'portrait');
+    for(const el of doc.querySelectorAll('#touch-controls button,.touch-stick')){
+      const r=el.getBoundingClientRect();
+      if(r.width&&(r.left<0||r.right>b.innerWidth||r.bottom>b.innerHeight))throw Error('Controls outside portrait');
+    }
+    log('Portrait controls fit after rotation.');
+    touch('Menu').click();
     await until(()=>b.ui.mode==='menu','pause');
     const panel=b.document.querySelector('input[aria-label="Nickname"]').closest('details');
     panel.open=true;

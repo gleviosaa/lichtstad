@@ -1,3 +1,6 @@
+import { touchMode } from '../core/touch-mode';
+import { TouchControls } from './touch-controls';
+
 import { shift } from '../game/tapes';
 import { errands } from '../game/errands';
 import { Directory } from './directory';
@@ -74,23 +77,36 @@ const L2 = (p: [string, string]) => p[lang === 'tr' ? 0 : 1];
 const LEVEL_NOTES: Record<Level, [string, string]> = { easy: ['Dar basamaklara geniş tahtalar serilir, asansörler yavaşlar, kenarlar seni tutar, ışık ipi hiç bitmez.', 'Wide boards on narrow steps, slow lifts, edges that hold you, and a rope of light that never runs out.'], normal: ['Çok dar basamaklarda tahta var. Eller kenarı kendiliğinden yakalar, iki fener arasında üç ip hakkın olur.', 'Boards on the narrowest steps. Your hands catch edges by themselves, and you get three pulls of the rope between lanterns.'], hard: ['Tahta yok, ip yok, rüzgâr sert. Montajcılar nasıl çıktıysa sen de öyle çıkarsın.', 'No boards, no rope, full wind. You climb the way the fitters did.'] };
 
 export class UI {
+  private controls?: TouchControls;
   root = document.getElementById('ui')!; private hud = h('div', 'hud off'); private mini!: Minimap; private map!: WorldMap; private place = h('div', 'pl'); private qs = h('div', 'qs off'); private pr = h('div', 'pr off'); private bn = h('div', 'bn off'); private hint = h('div', 'hint'); private fade = h('div', 'fade serif'); private scr = h('div', 'scr'); private mapBox = h('div', 'off'); private bar!: HTMLElement; private step!: HTMLElement;
   private conversation!:Conversation;
   mode: 'encounter' | 'load' | 'title' | 'play' | 'menu' | 'map' | 'focus' | 'choice' | 'scene' | 'photo' = 'load'; photo!: Photo; private tale!: StoryUI; private tQs = 0; private cave = 0; private save: Save; private bnT = 0; private queue: [string, string, string][] = []; busy = false; private pick: Place | null = null; private hidden = false; private tSave = 0; private tMini = 0; private lastPr = ''; private lastQs = ''; private orbit = 0;
   private snd!: Sound;
   constructor(private g: Game) { this.snd = new Sound(g);
-    const st = h('style'); st.textContent = CSS + STORY_CSS + SETTINGS_CSS + PHOTO_CSS; document.head.append(st); const d: Save = { seen: [], done: [], lit: {}, hours: 15.2, quality: 2, sens: 1, vol: 0.7, mus: 0.5 }; try { this.save = { ...d, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { this.save = d; }
+    const st = h('style'); st.textContent = CSS + STORY_CSS + SETTINGS_CSS + PHOTO_CSS; document.head.append(st); const d: Save = { seen: [], done: [], lit: {}, hours: 15.2, quality: touchMode ? 0 : 2, sens: 1, vol: 0.7, mus: 0.5 }; try { this.save = { ...d, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { this.save = d; }
     setLevel(this.save.level ?? 'normal'); this.snd.station = this.save.radio ?? 0;  this.root.append(this.hud, this.mapBox, this.scr, this.fade); this.mapBox.style.cssText = 'position:absolute;inset:0;transition:opacity .25s'; this.title(); document.documentElement.lang = lang;
   }
   progress(p: number, s: string) { if (this.bar) { this.bar.style.width = Math.round(p * 100) + '%'; this.step.textContent = s; } }
   private state = (p: Place): 'new' | 'seen' | 'done' => (p.puzzle && this.save.done.includes(p.puzzle) ? 'done' : this.save.seen.includes(p.id) ? 'seen' : 'new');
   private cards(go: (p: Place) => void) { const g = h('div', 'gr'); PLACES.forEach((p, i) => { const b = h('button', 'pc', `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${ICON[p.icon]}"/></svg><span><b>${p.name}</b><small>${p[lang]}</small></span>${i < 10 ? `<kbd>${(i + 1) % 10}</kbd>` : ''}`, () => go(p)); b.dataset.place = p.id; g.append(b); }); return g; }
-  private keys() { const K: [string, string][] = [['W A S D', 'k_move'], ['Shift', 'k_run'], ['Space', 'k_jump'], ['B', 'k_bike'], ['F', 'k_bell'], ['C', 'k_roll'], ['Q', 'k_rope'], ['Q', 'k_lamp'], ['E', 'k_car'], ['E', 'k_e'], ['Enter', 'k_enter'], ['J', 'k_j'], ['R', 'k_r'], ['M', 'k_m'], ['L', 'k_l'], ['1 – 0', 'k_num'], ['[ &nbsp;]', 'k_t'], ['N', 'k_n'], ['T', 'k_goal'], ['G', 'k_give'], ['U', 'k_cave'], ['P', 'k_photo'], ['Z', 'k_z'], ['H', 'k_h'], ['Tab', 'k_tab'], ['Esc', 'k_esc']]; return h('div', 'keys', K.map(([k, s]) => `<span><kbd>${k}</kbd>${t(s)}</span>`).join('') + `<small style="grid-column:1/-1;margin-top:10px;color:#cfc7b8">${t('credits')}</small>`); }
+  private keys() {
+    if(touchMode){
+      const tips=[
+        tx('Sol çubukla yürü, kenarına iterek koş. Ekranı kaydırarak etrafa bak.', 'Move with the stick and push to its edge to sprint. Swipe the view to turn.'),
+        tx('Kullan ile konuş, dükkâna veya araca gir. Havadayken tekrar zıplayarak süzül.', 'Tap Use to talk, enter shops or get in a car. Tap Jump again in the air to glide.'),
+        tx('Araçta çubuğu ileri veya geri it, yanlara çekerek dön. Freni basılı tut.', 'In a car, push forward to accelerate or back to reverse. Steer sideways and hold Brake to stop.'),
+        tx('Haritada iki parmakla yakınlaştır. Bulmacalarda dokun, sürükle veya ters işlem için basılı tut.', 'Pinch the map to zoom. Tap or drag puzzle controls. Hold a dial or digit for the reverse action.'),
+        tx('Arkadaşlarınla buluşmak için … → Meydana git seç.', 'To meet friends, tap … and choose Meet at square.')
+      ];
+      return h('div','touch-help',tips.map(tip=>'<p>'+tip+'</p>').join(''));
+    }
+    const K: [string, string][] = [['W A S D', 'k_move'], ['Shift', 'k_run'], ['Space', 'k_jump'], ['B', 'k_bike'], ['F', 'k_bell'], ['C', 'k_roll'], ['Q', 'k_rope'], ['Q', 'k_lamp'], ['E', 'k_car'], ['E', 'k_e'], ['Enter', 'k_enter'], ['J', 'k_j'], ['R', 'k_r'], ['M', 'k_m'], ['L', 'k_l'], ['1 – 0', 'k_num'], ['[ &nbsp;]', 'k_t'], ['N', 'k_n'], ['T', 'k_goal'], ['G', 'k_give'], ['U', 'k_cave'], ['P', 'k_photo'], ['Z', 'k_z'], ['H', 'k_h'], ['Tab', 'k_tab'], ['Esc', 'k_esc']]; return h('div', 'keys', K.map(([k, s]) => `<span><kbd>${k}</kbd>${t(s)}</span>`).join('') + `<small style="grid-column:1/-1;margin-top:10px;color:#cfc7b8">${t('credits')}</small>`); }
   private title() {
     const box = h('div', 'in launch'); box.append(h('div','eyebrow','EINDHOVEN  &nbsp; / &nbsp;  NL  &nbsp; + &nbsp;  51°26′ N  5°29′ E'),h('h1', 'serif', 'Lichtstad'), h('p', 'sub', t('tag'))); const ready = this.mode !== 'load'; const row = h('div', 'row');
     if (ready) { const has = !!this.save.pos; row.append(h('button', 'big', has ? t('cont') : t('play'), () => this.begin(null))); row.append(h('button','sec shift',shift()+'  ↗',()=>{this.g.input.lock();this.scr.classList.add('off');this.visit(this.g.night.next??stores[0]);}));box.append(row,h('p','tease',tx('Altı dükkân. Altı kaset. Şehrin kayıp yayınını bul.','Six shops. Six tapes. Find the city’s lost broadcast.'))); const lv = h('div', 'row'); lv.style.marginTop = '14px'; const say = h('small', '', L2(LEVEL_NOTES[EASE.level])); say.style.cssText = 'color:#cfc7b8;font-size:14px;max-width:46ch'; const sg = h('div', 'seg'); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', tx('Zorluk', 'Difficulty')); for (const l of ['easy', 'normal', 'hard'] as const) { const b = h('button', l === EASE.level ? 'on' : '', L2(LEVEL_NAMES[l]), () => { this.level(l); [...sg.children].forEach((e, i) => { const y = (['easy', 'normal', 'hard'] as const)[i] === l; e.classList.toggle('on', y); e.setAttribute('aria-pressed', String(y)); }); say.textContent = L2(LEVEL_NOTES[l]); }); b.setAttribute('aria-pressed', String(l === EASE.level)); sg.append(b); } lv.append(h('b', '', tx('Zorluk', 'Difficulty')), sg, say); box.append(lv,this.langBtn(()=>this.title())); } else { const l = h('div'); this.step = h('div', '', t('loading')); this.step.style.marginBottom = '8px'; const b = h('div', 'bar', '<i></i>'); this.bar = b.firstChild as HTMLElement; l.append(this.step, b); box.append(l); }
     if(ready){
       const section=(title:string,node:HTMLElement)=>{const a=h('details');a.append(h('summary','',title),node);box.append(a);};
+      if(touchMode)box.append(h('small','touch-help',tx('Sol çubukla yürü, kenarına iterek koş. Ekranı kaydırarak etrafa bak. Kullan ile etkileşime geç.', 'Move with the left stick. Push to its edge to run. Swipe the view to look around and tap Use to interact.')));
       box.append(this.g.friends.panel(()=>this.begin(null)));
       section(t('starts'),this.cards(p=>this.begin(p)));section(t('ctrl'),this.keys());
     }
@@ -100,6 +116,7 @@ export class UI {
   private langBtn(redo: () => void) { const s = h('div', 'seg'); for (const l of ['tr', 'en'] as const) s.append(h('button', l === lang ? 'on' : '', l === 'tr' ? 'Türkçe' : 'English', () => { setLang(l); document.documentElement.lang = l; this.hints(); redo(); })); return s; }
   /** called once the world is up */
   ready() {
+    if (touchMode) this.controls = new TouchControls(this.g);
     this.conversation=new Conversation(this.root,()=>{this.g.night.release();this.g.player.frozen=false;this.resume()});
     this.g.night.talk=(...args)=>{
       if(this.mode!=='play'&&this.mode!=='encounter')return;
@@ -271,7 +288,7 @@ export class UI {
     if (!this.wheel || !S.arc) return; const v = Math.round(Math.abs(D.v) * 3.6); if (S.n.textContent !== `${v}`) S.n.textContent = `${v}`; const ge = `${D.v < -0.4 ? 'R' : D.hand ? 'P' : D.car?.ev ? 'D' : D.gear} · km/h`; if (S.g.textContent !== ge) S.g.textContent = ge; if ((this.tNav -= 1) < 0) { this.tNav = 12; const R = this.g.route, u = R.turn(D.yaw), park = R.foot > 0 && R.toFoot() < 25, m = (d: number) => (d < 1000 ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(1)} km`), s = R.line.length ? (park ? (R.job ? tx('Burada dur', 'Stop here') : tx('Buradan yürü', 'Park, then walk')) : u ? (u.side ? `${u.side < 0 ? '↰' : '↱'} ${m(u.d)}` : tx('↶ Geri dön', '↶ Turn round')) : `↑ ${m(R.left)}`) : ''; if (S.nav.textContent !== s) { S.nav.textContent = s; S.nav.style.opacity = s ? '1' : '0'; } }
     S.arc.setAttribute('stroke-dasharray', `${(D.rpm * 100).toFixed(1)} 200`); S.arc.setAttribute('stroke', D.rpm > 0.9 ? '#ff7a4a' : '#ffc46b'); const on = this.g.clock * 1.45 % 1 < 0.5; S.l.classList.toggle('on', on && D.signal < 0); S.r.classList.toggle('on', on && D.signal > 0);
   }
-  update(dt: number) { this.snd.update(dt); this.dash(); this.g.calm = !this.busy && (this.mode === 'title' || this.mode === 'menu' || this.mode === 'map');
+  update(dt: number) { this.controls?.update(this.mode, this.busy); this.snd.update(dt); this.dash(); this.g.calm = !this.busy && (this.mode === 'title' || this.mode === 'menu' || this.mode === 'map');
     const g = this.g; if (this.mode === 'photo') { this.photo.update(dt); return; } if (this.mode === 'title') { if (this.busy) { g.fly = false; return; } this.orbit += dt * 0.03; const a = this.orbit + 0.6; g.fly = true; g.cam.position.set(190 + Math.cos(a) * 170, 78, 70 + Math.sin(a) * 170); g.cam.lookAt(150, 22, 80); g.cam.fov = 50; g.cam.updateProjectionMatrix(); return; }
     if (this.mode !== 'focus' && this.mode !== 'scene' && this.mode !== 'choice') this.bnT -= dt; if (this.bnT < 0.6) this.bn.classList.add('off'); if (this.bnT < 0 && this.queue.length && !this.busy && !this.tale.showing) { const [a, b, c] = this.queue.shift()!; if (this.queue.length > 3) this.queue.splice(0, this.queue.length - 3); this.bn.innerHTML = `${a ? `<div class="a">${a}</div>` : ''}${b ? `<div class="b serif">${b}</div>` : ''}${c ? `<div class="c">${c}</div>` : ''}`; this.bn.classList.remove('off'); this.bnT = b ? 3.6 : 1.8; }
     this.tale?.update(dt, this.mode === 'play' && !this.busy); if (this.mode !== 'play') return; if (this.save.hudMode === 1) { const q = g.quest.active, key = `${g.story.at}|${g.story.items.size}|${q ? q.id + q.lanterns.filter((l) => l.lit).length : ''}`; if (key !== this.lastPeek) { this.lastPeek = key; this.peekT = 7; } this.peekT -= dt; this.hud.classList.toggle('peek', this.peekT > 0); } if ((this.tMini -= dt) < 0) { this.tMini = 0.05; const inn = this.g.rooms.inside; if (!!inn !== this.indoors) { this.indoors = !!inn; this.hints(); this.hud.classList.toggle('in', this.indoors); } this.hud.classList.toggle('shop',this.g.night.current>=0);this.mini.el.style.visibility = inn ? 'hidden' : ''; this.g.route.update(0.05, inn ? null : this.g.story.target()); if (!inn) this.mini.draw(); }

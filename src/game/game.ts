@@ -5,6 +5,7 @@ import { trainCabin } from '../world/cabin';
 import { Warm } from '../render/warm';
 import * as THREE from 'three';
 import { G } from '../render/globals';
+import { touchMode } from '../core/touch-mode';
 import { QUALITY } from '../render/quality';
 import { Loader } from '../world/loader';
 import { Ground } from '../world/ground';
@@ -66,8 +67,8 @@ export class Game {
   }
   async start(prog: (t: number, s: string) => void = () => {}) {
     const t0 = performance.now(); const log = (s: string) => console.log(`[boot] ${s} ${(performance.now() - t0).toFixed(0)}ms`); const tick = () => new Promise((r) => setTimeout(r, 0));
-    prog(0.02, 'Weaving clouds'); await tick(); bakeCloudNoise(this.r); const b = bakeTextures(this.r, 1024); for (let i = 0; i < b.steps; i++) { b.step(i); if (i % 4 === 3) { prog(0.02 + 0.13 * (i / b.steps), 'Firing bricks'); await tick(); } } b.finish(); log('textures');
-    const L = (this.ld = new Loader()); this.ground = new Ground(L); this.ph = new Physics(this.hf); this.city = new City(L, this.ph);
+    prog(0.02, 'Weaving clouds'); await tick(); bakeCloudNoise(this.r); const b = bakeTextures(this.r, touchMode ? 512 : 1024); for (let i = 0; i < b.steps; i++) { b.step(i); if (i % 4 === 3) { prog(0.02 + 0.13 * (i / b.steps), 'Firing bricks'); await tick(); } } b.finish(); log('textures');
+    const L = (this.ld = new Loader(touchMode ? 2 : undefined)); this.ground = new Ground(L); this.ph = new Physics(this.hf); this.city = new City(L, this.ph);
     const heroP = this.hero.load(import.meta.env.BASE_URL), folkP = this.people.load(import.meta.env.BASE_URL); const aer = new THREE.TextureLoader().loadAsync(L.base + 'world/aerial.jpg'); const water = L.run({ k: 'raw', url: 'world/water.bin' }), trees = L.run({ k: 'raw', url: 'world/trees.bin' }), lamps = L.run({ k: 'raw', url: 'world/lamps.bin' }), paint = L.run({ k: 'raw', url: 'world/paint.bin' }), roads = L.run({ k: 'raw', url: 'world/roads.bin' });
     prog(0.16, 'Surveying Eindhoven'); await this.hf.load(L); log('terrain'); this.spawn.y = this.hf.at(this.spawn.x, this.spawn.z); this.ground.update(this.spawn.x, this.spawn.z); const cityP = this.city.init();
     this.atmo = new Atmosphere(this.r, this.scene); const at = await aer; at.flipY = false; at.wrapS = at.wrapT = THREE.MirroredRepeatWrapping; at.anisotropy = 8; at.colorSpace = THREE.NoColorSpace; at.needsUpdate = true; G.uAerial.value = at;
@@ -82,7 +83,7 @@ export class Game {
   /** wait until the streamer has filled the surroundings of a place */
   async settle(p: THREE.Vector3, max = 15000) { const t = performance.now(); const c = this.cam.clone(); c.position.copy(p); do { this.city.update(c, p); this.ground.update(p.x, p.z); await new Promise((r) => setTimeout(r, 30)); } while ((!this.city.ready(p) || !this.ground.ready) && performance.now() - t < max); this.pipe.shadows.force = 4; }
   /** k: pixels per point, for a picture larger than the window */
-  resize(k = 0) { const w = innerWidth, h = innerHeight; const dpr = k || Math.min(devicePixelRatio, 1.25); this.r.setPixelRatio(1); this.r.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.pipe.setSize(w, h, dpr); }
+  resize(k = 0) { const w = innerWidth, h = innerHeight; const dpr = k || Math.min(devicePixelRatio, touchMode ? 1 : 1.25); this.r.setPixelRatio(1); this.r.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.pipe.setSize(w, h, dpr); }
   private last = 0; private lastPost = new THREE.Vector3(1e9, 0, 0);
   private away = 0;
   /** a window nobody looks at must not keep the graphics card busy: 4 frames a second without focus, 30 behind a menu */
