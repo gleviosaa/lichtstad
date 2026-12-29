@@ -1,0 +1,219 @@
+# Lichtstad
+
+Lichtstad, tarayıcıda çalışan, Eindhoven'ın 1:1 ölçekli haritasında geçen, hikâyeli bir açık dünya bulmaca oyunudur. Bu dosya oyunu kendi bilgisayarında çalıştırmak veya haritayı yeniden üretmek isteyen kişi içindir.
+
+## Oyunu başlat
+
+```bash
+# Bir kez: bağımlılıkları kur ve derle
+npm install
+npm run build
+
+# Oyna: http://localhost:5180
+npm run play
+```
+
+Belirli bir landmark'ta başlamak için adrese `?start=<id>` ekle, örneğin `http://localhost:5180/?start=evoluon`. Bütün kimlikler `src/game/places.ts` içinde.
+
+Oyun, ekran kartı yetişmezse ayrıntıyı kendiliğinden düşürür. Bu ayar menüde: Akıcılığı koru. Hazır ayarlar Düşük, Orta, Yüksek ve En yüksek; her birini aynı menüde tek tek değiştirebilirsin. Oyunu aynı anda tek sekmede aç; ikinci sekme hızı yarıya indirir.
+
+## Hikâye ve bulmacalar
+
+Şehrin ışığı sönmüştür. Oyuncu, Nel'in telsizdeki yönlendirmesiyle 12 filamanı toplar. Her sandıktan çıkan eşya sonraki bulmacayı açar.
+
+| Sıra | Yer | Bulmaca türü | Sandıktan çıkan |
+|---|---|---|---|
+| 1 | 18 Septemberplein | Sesle arama | Telsiz |
+| 2 | Lichttoren | Tırmanma | Radyo lambası |
+| 3 | Klokgebouw | Dalga eşleştirme | Porselen sigorta |
+| 4 | De Witte Dame | Işık söndürme panosu | Dolap anahtarı |
+| 5 | Eindhoven Centraal | Şifre çözme | Diyapazon |
+| 6 | Sint-Catharinakerk | Ezgi tekrarı | Gümüş ayna |
+| 7 | TU/e | Işın yansıtma | Pirinç dişli |
+| 8 | Genneper Watermolen | Su paylaştırma | Bisiklet dinamosu |
+| 9 | Hovenring | Süreli bisiklet turu | Yıldız taşı |
+| 10 | Van Gogh-pad | Tek çizgide takımyıldız, yalnız gece | Krom sarısı |
+| 11 | Van Abbemuseum | Doğru bakış noktası | Mercek |
+| 12 | Karpendonkse Plas | Sudaki yansımadan yol bulma | Boş cam fanus |
+| 13 | Evoluon | Gezegen halkaları ve tırmanma | Son kıvılcım, iki sondan biri |
+
+Beş isteğe bağlı usta parkuru daha var. Her biri kalıcı bir yetenek verir, örneğin daha hızlı bisiklet.
+
+### Gizli yerler
+
+Beş gizli yer haritada ve minimapte görünmez. Yaklaşınca kapının arkasından bir ses gelir; ses yaklaştıkça güçlenir. Her birinde eski bir cam fotoğraf vardır, beşi birden son bir ödül açar.
+
+<details>
+<summary>Yerlerini göster (oyunu bozar)</summary>
+
+| Yer | Zorluk nereden geliyor |
+|---|---|
+| Lichttoren'in bodrumu | Karanlık; deneme ampulü 14 saniye yanar |
+| Klokgebouw'un arkası | Alttan yükselen karanlık ve saatle açılan kapaklar |
+| Dommel'in altı | Labirent ve sahte duvarlar |
+| İstasyonun bagaj tüneli | Kapıları tersine çeviren kollar ve başa döndüren kaydırak |
+| İnşaat vinci | Yükseklik ve sekiz saniyede bir gelen rüzgâr |
+
+</details>
+
+## Zorluk
+
+Açılış ekranında ve menüde seçilir, oyun sırasında değiştirilebilir.
+
+| Seviye | Basamaklar | Kenar ve ışık ipi | Diğer |
+|---|---|---|---|
+| Rahat | Dar olanlara geniş tahta serilir | Kenarlar seni tutar, ip hiç bitmez | Asansörler yavaş, süreler uzun |
+| Normal | Yalnız en dar olanlarda tahta var | Eller kenarı kendiliğinden yakalar, iki fener arasında üç ip | Asansörler ve süreler biraz rahat |
+| Usta | Tahta yok | Kendin tutunursun, ip yok | Rüzgâr sert, asılıyken yorulursun |
+
+## Araba
+
+Şehirdeki her arabaya binebilirsin, park etmiş ya da yolda duran. Minimap ve büyük harita, hikâyedeki hedefe giden yolu çizer; büyük haritada sağ tıklayınca kendi hedefini koyarsın. İki yan iş var:
+
+- **Posta turu**: `brabantpost` kamyonetinde `X`. Beş paket, süreli; çarpmak paketlere zarar verir.
+- **Yolcu taşıma**: başka herhangi bir arabada `X`. Üç yolcu; ücret süreye ve sürüşünün rahatlığına bağlıdır.
+
+El freniyle kaydırmak, hızla giderken başka arabaların dibinden geçmek ve havalanmak puan kazandırır. Üç saniye içinde birbirini izleyen hareketler çarpılır, çarparsan zincir kopar. Kaporta çarptığın yerden göçer; araba çok hasar alırsa motor duman çıkarır ve güçten düşer.
+
+Şehir de arabaya karşılık verir:
+
+- **Çitler**: bitki çitleri yavaşça yarılır ve açılan boşluk kalır; yayalar da oradan geçebilir.
+- **Park etmiş arabalar**: itince veya çarpınca kayar, sonra yeni yerinde durur ve yine kullanılabilir.
+- **Direkler**: lamba, tabela ve bayrak direkleri düşük hızda arabayı durdurur, 16 km/sa üstünde devrilir.
+- **Atlamak**: 25 km/sa üstünde `E` arabayı durdurmaz; fenerci yuvarlanarak iner, araba kendi başına yoluna devam eder.
+- **Hız kameraları**: ana yollarda 46 koyu renkli sütun durur. Sınırı 4 km/sa aşınca flaş patlar ve arabanın siyah beyaz fotoğrafı ekrana gelir.
+- **Polis**: kısa sürede üç kural çiğnersen (kamera, devrilen direk, yırtılan çit) mavi ışıklı bir devriye peşine düşer. Çok uzaklaşarak ya da gözden kaybolarak atlatırsın. Yanında durursan araba sahibine döner, sen yürürsün; ilerleme kaybolmaz. Rahat seviyede dört, Usta'da iki kural yeter. Bulmaca sırasında polis gelmez.
+
+## Tren
+
+Eindhoven Centraal ile Eindhoven Strijp-S arasında sarı kapılı Sprinter işler. Açık kapının önünde `E` ile bin; yolculuk yaklaşık iki dakika sürer.
+
+| Tuş | İş |
+|---|---|
+| `C` | Pencere kenarı veya dışarıdan görünüş |
+| `Enter` | Yolu atla, durakta in |
+| `E` | Kapılar açıkken in |
+
+Strijp-S peronundan merdivenle Beukenlaan alt geçidine inilir. Şehirden çıkan uzun trenlere binilmez; kapıya yaklaşınca oyun bunu söyler.
+
+### Fener renkleri
+
+Fenerin ve atkının rengini `Esc` menüsündeki Oyun bölümünden seçersin. Kehribar baştan açıktır, diğerleri kazanılır:
+
+| Renk | Nasıl açılır |
+|---|---|
+| Delft mavisi | Posta turunu bitir |
+| Gün batımı | Yolcu vardiyasını bitir |
+| Dommel yeşili | Işık ipiyle tek koşuda 10 lambaya tutun |
+| Asfalt gümüşü | Arabada tek zincirde 1000 puan topla |
+| Gece moru | Beş gizli yeri bul |
+| Eski altın | 18 başarım topla |
+
+### Top oynayanlar
+
+Parklarda ve geniş meydanlarda gündüz top oynayan küçük gruplar çıkar. Topa koşarak sürebilir, `E` ile şut çekebilirsin; topu geri verirsen seni de oyuna alırlar.
+
+### Başarımlar
+
+Günlüğün (`J`) altında 32 başarım durur: hikâye, keşif, hareket ve direksiyon. Hikâyeyi etkilemezler, ilerlemeleri kayıtla birlikte saklanır.
+
+## Tuşlar
+
+Aynı liste oyunda da var: `Esc`, sonra **Hareketler ve tuşlar**.
+
+| Tuş | İş |
+|---|---|
+| `W A S D`, fare, `Shift` | Yürü, bak, koş |
+| `Space` | Zıpla; havada tekrar bas: süzül; duvarın yanında: duvardan sıçra; kenarda asılıyken: yukarı çık |
+| `Q` | Düşerken: ışık ipiyle son sağlam yere dön. Şehirde: ipi sokak lambasına at, lambadan lambaya uç |
+| `B`, `F` | Bisiklete bin veya in, zili çal |
+| `E` | Konuş, eşyayı yerine tak, bulmacaya geç, sandığı aç, arabaya bin |
+| `C`, `R` | Yuvarlan, kenardan sark veya bırak; son fenere dön |
+| `J`, `Enter` | Günlük ve çanta, konuşmayı geç. Çantadaki eşyaya tıkla: eline al, döndür |
+| `M`, `Z` | Büyük harita, minimap yakınlığı |
+| `K` | Bir tırmanışta dört kez düşünce çıkan kolaylaştırma önerisini kabul et |
+| `P` | Fotoğraf modu: dünya durur, kamera serbest kalır. `Space` 4K resmi İndirilenler klasörüne kaydeder |
+| `H`, `Tab` | Arayüz: tam, sade, kapalı. Sade görünümde `Tab` her şeyi kısaca gösterir |
+| `Esc` | Menü: zorluk, görüntü, kamera, ses, hava, dil, yazı boyutu, saat |
+
+Arabada:
+
+| Tuş | İş |
+|---|---|
+| `W A S D`, `Space` | Sür, el freni |
+| `F`, `C`, `R` | Korna, görüş (yakın, uzak, sürücü gözü), radyo |
+| `X`, `E` | Yan işi başlat veya bırak, arabadan in (hızla giderken atla) |
+
+Test sürümü kısayolları:
+
+| Tuş | İş |
+|---|---|
+| `1`–`9`, `0` | İlk on landmark'a ışınlan |
+| `L` | 16 landmark'ın listesi |
+| `T`, `G` | Sıradaki hedefe ışınlan, gereken eşyayı al |
+| `N` | Bulmacanın sonraki fenerine git |
+| `U` | Sıradaki gizli yerin kapısına ışınlan |
+| `[` ve `]` | Saati bir saat geri veya ileri al |
+
+## Geliştirme
+
+- **`npm run dev`**: 5199 portunda canlı geliştirme sunucusu.
+- **`npm run typecheck`**: TypeScript denetimi.
+- **`tools/shot.mjs`**: arayüzsüz sahne fotoğrafı.
+- **`tools/ui-shot.mjs`**: gerçek sayfayı tuşlarla oynatıp fotoğraf çeker.
+- **`tools/perf.mjs`**: hazır ayarların gerçek kare sürelerini ölçer, örneğin `node tools/perf.mjs low,high plein 6 1600 900`.
+- **`tools/check-courses.mjs`**: tırmanışları her seviyede kendi kendine oynayan deneme oyuncusu, örneğin `node tools/check-courses.mjs klok,mill easy,normal,hard`.
+- **`tools/check-story.mjs`**: hikâye sırasını, eşyaları, kaydı ve iki sonu gerçek sayfada denetler; bulmacaları çözmez, çözülmüş sayar. `PORT=5180 END=all node tools/check-story.mjs`
+- **`tools/check-roads.mjs`**: trafiğin kullandığı bütün şeritleri oyuncunun arabası boyutunda sürer; takılan, düşen ya da trafikten farklı yükseklikte kalan yerleri listeler. Geliştirme sunucusu açık olmalı. Bütün şehir iki yarıya bölünüp yan yana çalıştırılabilir: `SHARD=0/2 OUT=/tmp/a PARTS=40 node tools/check-roads.mjs` ve `SHARD=1/2 OUT=/tmp/b PARTS=40 node tools/check-roads.mjs`
+
+```text
+src/
+├── core/      # ses, girdi, gürültü fonksiyonları
+├── game/      # oyuncu, fizik, kamera, hikâye, bulmacalar, trafik, insanlar
+├── render/    # gölge, bulut, yansıma, ışık ve renk hattı
+├── ui/        # menü, minimap, harita, metinler
+└── world/     # arazi, binalar, ağaçlar, araçlar, landmark'lar
+tools/geo/     # açık veriden harita üretimi
+public/world/  # üretilmiş harita dosyaları
+```
+
+Haritayı yeniden üretmek için `tools/geo/fetch.mjs` ile indirilen `.cache/geo/` verisi gerekir. OpenStreetMap yol verisini `fetch.mjs` indirmez: onu Overpass'tan alıp `.cache/geo/osm/r0.json`–`r3.json` olarak koy. Sırayla:
+
+```bash
+node --max-old-space-size=8000 tools/geo/ground.mjs
+node --max-old-space-size=8000 tools/geo/buildings.mjs
+node --max-old-space-size=8000 tools/geo/objects.mjs
+node tools/geo/roads.mjs
+
+# Onarımlar: demiryolu setini ve istinat duvarlarını yükseklik haritasına geri koyar
+node tools/geo/under.mjs
+node tools/geo/patch.mjs
+node tools/geo/ring.mjs
+cp public/world/height.bin .cache/geo/height-before-bank.bin
+node tools/geo/bank.mjs . public/world/height.bin public/world/bank.json
+node tools/geo/ledge.mjs
+# köprüler, geçitler ve şeritler: önce şerit listesi (sunucu açıkken), sonra onarım
+LANES=.cache/geo/lanes.txt node tools/check-roads.mjs
+node tools/geo/decks.mjs
+```
+
+`bank.mjs` her zaman `height-before-bank.bin` dosyasından başlar. `cp` satırını yalnızca `ground.mjs` yeni bir yükseklik haritası yazdıktan sonra çalıştır; yoksa set iki kez eklenir.
+
+`decks.mjs` de her zaman ilk çalıştırmada sakladığı asıl dosyalardan başlar (`.cache/geo/o-before-decks/` ve `.cache/geo/before-decks-*`). Haritayı baştan ürettiysen önce bunları sil; yoksa onarım eski haritaya uygulanır.
+
+## Kaynaklar ve lisanslar
+
+| Kaynak | Kullanım | Lisans |
+|---|---|---|
+| © 3DBAG by tudelft3d and 3DGI | Bina biçimleri | CC BY 4.0 |
+| Beeldmateriaal Nederland, PDOK üzerinden | Renkler | CC BY 4.0 |
+| © OpenStreetMap katkıcıları | Şeritler, yönler, geçitler, duraklar | ODbL 1.0 |
+| AHN, PDOK üzerinden | Arazi yüksekliği | CC0 |
+| BGT, PDOK üzerinden | Yol, su ve bitki alanları | CC0 1.0 (PDOK API kaydına göre) |
+| Gemeente Eindhoven, "Bomen" | Ağaç yerleri ve türleri | Kamu malı |
+| MakeHuman | İnsan modellerinin temeli | CC0 |
+| Quaternius animasyon kütüphanesi | Karakter hareketleri | CC0 1.0, metni `tools/src-assets/LICENSE` |
+
+Diğer modeller, dokular ve sesler kodla üretilir. Yazılım paketleri dahil tam liste: [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md).
+
+*Durum: 2026-12-29 | 13 adımlık hikâye, 5 usta parkuru, 5 gizli yer, iki son, sürülebilen arabalar, 2 yan iş ve iki istasyon arasında tren*

@@ -1,0 +1,103 @@
+import * as THREE from 'three';
+import { loadBin } from '../core/bin';
+import { clamp } from '../core/noise';
+import { makeMat } from '../render/material';
+
+/** Drivers and passengers. Four townspeople are put in a sitting pose once, at start-up, and kept as plain static meshes. */
+const WHO = ['kwame', 'sanne', 'hans', 'mei'] as const;
+/** Muted coats; the simple shapes that stand in for people far away wear the same ones. */
+export const COATC: [number, number, number][] = [[0.020, 0.022, 0.028], [0.035, 0.052, 0.105], [0.21, 0.035, 0.034], [0.085, 0.098, 0.052], [0.30, 0.20, 0.075], [0.19, 0.195, 0.20], [0.035, 0.115, 0.125], [0.42, 0.40, 0.36]];
+export const COATG = `vec3 coatOf(float k){ int i=int(k*7.99); return ${COATC.slice(0, 7).map((c, i) => `i==${i}?vec3(${c.map((v) => v.toFixed(3)).join()})`).join(':')}:vec3(${COATC[7].map((v) => v.toFixed(3)).join()}); }`;
+
+// ---------------------------------------------------------------- who sits where: one table for the shaders and for the meshes
+const TW = 80, TH = 32, seats = new Uint8Array(TW * TH * 4); { let s = 4711; for (let i = 0; i < seats.length; i++) { s = (s * 16807) % 2147483647; seats[i] = Math.floor((s / 2147483647) * 256); } }
+const seatTex = new THREE.DataTexture(seats, TW, TH, THREE.RGBAFormat, THREE.UnsignedByteType); seatTex.needsUpdate = true;
+/** within this distance a passenger is a real figure */
+export const NEAR = 14;
+export const CREW: { uSeats: { value: THREE.Texture }; uFig: { value: number } } = { uSeats: { value: seatTex }, uFig: { value: 0 } };
+export const CREWG = `uniform sampler2D uSeats; uniform float uFig; vec4 seatOf(float c,float sd,float k,float deck,float r){ return texelFetch(uSeats,ivec2(int(c+20.)*2+int(k),int(r*7.999)*4+(sd>0.?2:0)+int(deck)),0); } ${COATG}`;
+const seatAt = (c: number, sd: number, k: number, deck: number, r: number) => ((Math.floor(Math.fround(r) * 7.999) * 4 + (sd > 0 ? 2 : 0) + deck) * TW + (c + 20) * 2 + k) * 4;
+
+type Pose = 'car' | 'van' | 'bus' | 'sit' | 'read';
+const POSES: Pose[] = ['car', 'van', 'bus', 'sit', 'read'];
+/** steering wheels as the cabins draw them, seen from the seat: height, reach, radius, slope */
+const WHEEL: Record<string, [number, number, number, number, number]> = { car: [0.40, 0.64, 0.182, 0.88, 0.475], van: [0.40, 0.52, 0.182, 0.88, 0.475], bus: [0.21, 0.56, 0.225, 0.86, 0.51] };
+interface Clip { n: number; q: number }
+
+/** puts one person in one pose and returns the skinned vertices */
+function sit(b: any, A: any, pose: Pose) {
+  const M = b.meta, nj = M.joints.length, I: Record<string, number> = {}, par: number[] = [], lt: THREE.Vector3[] = [], lr: THREE.Quaternion[] = [], ibm: THREE.Matrix4[] = []; M.joints.forEach((j: any, i: number) => { I[j.name] = i; par.push(j.parent); lt.push(new THREE.Vector3().fromArray(j.t)); lr.push(new THREE.Quaternion().fromArray(j.r)); ibm.push(new THREE.Matrix4().fromArray(M.ibm, i * 16)); });
+  const G = lr.map(() => new THREE.Matrix4()), loc = lr.map((q) => q.clone()), rp = new THREE.Vector3(), hp = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), wheel = WHEEL[pose]; const fk = () => { for (let j = 0; j < nj; j++) { const p = par[j]; G[j].compose(p < 0 ? rp : j === 1 ? hp : lt[j], loc[j], one); if (p >= 0) G[j].premultiply(G[p]); } };
+  const c: Clip = A.meta.clips[wheel ? 'drive' : 'sit'], Q = A.arrays.q, T = A.arrays.t, fr = c.q + 6; for (let j = 0; j < nj; j++) loc[j].set(Q[(fr * nj + j) * 4], Q[(fr * nj + j) * 4 + 1], Q[(fr * nj + j) * 4 + 2], Q[(fr * nj + j) * 4 + 3]).normalize(); rp.fromArray(T, fr * 6); hp.fromArray(T, fr * 6 + 3).multiplyScalar(M.hip / A.meta.hip); fk();
+  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), at = (n: string) => new THREE.Vector3().setFromMatrixPosition(G[I[n]]); const turn = (n: string, q: THREE.Quaternion) => { const j = I[n], P = new THREE.Quaternion().setFromRotationMatrix(G[par[j]]); loc[j].premultiply(P).premultiply(q).premultiply(P.invert()); fk(); }; const ax = (n: string, v: THREE.Vector3, a: number) => turn(n, new THREE.Quaternion().setFromAxisAngle(v, a));
+  const reach = (n0: string, n1: string, n2: string, to: THREE.Vector3, pole: THREE.Vector3) => { const a = at(n0), b1 = at(n1), c1 = at(n2), l1 = a.distanceTo(b1), l2 = b1.distanceTo(c1), t = to.clone().sub(a), d = clamp(t.length(), 0.1, l1 + l2 - 0.008); t.normalize(); const s = pole.clone().addScaledVector(t, -pole.dot(t)).normalize(), ca = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1); const el = a.clone().addScaledVector(t, l1 * ca).addScaledVector(s, l1 * Math.sqrt(1 - ca * ca)), hd = a.clone().addScaledVector(t, d); turn(n0, new THREE.Quaternion().setFromUnitVectors(b1.sub(a).normalize(), el.sub(a).normalize())); const b2 = at(n1), c2 = at(n2); turn(n1, new THREE.Quaternion().setFromUnitVectors(c2.sub(b2).normalize(), hd.sub(b2).normalize())); };
+  // hips on the cushion, back against the rest
+  { const up = at('neck').sub(at('hips')), lean = Math.atan2(up.z, up.y), want = pose === 'car' ? -0.30 : pose === 'van' ? -0.16 : pose === 'bus' ? -0.05 : -0.12; ax('hips', X, want - lean); const n = at('head').sub(at('neck')); ax('neck', X, (pose === 'read' ? 0.34 : 0.16) - Math.atan2(n.z, n.y)); }
+  { const h = at('hips'); hp.add(new THREE.Vector3(0 - h.x, 0.10 - h.y, -0.07 - h.z).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(G[0]).invert())); fk(); }
+  const low = pose === 'car' ? [-0.13, 0.80] : pose === 'van' ? [-0.26, 0.62] : pose === 'bus' ? [-0.42, 0.46] : [-0.36, 0.42];
+  for (const [s, k] of [['.L', 1], ['.R', -1]] as const) {
+    reach('thigh' + s, 'shin' + s, 'foot' + s, new THREE.Vector3(k * (wheel ? 0.15 : 0.12), low[0], low[1] + (k > 0 ? 0 : 0.05)), new THREE.Vector3(k * 0.14, 1, 0.5)); const F = at('foot' + s), O = at('toe' + s); ax('foot' + s, X, Math.atan2(O.y - F.y, O.z - F.z) + (pose === 'car' ? -0.55 : 0.30));
+    if (wheel) { const [wy, wz, r, ca, sa] = wheel, a = pose === 'bus' ? 0.10 : 0.35, x = Math.cos(a) * r, y = Math.sin(a) * r; reach('upper_arm' + s, 'forearm' + s, 'hand' + s, new THREE.Vector3(k * (x + 0.012), wy + y * ca - 0.040, wz + y * sa - 0.085), new THREE.Vector3(k * 0.55, -1, -0.1)); }
+    else if (pose === 'read') reach('upper_arm' + s, 'forearm' + s, 'hand' + s, new THREE.Vector3(k * 0.055, 0.30, 0.235), new THREE.Vector3(k * 0.7, -1, -0.2)); else reach('upper_arm' + s, 'forearm' + s, 'hand' + s, new THREE.Vector3(k * 0.085, 0.205, 0.235), new THREE.Vector3(k * 0.8, -0.8, -0.3)); }
+  // the face looks where the pose wants it, whatever the back does
+  { const j = I.head, rest = new THREE.Quaternion().setFromRotationMatrix(ibm[j].clone().invert()), pq = new THREE.Quaternion().setFromRotationMatrix(G[par[j]]); const q = new THREE.Quaternion().setFromAxisAngle(Y, pose === 'sit' ? (M.hip > 0.95 ? 0.42 : -0.34) : wheel ? 0.05 : 0).multiply(new THREE.Quaternion().setFromAxisAngle(X, pose === 'read' ? 0.52 : wheel ? 0.05 : 0.02)); loc[j].copy(pq.invert().multiply(q).multiply(rest)); fk(); }
+  const P = b.arrays.position, N = b.arrays.normal, si = b.arrays.skinIndex, sw = b.arrays.skinWeight, n = P.length / 3, o = new Float32Array(n * 3), on = new Int8Array(n * 4), S = G.map((g, j) => new THREE.Matrix4().multiplyMatrices(g, ibm[j]).elements); let top = 0;
+  for (let i = 0; i < n; i++) { const p = [0, 0, 0], q = [0, 0, 0]; for (let w = 0; w < 4; w++) { const k = sw[i * 4 + w] / 255; if (!k) continue; const e = S[si[i * 4 + w]]; for (let r = 0; r < 3; r++) { p[r] += k * (e[r] * P[i * 3] + e[4 + r] * P[i * 3 + 1] + e[8 + r] * P[i * 3 + 2] + e[12 + r]); q[r] += k * (e[r] * N[i * 4] + e[4 + r] * N[i * 4 + 1] + e[8 + r] * N[i * 4 + 2]); } } const l = Math.hypot(q[0], q[1], q[2]) || 1; o[i * 3] = -p[0]; o[i * 3 + 1] = p[1]; o[i * 3 + 2] = -p[2]; on[i * 4] = (-q[0] / l) * 127; on[i * 4 + 1] = (q[1] / l) * 127; on[i * 4 + 2] = (-q[2] / l) * 127; on[i * 4 + 3] = N[i * 4 + 3]; top = Math.max(top, p[1]); }
+  return { o, on, top };
+}
+
+const mat = (map: THREE.Texture) => makeMat({ name: 'crew', noShadow: true, params: { side: THREE.DoubleSide }, uniforms: { uMap: { value: map } },
+  vertPars: 'attribute vec2 aUv; attribute float aPart; attribute vec4 aSeat,aBox,aTint; varying vec2 vU; varying vec3 vV; varying vec3 vL; flat varying vec3 vCam; flat varying float vPart; flat varying vec4 vTi; flat varying vec4 vBx; flat varying vec2 vKd; flat varying vec3 vXa; flat varying vec3 vZa;',
+  vert: `vU=aUv; vPart=aPart; vTi=aTint; vBx=aBox; vKd=vec2(mod(aSeat.w,4.),floor(aSeat.w*.25)); vL=position; transformed.x+=sin(uTime*1.1+aTint.w*40.)*.006*smoothstep(.25,.95,position.y); transformed.y+=sin(uTime*1.7+aTint.w*70.)*.002*smoothstep(.2,.6,position.y); vV=transformed+aSeat.xyz; vXa=vec3(1.,0.,0.); vZa=vec3(0.,0.,1.); vCam=vec3(3.,2.,3.);
+#ifdef USE_INSTANCING
+ vCam=transpose(mat3(instanceMatrix))*(cameraPosition-instanceMatrix[3].xyz)+aSeat.xyz; vXa=normalize(instanceMatrix[0].xyz); vZa=normalize(instanceMatrix[2].xyz);
+#endif`,
+  fragPars: 'uniform sampler2D uMap; varying vec2 vU; varying vec3 vV; varying vec3 vL; flat varying vec3 vCam; flat varying float vPart; flat varying vec4 vTi; flat varying vec4 vBx; flat varying vec2 vKd; flat varying vec3 vXa; flat varying vec3 vZa; float gSkin;',
+  surface: /* glsl */ `vec4 t=texture(uMap,vU); if(vPart>2.5&&vPart<3.5&&t.a<.42) discard; diffuseColor.rgb=t.rgb; gSkin=0.; gRough=.88;
+    if(vPart<.5){ gSkin=1.; gRough=.50; diffuseColor.rgb*=vec3(.92,.86,.82); } else if(vPart<1.5) diffuseColor.rgb*=mix(.45,1.1,vTi.w); else if(vPart<2.5) gRough=.55; else if(vPart<3.5){ gRough=.52; diffuseColor.rgb*=.8+.4*vTi.w; } else if(vPart<4.5) gRough=.12; else if(vPart>7.5) diffuseColor.rgb=vec3(.015); else if(vPart>5.5) diffuseColor.rgb=t.r*vTi.rgb*1.35;
+    // a zip and a collar line keep the coat from being one flat colour
+    if(vPart>5.5&&vPart<7.5&&vL.z<0.){ float zip=smoothstep(.007,.003,abs(vL.x))*step(.16,vL.y); diffuseColor.rgb*=1.-.55*zip; }
+    float tall=vKd.x<.5?1.15:2.35; float dep=clamp(1.-(vBx.z-vV.y)/tall,0.,1.); gAO=(vKd.x<.5?.24:.22)+.58*dep; if(vPart>2.5&&vPart<3.5) gAO*=.85;`,
+  normal: /* glsl */ `{ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 ya=cross(vZa,vXa); vec3 nl=vec3(dot(nw,vXa),dot(nw,ya),dot(nw,vZa)); vec3 sd=vec3(dot(uSunDir,vXa),dot(uSunDir,ya),dot(uSunDir,vZa));
+    // sun only where the way out leads through a window, and only if nothing outside stands in it
+    float ts=(sign(sd.x)*vBx.x-vV.x)/(abs(sd.x)<1e-3?1e-3:sd.x); float y=vV.y+sd.y*ts; if(sd.z<-.02){ float tf=(vBx.w-vV.z)/sd.z; if(tf>0.&&tf<ts){ ts=tf; y=vV.y+sd.y*tf; } } float su=smoothstep(vBx.y,vBx.y+.07,y)*(1.-smoothstep(vBx.z-.12,vBx.z-.05,y)); gSunVis=su>.01?su*.75*sunShadow(vWPos+uSunDir*(clamp(ts,0.,4.)+.30),vec3(0.,1.,0.))*cloudShadow(vWPos,uSunDir):0.;
+    vec3 E=vec3(0.); if(vKd.x>.5){ // two strips along the ceiling, a little light back from the floor
+      for(int i=0;i<2;i++){ vec3 d=vec3((i==0?-.62:.62)-vV.x,max(vBx.z-.02-vV.y,.12),0.); float d2=dot(d,d); E+=vec3(1.,.90,.74)*max(0.,dot(nl,d)/sqrt(d2)*.80+.20)/(d2*.55+.45); } E=(E*.62+vec3(.16,.14,.115)*(.6-.4*nl.y))*(.09+uNight*.80)*vKd.y; }
+    else E=vec3(.30,.55,.85)*max(0.,dot(nl,normalize(vec3(-.1,-.25,-1.))))*uNight*.030; gEmi+=diffuseColor.rgb*E*(vPart>2.5&&vPart<3.5?.8:1.); if(vPart>7.5&&nl.z>.5){ vec2 u=abs(vU-.5); float s=step(u.x,.45)*step(u.y,.46); gEmi+=s*mix(vec3(.75,.85,1.),vec3(.25,.45,.75),step(.5,fract(vU.y*5.+vTi.w)))*(.16+.22*uNight); } }`,
+  light: `reflectedLight.indirectSpecular*=.4; if(gSkin>.5){ float w=saturate((dot(nW,uSunDir)+.35)/1.35)-saturate(dot(nW,uSunDir)); reflectedLight.directDiffuse+=material.diffuseContribution*uSunCol*gSunVis*w*vec3(.30,.10,.06)*.8; }`,
+  // the pane between the figure and the viewer: a slight tint and what it mirrors
+  final: /* glsl */ `{ vec3 rl=normalize(vV-vCam); vec3 gn=vec3(-sign(rl.x),0.,0.); float a=(sign(-rl.x)*vBx.x-vV.x)/(abs(rl.x)<1e-3?-1e-3:-rl.x); if(rl.z>.02){ float b=(vBx.w-vV.z)/-rl.z; if(b>0.&&(b<a||a<0.)) gn=vKd.x<.5?normalize(vec3(0.,.85,-1.)):vec3(0.,.10,-.995); } float F=.04+.96*pow(1.-clamp(abs(dot(rl,gn)),0.,1.),5.); vec3 gw=normalize(vXa*gn.x+cross(vZa,vXa)*gn.y+vZa*gn.z); vec3 mir=getIBLRadiance(geometryViewDir,normalize(toView(gw)),.05); vec3 rw=reflect(-normalize(cameraPosition-vWPos),gw); mir*=mix(.35,1.,smoothstep(.02,.20,rw.y)); outgoingLight=outgoingLight*vec3(.90,.94,.92)*(1.-F)+mir*F; }` } as any);
+
+const PHONE = (() => { const g = new THREE.BoxGeometry(0.074, 0.150, 0.009); g.rotateX(-0.62); g.translate(0, 0.375, -0.325); const f = (k: string) => [...g.attributes[k].array]; return { p: f('position'), n: f('normal'), uv: f('uv'), i: [...g.index!.array] }; })();
+const CAP = 20;
+class Seatful { im: THREE.InstancedMesh; seat: THREE.InstancedBufferAttribute; box: THREE.InstancedBufferAttribute; tint: THREE.InstancedBufferAttribute; n = 0;
+  constructor(geo: THREE.BufferGeometry, m: THREE.Material, public top: number) { const mk = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4); a.setUsage(THREE.DynamicDrawUsage); return a; }; this.seat = mk(); this.box = mk(); this.tint = mk(); geo.setAttribute('aSeat', this.seat); geo.setAttribute('aBox', this.box); geo.setAttribute('aTint', this.tint); this.im = new THREE.InstancedMesh(geo, m, CAP); this.im.count = 0; this.im.visible = false; this.im.frustumCulled = false; this.im.castShadow = false; this.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
+}
+export interface Cabin { W: number; yb: number; yt: number; zf: number }
+const _m = new THREE.Matrix4(), _c = new THREE.Vector3();
+export class Crew {
+  group = new THREE.Group(); private set: Record<string, Seatful[]> = {}; ready = false; count = 0;
+  async load(base: string) {
+    const A = await loadBin(base + 'people/anims.bin'); const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 1024; const x = cv.getContext('2d')!; const P = await Promise.all(WHO.map(async (id) => [await loadBin(base + `people/${id}.bin`), await new THREE.ImageLoader().loadAsync(base + `people/${id}.webp`)] as const)); P.forEach(([, im], i) => x.drawImage(im, i * 512, 0, 512, 1024));
+    const map = new THREE.CanvasTexture(cv); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; const m = mat(map);
+    for (let w = 0; w < WHO.length; w++) { const b = P[w][0]; for (const pose of POSES) { const { o, on, top } = sit(b, A, pose); let from = b.meta.lod[0]; const L: Seatful[] = []; for (const len of b.meta.lod.slice(1)) { const ix = b.arrays.index.slice(from, from + len), re = new Map<number, number>(), id = new Uint16Array(len), v: number[] = []; from += len; for (let i = 0; i < len; i++) { let q = re.get(ix[i]); if (q === undefined) { q = v.length; re.set(ix[i], q); v.push(ix[i]); } id[i] = q; }
+      const ph = pose === 'read' ? PHONE : null, n0 = v.length, n = n0 + (ph ? ph.p.length / 3 : 0), p = new Float32Array(n * 3), nn = new Int8Array(n * 4), uv = new Float32Array(n * 2), pt = new Float32Array(n); v.forEach((s, i) => { p.set([o[s * 3], o[s * 3 + 1], o[s * 3 + 2]], i * 3); nn.set([on[s * 4], on[s * 4 + 1], on[s * 4 + 2], 0], i * 4); pt[i] = on[s * 4 + 3]; uv[i * 2] = (b.arrays.uv[s * 2] / 65535 + w) / 4; uv[i * 2 + 1] = b.arrays.uv[s * 2 + 1] / 65535; }); let ids: Uint16Array = id; if (ph) { p.set(ph.p, n0 * 3); for (let i = n0; i < n; i++) { const q = (i - n0) * 3; nn.set([ph.n[q] * 127, ph.n[q + 1] * 127, ph.n[q + 2] * 127, 0], i * 4); pt[i] = 8; uv[i * 2] = ph.uv[(i - n0) * 2]; uv[i * 2 + 1] = ph.uv[(i - n0) * 2 + 1]; } ids = new Uint16Array(len + ph.i.length); ids.set(id); ph.i.forEach((q, i) => (ids[len + i] = q + n0)); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(nn, 4), 3, 0, true)); g.setAttribute('aUv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('aPart', new THREE.BufferAttribute(pt, 1)); g.setIndex(new THREE.BufferAttribute(ids, 1)); const s = new Seatful(g, m, top); L.push(s); this.group.add(s.im); } this.set[w + pose] = L; await new Promise((r) => setTimeout(r)); } }
+    this.ready = true; CREW.uFig.value = 1;
+  }
+  begin() { this.count = 0; for (const k in this.set) for (const s of this.set[k]) s.n = 0; }
+  end() { for (const k in this.set) for (const s of this.set[k]) { s.im.count = s.n; s.im.visible = s.n > 0; if (s.n) { s.im.instanceMatrix.needsUpdate = s.seat.needsUpdate = s.box.needsUpdate = s.tint.needsUpdate = true; } } }
+  /** kind: 0 car, 1 bus, 2 train; d: distance to the viewer */
+  private put(who: number, pose: Pose, m: THREE.Matrix4, x: number, y: number, z: number, C: Cabin, kind: number, d: number, coat: number, rnd: number, roll: number, head = 9) {
+    const L = this.set[who + pose]; if (!L) return; const s = L[d < 6.5 ? 0 : 1]; if (s.n >= CAP) return; const i = s.n++; this.count++; const yy = y + Math.max(-0.14, Math.min(0, head - y - s.top)); _m.makeTranslation(x - (yy - 0.5) * roll, yy + x * roll, z).premultiply(m); s.im.setMatrixAt(i, _m); s.seat.setXYZW(i, x, yy, z, kind + 4); s.box.setXYZW(i, C.W, C.yb, C.yt, C.zf); const c = COATC[Math.min(7, Math.floor(coat * 7.99))]; s.tint.setXYZW(i, c[0], c[1], c[2], rnd);
+  }
+  /** driver and sometimes somebody beside them */
+  car(m: THREE.Matrix4, rnd: number, C: Cabin & { sy: number; cz: number; sc: number; van: boolean; roof: number }, cam: THREE.Vector3, roll: number) {
+    if (!this.ready) return; const z = C.cz + (C.van ? 1.02 : 1.24) + 0.12, d = _c.set(-0.36 * C.sc, C.sy + 0.6, z).applyMatrix4(m).distanceTo(cam); const v = 0.001 + rnd * 0.998; this.put(Math.floor(v * 31) % 3, C.van ? 'van' : 'car', m, -0.36 * C.sc, C.sy, z, C, 0, d, (v * 17) % 1, (v * 53) % 1, roll, C.roof); if ((v * 7.3) % 1 <= 0.42) this.put((Math.floor(v * 31) % 3 + 1 + Math.floor(v * 97) % 3) % 4, (v * 71) % 1 < 0.4 ? 'read' : 'sit', m, 0.36 * C.sc, C.sy, z, C, 0, d, (v * 29) % 1, (v * 41) % 1, roll, C.roof);
+  }
+  driver(m: THREE.Matrix4, r: number, x: number, y: number, z: number, C: Cabin, kind: number, cam: THREE.Vector3, roll: number) { if (!this.ready) return; const d = _c.set(x, y + 0.6, z).applyMatrix4(m).distanceTo(cam); this.put(Math.floor(r * 23) % 3, kind === 1 ? 'bus' : 'sit', m, x, y, z, C, kind, d, 0.15, (r * 53) % 1, roll); }
+  /** double seats either side of the gangway, exactly where the cabin shader draws them; `free` tells where seats are left out */
+  rows(m: THREE.Matrix4, r: number, C: Cabin, kind: number, cam: THREE.Vector3, o: { fy: number; step?: number; xs: number; hw: number; pr: number; full: number; z0: number; z1: number; deck: number; free: (z: number, sd: number) => boolean }, roll: number) {
+    if (!this.ready) return; for (let c = Math.floor(o.z0 / o.pr); c <= Math.floor(o.z1 / o.pr); c++) { const z = (c + 0.5) * o.pr - 0.02; if (z < o.z0 + 0.45 || z > o.z1 - 0.35) continue; const fy = o.fy + (o.step !== undefined && z > o.step ? 0.16 : 0); for (const sd of [-1, 1]) { if (o.free(z, sd)) continue; for (const k of [0, 1]) { const i = seatAt(c, sd, k, o.deck, r); if (seats[i] / 255 >= o.full) continue; const x = sd * (o.xs + (k - 0.5) * o.hw); const d = _c.set(x, fy + 0.9, z).applyMatrix4(m).distanceTo(cam); if (d > NEAR) continue; this.put(seats[i + 2] % 4, seats[i + 3] < 100 ? 'read' : 'sit', m, x, fy + 0.45, z, C, kind, d, seats[i + 1] / 255, seats[i + 3] / 255, roll); } } }
+  }
+}

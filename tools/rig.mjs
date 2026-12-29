@@ -1,0 +1,9 @@
+import fs from 'fs';
+const dir = decodeURIComponent(new URL('./src-assets/', import.meta.url).pathname);
+export const g = JSON.parse(fs.readFileSync(dir + 'AnimationLibrary_Godot_Standard.gltf')); export const bin = fs.readFileSync(dir + 'AnimationLibrary_Godot_Standard.bin');
+export function acc(i) { const a = g.accessors[i], v = g.bufferViews[a.bufferView]; const n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type]; const T = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array, 5121: Uint8Array, 5122: Int16Array, 5120: Int8Array }[a.componentType]; const o = (v.byteOffset || 0) + (a.byteOffset || 0); const stride = v.byteStride || n * T.BYTES_PER_ELEMENT; const out = new T(a.count * n); for (let k = 0; k < a.count; k++) out.set(new T(bin.buffer.slice(bin.byteOffset + o + k * stride, bin.byteOffset + o + k * stride + n * T.BYTES_PER_ELEMENT)), k * n); return out; }
+if (process.argv[1].endsWith('rig.mjs')) {
+  const THREE = await import('three'); const s = g.skins[0]; const ib = acc(s.inverseBindMatrices);
+  s.joints.forEach((j, k) => { const m = new THREE.Matrix4().fromArray(ib, k * 16).invert(); const p = new THREE.Vector3().setFromMatrixPosition(m); const n = g.nodes[j]; const par = g.nodes.findIndex((x) => x.children?.includes(j)); console.log(k, n.name, 'p=', p.toArray().map((x) => x.toFixed(3)).join(','), 'par', g.nodes[par]?.name, 'rot', (n.rotation || []).map((x) => x.toFixed(2)).join(',')); });
+  const m = g.meshes[0].primitives[0].attributes; const P = acc(m.POSITION); const mn = [9, 9, 9], mx = [-9, -9, -9]; for (let i = 0; i < P.length; i++) { mn[i % 3] = Math.min(mn[i % 3], P[i]); mx[i % 3] = Math.max(mx[i % 3], P[i]); } console.log(mn, mx); g.nodes.forEach((n, i) => { if (!s.joints.includes(i)) console.log(i, n.name, JSON.stringify({ t: n.translation, r: n.rotation, s: n.scale, c: n.children?.length, skin: n.skin })); });
+}

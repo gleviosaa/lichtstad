@@ -1,0 +1,3 @@
+{ "version": "0.0.1", "configurations": [
+  { "name": "play", "runtimeExecutable": "npm", "runtimeArgs": ["run", "play"], "port": 5180 },
+  { "name": "dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5199 } ] }
