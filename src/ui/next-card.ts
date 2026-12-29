@@ -9,7 +9,7 @@ import {tx} from './text';
 export interface NextSave {/** no suggestions at all */off?:boolean;/** closed one by one */skip?:string[];walked?:boolean}
 interface Tip {id:string;text:string;go?:()=>void}
 export const NEXT_CSS=`
-.nx{position:absolute;left:20px;bottom:58px;max-width:min(430px,44vw);display:flex;align-items:center;gap:4px;padding:5px 5px 5px 14px;border-radius:9px;background:rgba(14,17,21,.74);font-size:14.5px;line-height:1.3;transition:opacity .3s}
+.nx{position:absolute;left:20px;bottom:calc(var(--keys,28px) + 28px);max-width:min(430px,44vw);display:flex;align-items:center;gap:4px;padding:5px 5px 5px 14px;border-radius:9px;background:rgba(14,17,21,.74);font-size:14.5px;line-height:1.3;transition:opacity .3s}
 .nx span{padding:4px 6px 4px 0}#ui .nx button{padding:6px 8px;border-radius:6px;white-space:nowrap;color:#ffd08a}#ui .nx button:hover{background:#ffffff1f}.nx kbd{margin-right:5px;font-size:12px}
 .hud.imm .nx{opacity:0}.hud.imm.peek .nx:not(.off){opacity:1}
 .t1 .nx{font-size:17px}.t2 .nx{font-size:19px}

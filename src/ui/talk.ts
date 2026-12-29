@@ -5,7 +5,7 @@ import { btn, el } from './sheet';
 import { tx } from './text';
 
 export const TALK_CSS = `
-.tk{position:absolute;left:20px;bottom:112px;width:min(400px,46vw);display:flex;flex-direction:column;gap:4px;pointer-events:none;font-size:15px;line-height:1.35}
+.tk{position:absolute;left:20px;bottom:calc(var(--keys,28px) + 84px);width:min(400px,46vw);display:flex;flex-direction:column;gap:4px;pointer-events:none;font-size:15px;line-height:1.35}
 .tk.off,.tk form.off,.tk .qk.off{display:none}
 .tk .ln{align-self:flex-start;max-width:100%;box-sizing:border-box;padding:4px 11px;border-radius:9px;background:rgba(14,17,21,.74);overflow-wrap:anywhere;transition:opacity .5s}.tk .ln b{color:#ffd08a;font-weight:600;margin-right:7px}.tk .ln.me b{color:#a9d6ff}.tk .ln.old{opacity:0}.tk.open .ln{opacity:1}
 .tk .ln.info{color:#e3d9c6;font-style:italic}
