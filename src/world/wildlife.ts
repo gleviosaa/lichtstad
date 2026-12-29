@@ -137,6 +137,7 @@ const VERT = /* glsl */ `
 // ------------------------------------------------------------------ behaviour
 type Mode = 'stand' | 'walk' | 'peck' | 'fly' | 'swim' | 'dabble' | 'perch' | 'circle' | 'flit' | 'hop' | 'sit' | 'flee';
 interface Animal {
+  curious?:number;
   k: string; x: number; y: number; z: number; yaw: number; pitch: number; roll: number; open: number; wing: number; ph: number; head: number; turn: number; leg: number; s: number; c: V; m: Mode; t: number; age: number; r: Rng; f: Flock | null; hx: number; hz: number; hr: number; v: number; say: number; want: number; gone: boolean; aim: number;
   /** the flight under way */ a?: V; b?: V; up?: number; side?: number; u?: number; dur?: number; then?: Mode; cx?: number; cz?: number; cy?: number; rad?: number; w?: number;
 }
@@ -207,8 +208,46 @@ export class Wildlife {
   private scare(e: Animal, all: boolean) { const f = e.f; if (all && f && f.a.length > 1) { if (f.alarm > 0) return; f.alarm = 4; this.say('flap', e, Math.min(1, 0.35 + f.a.length * 0.08)); for (const o of f.a) if (o.m !== 'fly' && !o.gone) { o.aim = 0.02 + o.r() * 0.55; } } else { e.aim = 0.01; this.say('flap', e, 0.3); } }
 
   // ---- one step of one animal
+  private squareCat?:Animal;
+  nearby(){
+    if(!this.g)return;
+    const P=this.g.hpos;
+    let best:Animal|undefined, score=1;
+    const check=(e:Animal)=>{
+      if(!e.k||e.gone||e.m==='fly'||e.m==='flee'||INSECT.has(e.k)||Math.abs(e.y-P.y)>2.3)return;
+      const d=Math.hypot(e.x-P.x,e.z-P.z)/(e.k==='cat'?3.25:e.k==='rabbit'?8.5:(WAY[e.k]?.fear??3)+2);
+      if(d<score){score=d;best=e;}
+    };
+    if(this.squareCat)check(this.squareCat);
+    for(const c of this.cells.values())for(const e of c.a)check(e);
+    if(!best)return;
+    const a=best;
+    return {kind:a.k,x:a.x,z:a.z,respond:()=>{a.curious=5;a.aim=0;}};
+  }
   private step(e: Animal, dt: number) {
     const g = this.g, hf = g.hf, P = g.hpos, r = e.r; e.age += dt; e.t -= dt; const dx = e.x - P.x, dz = e.z - P.z, pd = Math.hypot(dx, dz, (e.y - P.y) * 0.8), sp = Math.hypot(g.player.vel.x, g.player.vel.z), way = WAY[e.k]; if (e.f && e.f.alarm > 0 && e.f.a[0] === e) e.f.alarm -= dt;
+    if((e.curious??0)>0||e===this.squareCat){
+      const trust=(e.curious??0)>0;
+      e.curious=Math.max(0,(e.curious??0)-dt);
+      const target=trust||pd<4?Math.atan2(-dx,-dz):Math.atan2(e.hx-e.x,e.hz-e.z);
+      e.yaw+=angle(target-e.yaw)*Math.min(1,dt*5);
+      e.turn=Math.sin(e.age*2)*.24;e.head=.17*Math.sin(e.age*3);
+      if(e.k==='cat'){
+        const home=Math.hypot(e.x-e.hx,e.z-e.hz);
+        const walk=(trust&&pd>.72&&pd<3.6&&home<3.6)||(!trust&&pd>=4&&home>.22);
+        e.v=walk?.68:0;e.leg=walk?.76:0;e.ph+=dt*(walk?4:.22);
+        e.open+=((walk?0:1)-e.open)*Math.min(1,dt*4);
+        e.pitch=trust&&!walk?.12*Math.sin(e.age*4):0;
+        if(walk){
+          const x=e.x+Math.sin(target)*dt*e.v,z=e.z+Math.cos(target)*dt*e.v;
+          if(hf.id(x,z)!==ID.building&&Math.abs(hf.at(x,z)-e.y)<.22){e.x=x;e.z=z;}
+        }
+        e.y=hf.at(e.x,e.z);
+      }else{
+        e.leg=0;e.pitch=Math.sin(e.age*5)*.11;e.wing=.055*Math.sin(e.age*7);
+      }
+      return;
+    }
     if (e.aim > 0) { e.aim -= dt; if (e.aim <= 0) { // off it goes
       const t = e.k === 'pigeon' ? this.refuge(e, (_, __, id) => HARD(id), 9, 24, 0.4) : e.k === 'sparrow' || e.k === 'tit' || e.k === 'black' ? null : e.k === 'heron' ? this.refuge(e, (x, z, id) => id !== ID.building && hf.water(x, z) < hf.at(x, z) && !HARD(id), 28, 60) : this.refuge(e, (_, __, id) => GREEN(id), 16, 40); if (t) this.launch(e, t.p, t.m, 2.5 + r() * 4); else if (!this.toTree(e, 30)) { const a = Math.atan2(dx, dz) + rr(r, -0.6, 0.6); this.launch(e, [e.x + Math.sin(a) * 60, e.y + 26, e.z + Math.cos(a) * 60], 'perch', 4); e.gone = true; } } }
     if (e.m === 'fly') { this.flight(e, dt); if (e.gone && e.u! >= 1) e.k = ''; return; }
@@ -267,13 +306,18 @@ export class Wildlife {
     if ((this.quiet -= 0.5) < 0) { this.quiet = rr(r, 9, 34); const a = r() * TAU, d = rr(r, 12, 34), x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d, y = hf.at(x, z); if ((h > 20.5 || h < 5) && uSeason.value > 0.8 && uSeason.value < 2.8 && [0, 1, 2, 3].some((q) => hf.water(x + (q - 1.5) * 4, z) > hf.at(x + (q - 1.5) * 4, z))) this.say('frog', { x, y, z }, 0.7); else if ((h > 22 || h < 4) && (hf.id(x, z) === ID.forest || g.forest.crowns(x, z, 14).length > 5)) this.say('owl', { x, y: y + 9, z }, 0.7); else if (h > 7 && h < 22 && hf.id(x, z) === ID.klinker) this.say('dog', { x, y, z }, 0.45); else if (h > 4.3 && h < 9 && g.forest.crowns(x, z, 10).length) this.say('songbird', { x, y: y + 6, z }, 0.7); }
   }
   /** forget every animal, for instance after a change of density or a jump in time */
-  clear() { this.cells.clear(); this.air.length = 0; this.scan = 0; }
+  clear() { this.squareCat=undefined;this.cells.clear(); this.air.length = 0; this.scan = 0; }
   dispose() { this.clear(); this.group.removeFromParent(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); }
   update(dt: number, game: unknown) {
     const g = (this.g = game as World), P = g.hpos, C = g.cam.position; dt = Math.min(dt, 0.05); const n0 = this.slot(); this.wake.n = 0;
     if ((this.scan -= dt) <= 0) { this.scan = 0.35; const i0 = Math.floor((P.x - IN) / CS), i1 = Math.floor((P.x + IN) / CS), j0 = Math.floor((P.z - IN) / CS), j1 = Math.floor((P.z + IN) / CS); let made = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = (i + 0.5) * CS, z = (j + 0.5) * CS, k = i * 100003 + j, d = Math.hypot(x - P.x, z - P.z); if (d > IN || made > 5) continue; const c = this.cells.get(k); if (!c || (c.slot !== n0 && d > 60)) { this.cells.set(k, this.fill(i, j)); made++; } } for (const [k, c] of this.cells) if (Math.hypot(c.x - P.x, c.z - P.z) > OUT) this.cells.delete(k); }
     if ((this.skyT -= dt) <= 0) { this.skyT = 0.5; this.sky(P); }
     for (const k in this.sets) this.sets[k].n = 0; this.count = 0; const draw = (e: Animal) => { if (!e.k) return; const s = this.sets[e.k]; if (s.n >= s.cap) return; const d = Math.hypot(e.x - C.x, e.z - C.z); if (d > (INSECT.has(e.k) ? 26 : e.m === 'circle' ? 340 : 110)) return; const i = s.n++; this.count++; const b = e.k === 'cat' ? 2 + ((e.ph / 2) % 1) * 0.999 : BEAST.has(e.k) ? 1 : 0; s.P.setXYZW(i, e.x, e.y, e.z, e.s); s.R.setXYZW(i, e.yaw, e.pitch, e.roll, e.open); s.A.setXYZW(i, e.wing, e.head, e.leg, e.turn); s.C.setXYZW(i, e.c[0], e.c[1], e.c[2], b); };
+    if(Math.hypot(P.x-304,P.z-28)<60){
+      const cat=this.squareCat??=this.make('cat',304,28,mulberry(93),'sit');
+      cat.c=[1.56,1.02,.58];cat.s=1.13;
+      this.step(cat,dt);draw(cat);
+    }
     for (const c of this.cells.values()) for (const e of c.a) { if (!e.k) continue; if (e.m !== 'fly' && Math.hypot(e.x - P.x, e.z - P.z) > 105) continue; this.step(e, dt); draw(e); } for (const e of this.air) { this.step(e, dt); draw(e); }
     for (const k in this.sets) { const s = this.sets[k]; s.m.visible = s.n > 0; (s.m.geometry as THREE.InstancedBufferGeometry).instanceCount = s.n; if (!s.n) continue; for (const a of [s.P, s.R, s.A, s.C]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; } }
     const w = this.wake; w.m.visible = w.n > 0; (w.m.geometry as THREE.InstancedBufferGeometry).instanceCount = w.n; w.P.needsUpdate = true; w.A.needsUpdate = true;

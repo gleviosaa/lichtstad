@@ -169,7 +169,7 @@ export class People {
   update(dt: number) {
     if (!this.ready) return; this.dt = dt; const g = this.g, C = g.cam.position, h = g.atmo.hours; this.tm -= dt; const dh = this.lastH < 0 ? 0 : Math.min(Math.abs(h - this.lastH), 24 - Math.abs(h - this.lastH)); const jump = this.last.distanceTo(C) > 120 || dh > 0.75; if (jump || this.lastH < 0 || Math.abs(h - this.lastH) > 12) this.lastH = h; else this.lastH += clamp(h - this.lastH, -0.02, 0.02); this.last.copy(C); const alt = C.y - g.hf.at(C.x, C.z);
     if (jump) { this.walk = this.walk.filter((w) => dh <= 0.75 && Math.hypot(w.x - C.x, w.z - C.z) < 150); if (dh > 0.75) this.sites.clear(); else for (const q of this.sites.values()) if (!q.who.some((w) => this.walk.includes(w))) q.t = 0; /* benches and stops are filled again after a jump across town */ }
-    const green = GREEN.has(g.hf.id(C.x, C.z)); const lv = busy(area(C.x, C.z, green), h, G.uRain.value); const want = Math.round(Math.min(92, 62 * this.density * lv)); if ((this.tm < 0 || jump) && alt < 90) { this.tm = 0.25; let k = jump ? 170 : 3; while (this.walk.length < want && k-- > 0) this.spawn(jump ? 7 : 26, jump ? 110 : 132, jump); } if (((this.sm -= dt) < 0 || jump) && alt < 90) { this.sm = 2; this.settle(jump); }
+    const green = GREEN.has(g.hf.id(C.x, C.z)); const lv = busy(area(C.x, C.z, green), h, G.uRain.value); const want = Math.round(Math.min(108, this.density*(76*lv+(h>7&&h<22?9:3)))); if ((this.tm < 0 || jump) && alt < 90) { this.tm = 0.25; let k = jump ? 170 : 3; while (this.walk.length < want && k-- > 0) this.spawn(jump ? 7 : 26, jump ? 110 : 132, jump); } if (((this.sm -= dt) < 0 || jump) && alt < 90) { this.sm = 2; this.settle(jump); }
     this.nb = 0; g.ph.folk.length = 0; for (let i = this.walk.length - 1; i >= 0; i--) { const w = this.walk[i], d = Math.hypot(w.x - C.x, w.z - C.z); if (d > 165 || (w.data.gone && (d > 90 || (d > 22 && !this.seen(w.x, w.z)))) || (d > 60 && !w.data.play && this.walk.length > want + 14 && this.rnd() < 0.02 && !this.seen(w.x, w.z))) { const gr = w.data.grp as Group | undefined; if (gr) gr.m = gr.m.filter((o) => o !== w); this.walk.splice(i, 1); continue; } this.step(w, dt); }
     this.groups = this.groups.filter((q) => (this.chat(q, dt), q.m.length > 1)); for (const w of this.npc) this.step(w, dt); const H = g.hpos; for (const L of [this.walk, this.npc]) for (const w of L) { this.draw(w, C); if (Math.hypot(w.x - H.x, w.z - H.z) < 3) g.ph.folk.push({ x: w.x, y: w.y, z: w.z, r: 0.22, h: w.mode === 'sit' ? 1.25 : 1.7 * w.sc }); if (w.role === 'push' && w.data.umbOn !== true) { const d = Math.hypot(w.x - C.x, w.z - C.z); if (d < 110) { const D = w.data; if (w.mode === 'walk') D.rl = (D.rl || 0) + ((D.sp || 0) * dt) / 0.345; V.set(w.x + Math.cos(w.h) * -0.32 + Math.sin(w.h) * 0.26, w.y, w.z - Math.sin(w.h) * -0.32 + Math.cos(w.h) * 0.26); N.compose(V, Q.setFromEuler(E.set(0, w.h, 0.03)), S.setScalar(1)); this.cycle(N, D.rl || 0, 0.7, 0); } } }
     // cyclists: the traffic simulation moves them, we draw rider and bicycle
@@ -190,6 +190,18 @@ export class People {
     const s = Math.sin(yaw), c = Math.cos(yaw); for (const w of [...this.walk, ...this.npc]) { const dx = w.x - x, dz = w.z - z; if (Math.abs(dx) + Math.abs(dz) > hl + hw + 2) continue; const al = dx * s + dz * c, la = dx * c - dz * s; if (Math.abs(al) > hl || Math.abs(la) > hw) continue; const k = Math.sign(la) || 1, m = Math.min(hw - Math.abs(la) + 0.02, 7 * dt); w.x += c * k * m; w.z -= s * k * m; if (w.mode === 'walk') { const own = Math.cos(w.h - yaw) > 0 ? 1 : -1, cr = Math.abs(Math.cos(w.h - yaw)); if (cr > 0.35) { w.off = clamp(w.off + k * own * m, -4.5, 4.5); w.data.toff = w.off; w.data.dt = 3; } else w.s += Math.sign(Math.sin(w.h - yaw)) * k * m; } w.data.look = this.g.clock; }
   }
   /** a passer-by answers */
+  clerk(p:THREE.Vector3,type:number) {
+    const w=this.walker('stroll',p.x,p.z,0,type);
+    w.mode='npc';w.y=w.data.y=p.y;w.data.home=0;w.data.rest='idle';w.data.hold='';w.data.umb=false;
+    return w;
+  }
+  serve(w:Walker,dt:number){
+    const g=this.g;w.data.talk=g.input.enabled?0:1; this.step(w,dt);
+    g.ph.folk.length=0;g.ph.folk.push({x:w.x,y:w.y,z:w.z,r:.29,h:1.75});
+    this.draw(w,g.cam.position);this.bikes.forEach(b=>b.visible=false);
+    for(const f of this.folk)if(f.im.length)f.end();
+    this.gear.end();this.dogs.end();
+  }
   greet(w: Walker) { w.data.hi = w.mode === 'walk' && this.rnd() < 0.5; w.data.talk = 3.2; this.g.quest.on.greet?.(hello(w.role, this.g.atmo.hours, G.uRain.value, w.rnd), w); }
   /** the person the player could speak to */
   nearest(r = 2.2, R = r) { const H = this.g.hpos; let b: Walker | null = null, bd = r; for (const w of [...this.npc, ...this.walk]) { const e = Math.hypot(w.x - H.x, w.z - H.z), d = w.mode === 'npc' ? e * 0.35 : e; /* the story goes before passers-by */ if (e < (w.mode === 'npc' ? R : r) && d < bd && Math.abs(w.y - H.y) < 1.6) { bd = d; b = w; } } return b; }

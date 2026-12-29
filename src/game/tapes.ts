@@ -1,0 +1,50 @@
+import { tx } from '../ui/text';
+
+// The recording can be put together in any order. The numerals are in-world clock times.
+export const shift=()=>tx('Gece Vardiyası','Night Shift');
+export function tapes(){
+  return [
+    {name:'Joris',time:'22.15',
+      greeting:tx('Vitrinleri kapatırken kendi düdüğümü radyoda duydum. Birisi gece çalışan herkesi kaydetmiş.','I was drawing the blinds when I heard my own whistle on the radio. Someone had been recording the whole night shift.'),
+      ask:tx('İlk ne duydun?','What came first?'),
+      clue:tx('Önce asansör zili. Sonra ben ıslık çaldım. Kepenk en son kapandı. Sağdaki cihazda bu sırayı dene.','The lift chimed. Then I whistled. The shutter came down last. Try that order on the deck to the right.'),
+      task:tx('Sesleri duyuldukları sırayla birleştir.','Splice the sounds in the order Joris heard them.'),
+      keys:[tx('Kepenk','Shutter'),tx('Zil','Chime'),tx('Islık','Whistle')],order:[1,2,0],
+      fragment:tx('“Nel, hâlâ orada mısın? Herkes eve gidince şehrin nasıl duyulduğunu bilmeni istedim.”','“Nel, are you still there? I wanted you to hear what the city sounds like when everybody’s gone home.”')},
+    {name:'Sanne',time:'23.40',
+      greeting:tx('Kırmızı kutuda üç fiş vardı. Birinin arkasında babamın yazısı var. Yıllardır o kıvrık yediyi görmemiştim.','Three receipts in a red tin. One has Dad’s handwriting on the back. I haven’t seen that crooked seven in years.'),
+      ask:tx('Baban ne almış?','What did your dad buy?'),
+      clue:tx('Birer liralık değil, ikişer avroluk üç pil. On avro verdi. Para üstü kadar kanal ileri git.','Three batteries, two euros each. He paid with a ten. Advance the dial by the number of euros he got back.'),
+      task:tx('Kasa fişi • 3 × €2   /   Nakit €10. Kanalı seç.','Receipt • 3 × €2   /   Cash €10. How far do you turn the dial?'),
+      keys:['+ 6','+ 2','+ 4'],order:[2],
+      fragment:tx('“Sanne uyurken sesini kaydettim. Sonra sildim. Hangi sesi bırakacağına kendisi karar versin.”','“I taped Sanne sleeping. Then I erased it. She gets to choose what sound of hers stays.”')},
+    {name:'Kwame',time:'03.50',
+      greeting:tx('Her sabah bir somun fazla yaparım. Yıllarca biri dörde on kala kapıyı çalardı. Şimdi sadece kasette.','I still bake one extra loaf. For years someone knocked at ten to four. Now I only hear it on this tape.'),
+      ask:tx('Nasıl çalardı?','How did they knock?'),
+      clue:tx('İki kısa, bir uzun. Sonuncuyu duyana kadar kapıyı açmazdım.','Two short, one long. I’d always wait for the last knock before I let him in.'),
+      task:tx('Kapının ritmini kaydet.','Tap out the visitor’s knock.'),
+      keys:[tx('Kısa','Short'),tx('Uzun','Long')],order:[0,0,1],
+      fragment:tx('“Bu saatte ekmek almam. Sırf biri bana günaydın desin diye geliyorum.”','“I don’t need bread at this hour. I come so there’s someone to say good morning to me.”')},
+    {name:'Mei',time:'00.20',
+      greeting:tx('Biri her ay aynı kitabı sipariş ediyordu. Her defasında başka bir sayfanın altını çiziyordu.','Someone ordered the same book every month. Each time he underlined a different page and gave the book away.'),
+      ask:tx('Hangi sayfalar?','Which pages?'),
+      clue:tx('2, 3, 5, 8. Son ikisini topla, bir sonraki sayfayı bul. İki sayfa daha lazım.','2, 3, 5, 8. Add the last two to turn the page. We’re missing the next two pages.'),
+      task:tx('Yer imleri • 2, 3, 5, 8 … Sıradaki iki sayfayı seç.','Bookmarks • 2, 3, 5, 8 … Find the next two pages.'),
+      keys:['13','21','16'],order:[0,1],
+      fragment:tx('“Bana kalsaydı sesleri bir kitap gibi ödünç verirdim. Bitirince başkasına bırak.”','“I’d lend out the voices like a book. When you’re finished, leave it for the next person.”')},
+    {name:'Hans',time:'05.10',
+      greeting:tx('İlk kahvem iki kişilikti. Biri radyonun yanında hep soğurdu. Bir sabah ikinci fincan boştu.','I used to pour two coffees. One went cold beside the radio every morning. Then one day I found the second cup empty.'),
+      ask:tx('Radyoda ne vardı?','What was playing?'),
+      clue:tx('Kayıt tersten çalıyor. Duyduğum sıra fincan, buhar, değirmen. Doğru sıraya çevir.','The tape runs backwards. I hear a cup clink, steam, then the grinder. Put the morning back the right way round.'),
+      task:tx('Geri sar • Fincan, buhar, değirmen. En sondan başla.','Reverse playback • Cup, steam, grinder. Start at the end.'),
+      keys:[tx('Buhar','Steam'),tx('Değirmen','Grinder'),tx('Fincan','Cup')],order:[1,0,2],
+      fragment:tx('“Nel bu sabah geldi. Altı sesi bir araya getirdiğimde benimkini de eklememi istedi.”','“Nel came by this morning. She asked me to put my own voice on the reel when I joined the six.”')},
+    {name:'Amara',time:'06.00',
+      greeting:tx('Bu alıcının üzerinde frekans yerine renkler var. Bir adam onu bana getirdi ve ilk kez kendi sesini dinledi.','This set has colours instead of numbers. A man brought it in and sat here listening to his own voice for the first time.'),
+      ask:tx('Nasıl çalışıyor?','How do we tune it?'),
+      clue:tx('Gökyüzünü izle. Gece mavisi, sonra gün doğumunun altın rengi, sonunda günün beyazı.','Follow the sky. Midnight blue, the gold of sunrise, then the white of daylight.'),
+      task:tx('Geceden gündüze üç ışığı yak.','Light the three lamps from night to day.'),
+      keys:[tx('Beyaz','White'),tx('Altın','Gold'),tx('Mavi','Blue')],order:[2,1,0],
+      fragment:tx('“Ben Sanne’nin babasıyım. Sabah uyandığınızda şehri kimlerin ayakta tuttuğunu unutmayın.”','“I’m Sanne’s father. When you wake up, remember the people who kept the city running while you slept.”')}
+  ];
+}

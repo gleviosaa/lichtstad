@@ -9,6 +9,8 @@ const GRID = 32, S0 = 64, LEVELS = 5, K = 2.8, MAX = 900;
 const u = (id: keyof typeof T) => (1 / TILE_M[T[id]]).toFixed(5);
 
 const FRAG = /* glsl */ `
+uniform vec4 uSoles[2];
+uniform vec4 uStrides[6];
 uniform sampler2D uAerial,uHeightMap; uniform vec4 uHoleA[3]; uniform vec2 uHoleB[3]; bool inHole(vec2 p){ for(int i=0;i<3;i++){ vec2 d=p-uHoleA[i].xy; if(abs(dot(d,uHoleA[i].zw))<uHoleB[i].x&&abs(-d.x*uHoleA[i].w+d.y*uHoleA[i].z)<uHoleB[i].y) return true; } return false; }
 float groundH(vec2 xz){return textureLod(uHeightMap,hUV(xz),0.).r;}
 ${GROUND_GLSL}
@@ -100,6 +102,53 @@ if(far<.995){
 { // nothing in this country is steeper than a dyke: what is, was a wall before the survey grid smeared it. Poured concrete in panels, stained from above, green at the foot.
   vec3 fN=normalize(cross(wDx(),wDy())); fN*=sign(fN.y+1e-5); float st=smoothstep(.80,.74,fN.y)*(1.-smoothstep(260.,420.,camD)); if(st>.01){ float wu=abs(fN.x)>abs(fN.z)?xz.y:xz.x,wv=vWPos.y; float aw=max(fp*.7,.004); vec2 pn=vec2(floor(wu/3.2),floor(wv/1.25)); float sm=vn2(vec2(wu,wv)*1.7)*.5+vn2(vec2(wu,wv)*7.)*.3+vn2(vec2(wu,wv)*33.)*.2; vec3 wc=vec3(.262,.255,.238)*(.80+.40*sm)*(.93+.14*h12(pn+3.)); float run=vn2(vec2(wu*2.6,wv*.16)); wc*=1.-.42*smoothstep(.50,.86,run); wc=mix(wc,vec3(.060,.075,.040),.38*smoothstep(.45,.80,vn2(vec2(wu*.7,wv*.9)+9.))*smoothstep(.55,.2,run)); float jn=max(smoothstep(.010+aw,.0,abs(fract(wu/3.2)-.5)*3.2),.55*smoothstep(.007+aw,.0,abs(fract(wv/1.25)-.5)*1.25))*smoothstep(.12,.03,fp); wc*=1.-.55*jn;
     cA=mix(cA,wc,st); cR=mix(cR,.88,st); cO=mix(cO,.92,st); paved*=1.-st; cN*=1.-st; if(st>.5) faceN=normalize(fN.xz+1e-4); } }
+#endif
+#ifndef FAR
+// Separate neighbourhood-scale patina, repair patches and small-scale chips.
+// All samples use world coordinates so neighbouring streamed tiles agree.
+if(paved>.06&&camD<88.){
+  float age=smoothstep(.22,.74,vn2(xz*.017+9.3)*.65+vn2(xz*.087-12.)*.35);
+  float mask=paved*(1.-smoothstep(44.,88.,camD));
+  float stain=vn2(xz*.78+3.1)*.52+vn2(xz*2.7)*.32+vn2(xz*8.3)*.16;
+  float grime=smoothstep(.42,.79,stain)*(.14+.55*age);
+  vec2 section=floor(xz/vec2(2.4,1.8));
+  float repair=step(.89,h12(section+4.4))*smoothstep(.2,.6,age);
+  float veins=abs(vn2(xz*1.65+stain*.32)-.5);
+  float crack=(1.-smoothstep(.002,.012+min(.035,fp*.55),veins))*smoothstep(.47,.75,stain)*age*(1.-smoothstep(.01,.048,fp));
+  float pits=smoothstep(.77,.94,vn2(xz*55.))*(1.-smoothstep(.006,.026,fp));
+  float moss=smoothstep(.62,.81,stain)*smoothstep(.33,.86,age);
+  cA*=mix(vec3(1.),mix(vec3(1.),vec3(.59,.53,.42),grime)*mix(vec3(1.),vec3(.78,.89,.53),moss),mask);
+  cA*=1.-mask*(.46*crack+.32*pits+.12*repair+.08*age);
+  cR=mix(cR,.96,mask*clamp(grime+.52*pits+.48*crack,0.,1.));
+  cO*=1.-mask*(.39*crack+.14*grime);
+  cN+=mask*(.024+.065*age)*(1.-smoothstep(.006,.045,fp))*(h22(floor(xz*67.))-.5);
+}
+if(camD<22.){
+  for(int j=0;j<2;j++){
+    vec4 shoe=uSoles[j];vec2 offset=xz-shoe.xy;
+    float si=sin(shoe.z),co=cos(shoe.z);
+    vec2 foot=vec2(dot(offset,vec2(co,-si)),dot(offset,vec2(si,co)))/vec2(.123,.207);
+    float contact=(.58*exp(-1.6*dot(foot,foot))+.22*exp(-.26*dot(foot,foot)))*shoe.w;
+    cA*=1.-contact;cO*=1.-contact*.65;
+  }
+  if(paved>.01&&uPuddle>.025){
+    float crest=0.;
+    for(int j=0;j<6;j++){
+      vec4 f=uStrides[j];float age=uTime-f.z;
+      if(age>=0.&&age<1.32){
+        vec2 delta=xz-f.xy;float rad=length(delta);
+        float edge=rad-(.07+.78*age-.19*age*age)*f.w;
+        float fall=(1.-smoothstep(.02,.15,abs(edge)))*(1.-smoothstep(.05,1.32,age))*f.w;
+        crest+=cos(edge*67.)*fall;
+      }
+    }
+    if(abs(crest)>.001){
+      float wetMark=puddleAt(xz,uPuddle)*paved;
+      cA*=1.+wetMark*crest*.59;
+      cA+=vec3(.082,.106,.13)*wetMark*max(0.,crest);
+    }
+  }
+}
 #endif
 diffuseColor.rgb=cA; gRough=cR; gAO=cO; gMetal=0.; gSoak=1.-paved;
 #ifndef FAR

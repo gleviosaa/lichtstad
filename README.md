@@ -217,3 +217,25 @@ node tools/geo/decks.mjs
 Diğer modeller, dokular ve sesler kodla üretilir. Yazılım paketleri dahil tam liste: [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md).
 
 *Durum: 2026-12-29 | 13 adımlık hikâye, 5 usta parkuru, 5 gizli yer, iki son, sürülebilen arabalar, 2 yan iş ve iki istasyon arasında tren*
+
+## Night Shift and neighbourhood stories
+
+Start **Night Shift** from the title, or open **M** and select a shop in the Night shift tab. Use **Route** for guidance or **Travel nearby** to go straight to the street. On foot, press **E** to enter, walk to the counter and talk, then try the recorder on your right. Use the numbered choices or click. **Esc** leaves a conversation. Return through the double doors or choose your next stop on the map. Visit the six shops in any order. Your recordings and ending are saved separately from the main quest in the same browser save.
+
+Talk to passers-by or open **J** to take an errand. **E** collects and delivers each item on foot at street level. Try approaching the ginger cat at 18 Septemberplein or calling to birds. The journal keeps your field notes. Outside, **Esc → Find a parked car** locates a nearby parked vehicle when one is available. Use **E** to get in, **C** to change views and **Space** to brake.
+
+The searchable city directory uses a local OpenStreetMap snapshot. See [data credits and limitations](docs/ATTRIBUTION.md).
+
+## Playing together
+
+On a Mac with dependencies installed, double-click **Multiplayer-Lichtstad.command** on the host. Keep its Terminal window open and share the **Network** URL with players on the same trusted Wi-Fi. Only the host needs the project. For a local-only game, use **Play-Lichtstad.command** on port 5273. Each browser stores progress separately for each address and port.
+
+Use Node.js with the project's npm dependencies installed. On one computer run `npm run build` then `npm run coop`. On a trusted LAN open the same **Network** URL printed by Vite on each computer, including port 5272. In **Character & friends** enter different nicknames and the same room code (4–32 ASCII letters, numbers or hyphens), pick your appearance and choose **Save and play**. Meet at **18 Septemberplein** with the 1 key. Use **Esc → Character & friends** to change your appearance or leave. Room members see each other's positions, names and outfits nearby. Up to six players can explore together. Quest progress, weather, traffic, NPCs, vehicles and inventory remain local. The room server forgets inactive players after 12 seconds. Test the endpoint with `node tools/check-friends.mjs http://localhost:5272`.
+
+For a two-player browser check, run `npm run build` then `node tools/check-multiplayer.mjs`. Open the printed test URL in a WebGL2 browser and keep it in front until PASS or FAIL appears. The check runs two game frames on port 5274, joins a test room, checks both avatars and scarves, walks one player and leaves the room.
+
+This is a small trusted-group preview. A room code is not an account or access control. Static hosting alone cannot run the presence endpoint. For remote networks use a shared private network or an appropriately secured server. Never expose the development server publicly.
+
+## Street life and outfits
+
+Open **J → Wardrobe** to check your balance and change owned coats. At HEMA and De Bijenkorf talk to the clerk for fittings. Earn in-game euros from tape recovery, deliveries, wildlife encounters, circuits, and main quest milestones. Approach benches, sculpture, bike racks, cabinets or streetlights on foot and press **E** when prompted.

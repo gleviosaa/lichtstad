@@ -1,3 +1,4 @@
+import { Underbody } from './underbody';
 import * as THREE from 'three';
 import { G, L_NOREFLECT, L_SHADOW, L_TRANS } from '../render/globals';
 import type { Lod } from '../world/scatter';
@@ -83,6 +84,7 @@ export const rush = (h: number) => { const b = (c: number, w: number) => Math.ex
 /** a parked car that is being pushed around */
 export interface Loose { rig: Rig; c: NearCar; x: number; y: number; z: number; yaw: number; vx: number; vz: number; w: number; still: number; /** seconds it keeps rolling by itself */ run?: number }
 export class Traffic {
+  private contact=new Underbody();
   group = new THREE.Group(); list: Agent[] = []; density = 1; rail: Rail; /** drivers and passengers near the player */ crew = new Crew(); private cars: Fleet[] = []; private coach: Fleet[] = []; private seed = 7; private t = 0; private tick = 0; private pool!: THREE.InstancedMesh; private boxes: Mover[] = []; private last = new THREE.Vector3(1e9, 0, 0); /** near(x, z, r): the nearest car somebody could get into; .road and .rail: how loud traffic and trains are here, 0..1 */ near = Object.assign((x: number, z: number, r: number): NearCar | null => this.find(x, z, r), { road: 0, rail: 0 }); private beam = false; private ids = 0; private src: Source[] = []; private pooled: Source[] = []; honk: ((p: THREE.Vector3) => void) | null = null;
   constructor(private g: Game, public roads: Roads, _lods?: (k: number) => Lod[]) {
     for (let k = 0; k < CARS.length; k++) { const f = new Fleet(carLods(k), k === TAXI || k === PARCEL ? 10 : 26); this.cars.push(f); this.group.add(f.group); } for (const k of [COACH.bus, COACH.tail]) { const f = new Fleet(coachLods(k), 10); this.coach.push(f); this.group.add(f.group); }
@@ -91,7 +93,7 @@ export class Traffic {
     const W0 = 1.6, W1 = 31, BL = 46, pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute([-W0, -1.2, 0, W0, -1.2, 0, W0, 1.2, 0, -W0, 1.2, 0, -W1, -3.2, -BL, W1, -3.2, -BL, W1, 2.8, -BL, -W1, 2.8, -BL], 3)); pg.setIndex([0, 1, 2, 0, 2, 3, 5, 4, 7, 5, 7, 6, 4, 0, 3, 4, 3, 7, 1, 5, 6, 1, 6, 2, 3, 2, 6, 3, 6, 7, 4, 5, 1, 4, 1, 0]);
     const wu = (g as any).water?.mat?.uniforms; const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, uniforms: { uNight: G.uNight, uWet: G.uWet, uDepthTex: G.uDepthTex, uNFv: G.uNFv, uResV: G.uResV, uScene: wu?.uScene ?? { value: null } }, vertexShader: `varying vec3 vW; varying float vZ; flat varying vec3 vP,vX,vF; void main(){ vec4 w=instanceMatrix*vec4(position,1.); vW=w.xyz; vP=instanceMatrix[3].xyz; vX=normalize(instanceMatrix[0].xyz); vF=-normalize(instanceMatrix[2].xyz); vec4 v=viewMatrix*w; vZ=-v.z; gl_Position=projectionMatrix*v; }`, fragmentShader: `varying vec3 vW; varying float vZ; flat varying vec3 vP,vX,vF; uniform sampler2D uDepthTex,uScene; uniform vec2 uNFv,uResV; uniform float uNight,uWet;
       float beam(vec3 l,float o){ float x=l.x-o,h=x/l.z,v=l.y/l.z; float cut=-.008+.11*clamp(h*1.2,0.,.16); float g=(exp(-h*h*9.)*.55+exp(-pow(h-.05,2.)*60.)*.75)*smoothstep(.60,.34,abs(h)); return g*smoothstep(cut+.012,cut-.035,v)*smoothstep(-.52,-.10,v)*62./(l.z*l.z+78.); }
-      void main(){ vec2 uv=gl_FragCoord.xy/uResV; float d=texture(uDepthTex,uv).r; if(d>=.99999) discard; float z=uNFv.x*uNFv.y/(uNFv.y-d*(uNFv.y-uNFv.x)); vec3 p=cameraPosition+(vW-cameraPosition)*(z/vZ)-vP; vec3 l=vec3(dot(p,vX),p.y,dot(p,vF)); if(l.z<.12||l.z>46.) discard; float e=(beam(l,-.68)+beam(l,.68))*smoothstep(.1,.9,l.z)*smoothstep(46.,24.,l.z); if(e<.002) discard; vec3 c=texture(uScene,uv).rgb; /* an unlit road is nearly black on screen: call it grey asphalt rather than nothing */ vec3 a=(c+.010)/(max(c.r,max(c.g,c.b))+.010)*.25*(1.-.34*uWet); /* a wet road throws the light on ahead: from the side little of it is seen */ float al=dot(normalize((vW-cameraPosition).xz),normalize(vF.xz)); a*=mix(1.,.30+.70*al*al,uWet); /* whoever looks towards the lamps sees far less of the lit road than the driver behind them */ a*=mix(1.,.22,smoothstep(.35,-.55,al)); /* nothing on the side that faces away from the light */ vec3 nn=cross(dFdx(p),dFdy(p)); nn*=sign(dot(nn,cameraPosition-vW))/max(length(nn),1e-7); a*=smoothstep(-.03,.03,dot(nn,normalize(vec3(0.,.66,0.)-p))); gl_FragColor=vec4(a*e*vec3(1.,.90,.74)*uNight*.95,1.); }` }); this.pool = new THREE.InstancedMesh(pg, pm, 40); this.pool.frustumCulled = false; this.pool.count = 0; this.pool.layers.set(L_TRANS); this.pool.name = 'headlights'; this.group.add(this.pool); void L_NOREFLECT;
+      void main(){ vec2 uv=gl_FragCoord.xy/uResV; float d=texture(uDepthTex,uv).r; if(d>=.99999) discard; float z=uNFv.x*uNFv.y/(uNFv.y-d*(uNFv.y-uNFv.x)); vec3 p=cameraPosition+(vW-cameraPosition)*(z/vZ)-vP; vec3 l=vec3(dot(p,vX),p.y,dot(p,vF)); if(l.z<.12||l.z>46.) discard; float e=(beam(l,-.68)+beam(l,.68))*smoothstep(.1,.9,l.z)*smoothstep(46.,24.,l.z); if(e<.002) discard; vec3 c=texture(uScene,uv).rgb; /* an unlit road is nearly black on screen: call it grey asphalt rather than nothing */ vec3 a=(c+.010)/(max(c.r,max(c.g,c.b))+.010)*.25*(1.-.34*uWet); /* a wet road throws the light on ahead: from the side little of it is seen */ float al=dot(normalize((vW-cameraPosition).xz),normalize(vF.xz)); a*=mix(1.,.30+.70*al*al,uWet); /* whoever looks towards the lamps sees far less of the lit road than the driver behind them */ a*=mix(1.,.22,smoothstep(.35,-.55,al)); /* nothing on the side that faces away from the light */ vec3 nn=cross(dFdx(p),dFdy(p)); nn*=sign(dot(nn,cameraPosition-vW))/max(length(nn),1e-7); a*=smoothstep(-.03,.03,dot(nn,normalize(vec3(0.,.66,0.)-p))); gl_FragColor=vec4(a*e*vec3(1.,.90,.74)*uNight*.95,1.); }` }); this.pool = new THREE.InstancedMesh(pg, pm, 40); this.pool.frustumCulled = false; this.pool.count = 0; this.pool.layers.set(L_TRANS); this.pool.name = 'headlights'; this.group.add(this.pool,this.contact.mesh); void L_NOREFLECT;
     // solid boxes lent to whatever drives closest to the player: you can ride on a bus roof
     for (let i = 0; i < 6; i++) { const b = new THREE.BoxGeometry(1, 1, 1); b.translate(0, 0.5, 0); b.deleteAttribute('uv'); const o = new THREE.Object3D(); const mv = new Mover(o, b, (_t, m) => { const q = mv.data.a as Agent | null; if (q) { m.copy(mv.data.car ? q.data.tm : q.m); m.scale(mv.data.size); } else m.makeTranslation(0, -500, 0); }); mv.data = { a: null, car: 0, size: new THREE.Vector3(1, 1, 1) }; mv.enabled = false; this.boxes.push(mv); g.ph.addMover(mv); mv.radius = 8; }
     this.group.add(this.crew.group); this.crew.load(import.meta.env.BASE_URL).catch((e) => console.warn('crew', e)); this.shelters(); this.rail = new Rail(g, roads, (k, p, s, r) => this.say(k, p, s, r)); this.group.add(this.rail.group);
@@ -203,7 +205,7 @@ export class Traffic {
       const d = c.distanceTo(C); const on = (a.data.blink || 0) < 0.5 && a.data.ind; const lamps = (on < 0 ? LAMP.left : on > 0 ? LAMP.right : 0) + (this.beam ? LAMP.beam : 0); if (a.kind === 'car' && d < 17) this.crew.car(a.m, a.rnd, cabinOf(a.model), C, a.data.lean || 0); if (a.kind === 'car') this.cars[a.model].put(a.m, a.col, a.roll, a.steer, 1.001 + a.rnd * 0.998, a.brake, d, a.data.lean || 0, a.data.dive || 0, lamps); else if (a.kind === 'bus') { const T = this.trail(a), z = 1.001 + a.rnd * 0.998, w = (a.data.lean || 0) * 0.8; this.coach[COACH.bus].put(a.m, 0xffffff, a.roll, a.steer, z, a.brake, d, w, a.data.joint, lamps, a.data.door || 0); this.coach[COACH.tail].put(T, 0xffffff, a.roll, 0, z, a.brake, d, w * 0.7, a.data.joint, lamps, a.data.door || 0); if (d < 34) busCrew(this.crew, a.m, 0, a.rnd, C, w); if (T.elements[12] && Math.hypot(T.elements[12] - C.x, T.elements[14] - C.z) < 34) busCrew(this.crew, T, 1, a.rnd, C, w * 0.7); }
       if (a.kind !== 'bike') { road = Math.max(road, (0.25 + Math.min(1, a.v / 11)) * (a.kind === 'bus' ? 1.3 : 1) * Math.exp(-H.distanceTo(c) / 13)); if (lit && np < 40 && d < 200) this.pool.setMatrixAt(np++, M.copy(a.m).multiply(_m1.makeTranslation(0, a.kind === 'bus' ? 0.66 : CARS[a.model].hl[1], -a.len / 2 + 0.05))); }
     }
-    for (const f of this.cars) f.end(); for (const f of this.coach) f.end(); this.pool.count = np; this.pool.visible = np > 0; if (np) this.pool.instanceMatrix.needsUpdate = true; this.near.road = damp(this.near.road, road, 6, dt); this.rail.update(dt, this.density, this.crew); this.crew.end(); this.near.rail = this.rail.near; this.solid();
+    for (const f of this.cars) f.end(); for (const f of this.coach) f.end(); this.pool.count = np; this.pool.visible = np > 0; if (np) this.pool.instanceMatrix.needsUpdate = true; this.near.road = damp(this.near.road, road, 6, dt); this.rail.update(dt, this.density, this.crew); this.crew.end(); this.contacts(C); this.near.rail = this.rail.near; this.solid();
   }
   // ---- cars that somebody can get into --------------------------------------------------------------------------------
   /** the car the player drives: set every frame by whoever moves it, null otherwise. The rest of the traffic treats it as an obstacle. */
@@ -212,6 +214,47 @@ export class Traffic {
   private field(kind: number) { return this.g.city.props.filter((p) => p.t === PROP.car)[kind].f; }
   private info(kind: number, tint: number, rnd: number, x: number, y: number, z: number, h: number, v: number, parked: boolean, crew: boolean, id: string, dist: number): NearCar { const K = CARS[kind], m = midOf(kind); if (!PLATES.length) carLods(kind); return { kind, tint, plate: PLATES[Math.floor(rnd * 16)] ?? '', x: x - Math.sin(h) * m, y, z: z - Math.cos(h) * m, yaw: h, v, parked, crew, L: K.L, W: K.W, H: highOf(kind), wheelbase: K.ax[1] - K.ax[0], track: K.W - 0.22, wheelR: K.wr, id, rnd, dist }; }
   /** the nearest car whose bodywork is within r metres: parked, waiting, driving or left behind */
+  private contacts(c:THREE.Vector3){
+    const s=this.contact;s.begin(c);
+    for(const a of this.list)if(a.kind==='car'&&(!a.data.me||a.data.left||a.data.cop))s.add(a.model,a.p.x,a.p.y,a.p.z,a.h+Math.PI);
+    if(this.rig){const p=this.rig.root.position;s.add(this.rig.kind,p.x,p.y,p.z,this.rig.root.rotation.y);}
+    for(const b of this.loose)s.add(b.rig.kind,b.x,b.y,b.z,b.yaw);
+    let kind=0;
+    for(const p of this.g.city.props){
+      if(p.t!==PROP.car)continue;
+      for(let j=Math.floor((c.z+HZ-56)/TILE);j<=Math.floor((c.z+HZ+56)/TILE);j++)
+        for(let i=Math.floor((c.x+HX-56)/TILE);i<=Math.floor((c.x+HX+56)/TILE);i++){
+          const a=p.f.tiles.get(j*NX+i);if(!a)continue;
+          for(let o=0;o<a.length;o+=ST)s.add(kind,a[o],a[o+1],a[o+2],a[o+3]);
+        }
+      kind++;
+    }
+    s.end();
+  }
+  /** Access a parked car already streamed in the district. No vehicle is spawned. */
+  parkingSpot(){
+    const P=this.g.hpos,H=this.g.hf;
+    let best=Infinity,spot:{x:number,z:number,yaw:number}|undefined;
+    let kind=0;
+    for(const prop of this.g.city.props){
+      if(prop.t!==PROP.car)continue;
+      const K=CARS[kind++];
+      for(const a of prop.f.tiles.values())for(let j=0;j<a.length;j+=ST){
+        const x=a[j],z=a[j+2],h=a[j+3]+Math.PI,d=Math.hypot(x-P.x,z-P.z);
+        if(d>best||d<5||Math.abs(a[j+1]-H.at(x,z))>1.3)continue;
+        for(const s of [-1,1]){
+          const r=s*(K.W/2+.83),px=x+Math.cos(h)*r+Math.sin(h)*.56,pz=z-Math.sin(h)*r+Math.cos(h)*.56;
+          const ground=H.id(px,pz);
+          if(ground===ID.building||ground===ID.water||Math.abs(H.at(px,pz)-a[j+1])>.32)continue;
+          const yaw=Math.atan2(px-x,pz-z)+s*.39;
+          if([1,2,3].some(t=>H.id(px+Math.sin(yaw)*t,pz+Math.cos(yaw)*t)===ID.building))continue;
+          const score=d+(ground===ID.tiles||ground===ID.klinker?0:30);
+          if(score<best){best=score;spot={x:px,z:pz,yaw};}
+        }
+      }
+    }
+    return spot;
+  }
   private find(x: number, z: number, r: number): NearCar | null {
     let b: NearCar | null = null, bd = r; const H = this.g.hpos.y; const away = (kind: number, cx: number, cz: number, h: number) => { const dx = x - cx, dz = z - cz, s = Math.sin(h), c = Math.cos(h), K = CARS[kind]; return Math.hypot(Math.max(0, Math.abs(dx * s + dz * c) - K.L / 2), Math.max(0, Math.abs(dx * c - dz * s) - K.W / 2)); };
     for (const a of this.list) { if (a.kind !== 'car' || (a.data.me && !a.data.left) || Math.abs(a.p.y - H) > 2.5 || Math.abs(a.p.x - x) + Math.abs(a.p.z - z) > r + 9) continue; const d = away(a.model, a.p.x, a.p.z, a.h); if (d < bd) { bd = d; b = this.info(a.model, a.col, a.data.left ? a.rnd : 0.001 + a.rnd * 0.998, a.p.x, a.p.y, a.p.z, a.h, a.v, !!a.data.left, !a.data.left, (a.data.left ? 'l' : 't') + a.id, d); this.from.set(b, { a }); } }
