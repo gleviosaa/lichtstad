@@ -88,6 +88,7 @@ function veiled<T extends THREE.Material>(m: T): T {
   const o = m.onBeforeCompile, k = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { o.call(m, s, r); s.uniforms.uVeil = VEIL; s.uniforms.uVeilF = G.uFrame; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uVeil,uVeilF;\nvoid main() {\n if(uVeil>.004&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+mod(uVeilF,64.)*.61803399)<uVeil) discard;'); }; m.customProgramCacheKey = () => k.call(m) + '-veil'; return m;
 }
 export class Hero {
+  readonly unhood={value:0};
   readonly coat={value:0};
   /** the colour of the lantern's light, also of the rope */ tone = new THREE.Color(0xffbf85); dye(d: { cloth: number[]; tip: number[]; light: number }) { this.tone.set(d.light); this.lantern.color.set(d.light); this.scarf.dye(d.cloth, d.tip); }
   root = new THREE.Group(); body = new THREE.Group(); mesh!: THREE.SkinnedMesh; an = new Animator(); lantern = new THREE.PointLight(0xffbf85, 0, 14, 1.7); lanternPos = new THREE.Vector3(); private phase = 0; private w: Record<string, number> = {}; private lean = 0; private pitch = 0; private lastAnim: Anim = 'ground'; private animT = 0; private idleT = 0; glider!: THREE.Group; private gl = 0; scarf!: Scarf; private look = 0; footCb: ((side: number) => void) | null = null; private lastFoot = 0; squash = 0; hipDrop = 0; /** where the saddle, pedals and grips are, in the hero's own space */ seat: { m: THREE.Matrix4; hip: THREE.Vector3; feet: THREE.Vector3[]; hands: THREE.Vector3[]; /** 1 = leaning back in a car seat */ back?: number } | null = null;
@@ -96,7 +97,8 @@ export class Hero {
     h.meta.joints.forEach((j: any, i: number) => { const b = new THREE.Bone(); b.name = j.name; b.position.fromArray(j.t); b.quaternion.fromArray(j.r); an.bones.push(b); an.idx[j.name] = i; if (j.parent >= 0) an.bones[j.parent].add(b); });
     an.clips = a.meta.clips; an.Q = a.arrays.q; an.T = a.arrays.t; an.cur = new Float32Array(an.nj * 4); (an as any).acc = new Float32Array(an.nj * 4); h.meta.joints.forEach((j: any, i: number) => an.cur.set(j.r, i * 4)); an.rest = an.cur.slice(); an.hips.copy(an.bones[1].position);
     const g = toGeometry(h.arrays); drape(g); this.unpack(g); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2);
-    const mat = veiled(organicMat('hero', { bump: 0.8, uniforms:{uCoat:this.coat},pars:'uniform float uCoat;',extraSurface:`
+    const mat = veiled(organicMat('hero', { bump: 0.8, uniforms:{uCoat:this.coat,uUnhood:this.unhood},pars:'uniform float uCoat,uUnhood;',extraSurface:`
+      if(uUnhood>.5&&vMat.z>.5&&abs(vMat.w-1.)<.1)discard;
       if(L==19&&vMat.z<.5) diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+.012,smoothstep(.5,1.,a.a)*.35);
       if(vMat.z>.5&&vMat.w>.5&&vMat.w<3.5){
         vec3 p=vRest;float hem=abs(p.y-.806);

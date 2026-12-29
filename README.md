@@ -225,3 +225,13 @@ Start **Night Shift** from the title, or open **M** and select a shop in the Nig
 Talk to passers-by or open **J** to take an errand. **E** collects and delivers each item on foot at street level. Try approaching the ginger cat at 18 Septemberplein or calling to birds. The journal keeps your field notes. Outside, **Esc → Find a parked car** locates a nearby parked vehicle when one is available. Use **E** to get in, **C** to change views and **Space** to brake.
 
 The searchable city directory uses a local OpenStreetMap snapshot. See [data credits and limitations](docs/ATTRIBUTION.md).
+
+## Playing together
+
+Use Node.js with the project's npm dependencies installed. On one computer run `npm run build` then `npm run coop`. On a trusted LAN open the same **Network** URL printed by Vite on each computer, including port 5272. In **Character & friends** enter different nicknames and the same room code (4–32 ASCII letters, numbers or hyphens), pick your appearance and choose **Save and play**. Meet at **18 Septemberplein** with the 1 key. Use **Esc → Character & friends** to change your appearance or leave. Room members see each other's positions, names and outfits nearby. Up to six players can explore together. Quest progress, weather, traffic, NPCs, vehicles and inventory remain local. The room server forgets inactive players after 12 seconds. Test the endpoint with `node tools/check-friends.mjs http://localhost:5272`.
+
+This is a small trusted-group preview. A room code is not an account or access control. Static hosting alone cannot run the presence endpoint. For remote networks use a shared private network or an appropriately secured server. Never expose the development server publicly.
+
+## Street life and outfits
+
+Open **J → Wardrobe** to check your balance and change owned coats. At HEMA and De Bijenkorf talk to the clerk for fittings. Earn in-game euros from tape recovery, deliveries, wildlife encounters, circuits, and main quest milestones. Approach benches, sculpture, bike racks, cabinets or streetlights on foot and press **E** when prompted.
