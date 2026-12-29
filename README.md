@@ -108,6 +108,16 @@ Strijp-S'teki stüdyo baştan senindir. Bergen'deki daireyi ve Lichttoren'in ça
 - **Otur, dinlen**: sandalye, koltuk, yatak, gardırop ve pikap `E` ile kullanılır.
 - **Fotoğraflar ve buluntular**: fotoğraf modunda çektiklerin ve şehirde bulduğun eşyalar evde sergilenebilir. Fotoğraflar yalnızca bu tarayıcıda saklanır.
 
+## Araçların, telefon ve kıyafetler
+
+- **Telefon** (`O`): harita, işler, taksi, araçlar, kamera, galeri, müzik, notlar ve ayarlar tek yerde.
+- **Araçlarım**: on araba modelinden altı tanesine kadar satın al, on iki renkten birine boyat, plakasını kendin yaz. Araban en yakın park yerine çağrılır, bıraktığın yerde kalır, istersen satılır. Sokaktaki arabaları ödünç almak ücretsiz kalır.
+- **Bisikletler**: omafiets, yarış, kasalı ve elektrikli. Boyası ücretsizdir.
+- **Kiralık scooter**: yer imlerinin yakınında durur, yanında `E` ile kiralanır. Başlangıç €1, sonra her iki dakikada €1. Sürerken kask kendiliğinden takılır.
+- **Kıyafet**: HEMA ve De Bijenkorf'ta mont, üst, alt, ayakkabı, şapka ve çanta denenir. Denemek ücretsizdir.
+- **Kafe**: The Happiness Café'de ve fırında masaya otur, menüden seç, garson getirsin.
+- **Hâlin**: tokluk, enerji ve keyif yalnızca iyi gelir: daha uzun süzülme, daha hızlı koşu, biraz daha çok kazanç. Menüden kapatılabilir.
+
 ## Tren
 
 Eindhoven Centraal ile Eindhoven Strijp-S arasında sarı kapılı Sprinter işler. Açık kapının önünde `E` ile bin; yolculuk yaklaşık iki dakika sürer.
@@ -162,7 +172,8 @@ Aynı liste oyunda da var: `Esc`, sonra **Hareketler ve tuşlar**.
 | `J`, `Enter` | Günlük ve çanta, konuşmayı geç. Çantadaki eşyaya tıkla: eline al, döndür |
 | `M`, `Z` | Büyük harita, minimap yakınlığı |
 | `I` | Haritada işler |
-| `Y`, `O` | Sıradaki öneriyi göster, kapat |
+| `O` | Telefon |
+| `Y`, `V` | Sıradaki öneriyi göster, kapat |
 | `Boşluk`, `A D`, `1`–`4`, `Esc` | Vardiyada: işi yap, ayarla, seç, bırak. Kurye turunu `X` bırakır |
 | `K` | Bir tırmanışta dört kez düşünce çıkan kolaylaştırma önerisini kabul et |
 | `P` | Fotoğraf modu: dünya durur, kamera serbest kalır. `Space` 4K resmi İndirilenler klasörüne kaydeder |
