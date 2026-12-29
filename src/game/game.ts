@@ -89,7 +89,7 @@ export class Game {
   /** wait until the streamer has filled the surroundings of a place */
   async settle(p: THREE.Vector3, max = 15000) { const t = performance.now(); const c = this.cam.clone(); c.position.copy(p); do { this.city.update(c, p); this.ground.update(p.x, p.z); await new Promise((r) => setTimeout(r, 30)); } while ((!this.city.ready(p) || !this.ground.ready) && performance.now() - t < max); this.pipe.shadows.force = 4; }
   /** k: pixels per point, for a picture larger than the window */
-  resize(k = 0) { const w = innerWidth, h = innerHeight; const dpr = k || Math.min(devicePixelRatio, touchMode ? 1 : 1.25); this.r.setPixelRatio(1); this.r.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.pipe.setSize(w, h, dpr); }
+  resize(k = 0) { const w = innerWidth, h = innerHeight; const inner = k || Math.min(devicePixelRatio, touchMode ? 1 : 1.25), dpr = k || (touchMode || !this.pipe.taa ? inner : Math.min(devicePixelRatio, this.pipe.sharp)); this.r.setPixelRatio(1); this.r.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.pipe.setSize(w, h, dpr, inner); }
   private last = 0; private lastPost = new THREE.Vector3(1e9, 0, 0);
   private away = 0;
   /** a window nobody looks at must not keep the graphics card busy: 4 frames a second without focus, 30 behind a menu */

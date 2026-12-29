@@ -11,7 +11,7 @@ This file lists everything in Lichtstad that was not made for the game, with its
 | BGT, through PDOK | Outlines of roads, water and green | CC0 1.0, as registered for the PDOK API |
 | Gemeente Eindhoven, "Bomen" | Places and species of the trees | Public domain |
 
-CC BY 4.0 and ODbL 1.0 require the names above to stay visible. The game shows them in the menu, below the list of keys.
+CC BY 4.0 and ODbL 1.0 require the names above, and those of 100STYLE below, to stay visible. The game shows them in the menu, below the list of keys.
 
 ## Characters and movement
 
@@ -20,6 +20,7 @@ CC BY 4.0 and ODbL 1.0 require the names above to stay visible. The game shows t
 | MakeHuman base mesh and shape targets, from `github.com/makehumancommunity/makehuman` | Bodies and faces of the townspeople in `public/people/v2/` | CC0, stated in its `LICENSE.ASSETS.md` |
 | MakeHuman asset packs `makehuman_system_assets`, `glasses01`, `hats01` and `faceunits01`, from `files.makehumancommunity.org` | Skins, shoes, brows, lashes, glasses, two hat shapes and face movements | CC0 |
 | Quaternius, Universal Animation Library (standard version) | Skeleton and movements in `public/models/anims.bin` and `public/people/v2/anims.bin`; `public/people/` holds the simpler figures that sit in vehicles | CC0 1.0, text in `tools/src-assets/LICENSE` |
+| 100STYLE by Ian Mason, Sebastian Starke and Taku Komura, `zenodo.org/records/8127870`, `doi.org/10.1145/3522618` | Calm walk, old person's posture, walk with hands in pockets and quiet standing in `public/people/v2/anims.bin`. Changed: cut to loops, fitted to the game's skeleton, stride and posture adjusted | CC BY 4.0 |
 
 ## Software
 

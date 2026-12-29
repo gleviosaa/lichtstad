@@ -26,7 +26,8 @@ const M = new THREE.Matrix4(), N = new THREE.Matrix4(), Q = new THREE.Quaternion
 /** things to sit on, by prop type: seats as x, z, turn in the prop's own frame, height of the seat. 22 is the bench in a bus shelter, 23 a café table with four chairs */
 const SEATS: Record<number, { kind: 'bench' | 'stop' | 'terrace'; y: number; at: [number, number, number][] }> = { [PROP.bench]: { kind: 'bench', y: 0.485, at: [[-0.58, -0.04, 0], [0.02, -0.04, 0], [0.6, -0.04, 0]] }, 22: { kind: 'stop', y: 0.49, at: [[-1.1, -0.32, 0], [-0.45, -0.32, 0], [0.2, -0.32, 0]] }, 23: { kind: 'terrace', y: 0.468, at: [0, 1, 2, 3].map((i) => { const a = i * 1.5708 + 0.785; return [Math.sin(a) * 0.67, Math.cos(a) * 0.67, a + 0.12 * Math.sin(a * 7) + Math.PI] as [number, number, number]; }) } };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)); const PAVE = new Set<number>([ID.plaza, ID.tiles, ID.klinker, ID.concrete, ID.gravel]), GREEN = new Set<number>([ID.grass, ID.forest, ID.meadow, ID.shrub, ID.gravel, ID.dirt]);
-const REST = ['idle', 'idle2', 'pockets', 'folded', 'idle'], BROLLY = [0x15171b, 0x1d2a44, 0x7a1f24, 0x15171b, 0x2f5a4a, 0xb88a2a, 0x22242a, 0x5a6470], PAPER = [0xb08a5c, 0xe6e2d8, 0x24272c, 0xa8322a, 0x2f5a6a], SUIT = [0x1c1f24, 0x2f4560, 0x8a2f34, 0x55585c, 0x9aa0a4];
+const LQ = new THREE.Quaternion(), LR = new THREE.Quaternion(), LP = new THREE.Vector3(), LV = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
+const REST = ['idle3', 'idle2', 'pockets', 'folded', 'idle'], BROLLY = [0x15171b, 0x1d2a44, 0x7a1f24, 0x15171b, 0x2f5a4a, 0xb88a2a, 0x22242a, 0x5a6470], PAPER = [0xb08a5c, 0xe6e2d8, 0x24272c, 0xa8322a, 0x2f5a6a], SUIT = [0x1c1f24, 0x2f4560, 0x8a2f34, 0x55585c, 0x9aa0a4];
 
 /** Everybody on foot in the city, and the riders of its bicycles. */
 export class People {
@@ -104,7 +105,9 @@ export class People {
   /** the traffic light of the crossing in front: true while the cross traffic has green */
   private red(x: number, z: number, dx: number, dz: number) { if (!this.lights) { const n = this.g.traffic.roads.nx, o: number[] = []; for (let i = 0; i < n.length; i += 3) if (n[i + 2] > 0.5) o.push(n[i], n[i + 1]); this.lights = Float32Array.from(o); } const L = this.lights; for (let i = 0; i < L.length; i += 2) if (Math.abs(L[i] - x) < 18 && Math.abs(L[i + 1] - z) < 18 && Math.hypot(L[i] - x, L[i + 1] - z) < 18) return signal(this.g.clock, dx, dz) !== 2; return false; }
   private wet(w: Walker) { return !!w.data.umbOn; }
-  private gait(w: Walker) { const d = w.data; return w.role === 'jogger' ? 'jog' : this.wet(w) ? 'walkUmb' : w.role === 'push' ? 'walkPush' : w.role === 'dog' ? 'walkLeash' : d.hold === 'trolley' ? 'hold' : d.hold === 'shopping' ? 'walkBag' : d.pt > 0 ? 'walkPhone' : BODY[FOLK[w.type]].gait; }
+  private gait(w: Walker) { const d = w.data; return w.role === 'jogger' ? 'jog' : this.wet(w) ? 'walkUmb' : w.role === 'push' ? 'walkPush' : w.role === 'dog' ? 'walkLeash' : d.hold === 'trolley' ? 'hold' : d.hold === 'shopping' ? 'walkBag' : d.pt > 0 ? 'walkPhone' : this.own(w); }
+  /** the walk somebody has with nothing in hand: brisk when in a hurry, some of the strollers with their hands in their pockets */
+  private own(w: Walker) { const g = BODY[FOLK[w.type]].gait; return g === 'old' ? g : w.pace > 1.4 ? 'brisk' : g === 'stroll' && BODY[FOLK[w.type]].sex === 'm' && w.rnd < 0.4 ? 'strollPockets' : g; }
   private rest(w: Walker): string { const d = w.data; if (d.rest && w.mode !== 'walk') return d.rest; if (this.wet(w)) return 'umb'; if (w.role === 'dog') return 'leash'; if (d.hold === 'cup') return 'coffee'; if (d.hold === 'shopping' || d.hold === 'trolley') return this.rnd() < 0.5 ? 'idle' : 'phone'; const u = this.rnd(); return !d.grp && u < 0.42 ? 'phone' : !d.grp && u < 0.52 ? 'call' : REST[Math.floor(this.rnd() * REST.length)]; }
   private play(w: Walker, clip: string, d = 0) { if (clip === w.clip || !this.moves.clips[clip]) return; const a = this.moves.clips[w.clip], b = this.moves.clips[clip]; w.from = w.clip; w.tf = w.t; w.clip = clip; w.k = 0; w.kd = d || (a.stride && b.stride ? 0.4 : a.stride || b.stride ? 0.28 : a.sit || b.sit ? 0.7 : 0.55); w.t = this.rnd() * (b.dur - 1.5); if (clip === 'point' || clip === 'laugh' || clip === 'wave') w.t = 0; }
   /** steps aside for others, the player and whatever stands in the way */
@@ -148,6 +151,12 @@ export class People {
 
   // ---- drawing ----------------------------------------------------------------
   private dt = 0; private f0 = 0; private f1 = 0; private fk = 0;
+  /** where a joint of somebody is and how it is turned, in the world */
+  limb(w: Walker, joint: string, m: THREE.Matrix4) {
+    const j = this.J[joint], f = this.folk[w.type]; if (j === undefined || !this.has(w.type) || w.data.seat) return false; this.frame(w);
+    this.moves.turn(this.f0, j, LQ).slerp(this.moves.turn(this.f1, j, LR), this.fk); f.joint(this.f0, j, LP).lerp(f.joint(this.f1, j, LV), this.fk).multiplyScalar(w.sc).applyAxisAngle(UP, w.h); LP.x += w.x; LP.y += w.y; LP.z += w.z;
+    m.compose(LP, LQ.premultiply(LR.setFromAxisAngle(UP, w.h)), ONE); return true;
+  }
   private frame(w: Walker) { const C = this.moves.clips, c = C[w.clip] || C.idle, at = (q: typeof c, t: number) => { const u = q.stride ? w.ph : (((t / q.dur) % 1) + 1) % 1, x = u * (q.n - 1), i = Math.min(q.n - 2, Math.floor(x)); return [q.a + i, x - i]; }; const [a, r] = at(c, w.t); if (w.k < 1) { const [b, q] = at(C[w.from] || c, w.tf); this.f0 = b + (q > 0.5 ? 1 : 0); this.f1 = a + (r > 0.5 ? 1 : 0); this.fk = smooth(0, 1, w.k); } else { this.f0 = a; this.f1 = a + 1; this.fk = r; } }
   private draw(w: Walker, C: THREE.Vector3) {
     const f = this.folk[w.type], D = w.data; if (!this.has(w.type)) return; const d = Math.hypot(w.x - C.x, w.y + 1 - C.y, w.z - C.z); if (d > 190) return; this.frame(w); const s = D.seat; M.compose(V.set(w.x + (s ? s[0] : 0), s ? s[1] : w.y, w.z + (s ? s[2] : 0)), Q.setFromEuler(E.set(0, w.h, 0)), S.setScalar(w.sc)); const near = d < 14; f.put(M, d, this.f0, this.f1, this.fk, w.look, d < 40 ? w.yaw : 0, d < 40 ? w.pitch : 0, near ? this.mouth(w) : 0, near && D.blink < 0 ? Math.sin(((D.blink + 0.14) / 0.14) * Math.PI) : 0); if (w.role === 'dog' && this.dogs.ready) this.dog(w, this.dt, d); if (d < 120) this.hands(w, f, d);

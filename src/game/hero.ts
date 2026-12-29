@@ -204,6 +204,7 @@ export class Hero {
 }
 
 /** Verlet scarf with a glowing hem: reads the player's speed and the wind. */
+const LD = new THREE.Vector3(), LC = new THREE.Vector3(), LY = new THREE.Vector3(0, 1, 0), L1 = new THREE.Vector3(1, 1, 1), LQ = new THREE.Quaternion(), LM = new THREE.Matrix4();
 export class Scarf {
   /** body and glowing end in another colour */
   dye(cloth: number[], tip: number[]) { const a = this.mesh.geometry.attributes.aCol as THREE.BufferAttribute, W = 5; for (let q = 0; q < a.count; q++) { const e = Math.floor(q / W) > this.n - 3 ? tip : cloth; a.setXYZ(q, e[0] / 255, e[1] / 255, e[2] / 255); } a.needsUpdate = true; }
@@ -211,6 +212,10 @@ export class Scarf {
   constructor() {
     const n = this.n, W = 4; const g = new THREE.BufferGeometry(); const v = n * (W + 1); this.pos = new THREE.BufferAttribute(new Float32Array(v * 3), 3); this.nor = new THREE.BufferAttribute(new Float32Array(v * 3), 3); const c = new Uint8Array(v * 4), m = new Uint8Array(v * 4), ix: number[] = []; for (let i = 0; i < n; i++) for (let k = 0; k <= W; k++) { const q = i * (W + 1) + k; const e = i > n - 3; c.set(e ? [255, 190, 90, 255] : [206, 84, 44, 255], q * 4); m.set([19, e ? 44 : i > n - 6 ? 3 : 0, 0, 0], q * 4); if (i < n - 1 && k < W) { const a = q, b = q + 1, d = q + W + 1; ix.push(a, d, b, b, d, d + 1); } }
     g.setAttribute('position', this.pos); g.setAttribute('normal', this.nor); g.setAttribute('aCol', new THREE.BufferAttribute(c, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(m, 4)); g.setIndex(ix); const mt = veiled(organicMat('scarf', { light: 'reflectedLight.directDiffuse+=material.diffuseContribution*uSunCol*gSunVis*max(dot(-nW,uSunDir),0.)*.2;' })); mt.side = THREE.DoubleSide; (mt as any).depthMat.side = THREE.DoubleSide; this.mesh = new THREE.Mesh(g, mt); this.mesh.castShadow = true; (this.mesh as any).maxCascade = 1; this.mesh.frustumCulled = false; for (let i = 0; i < n; i++) { this.P.push(new THREE.Vector3()); this.O.push(new THREE.Vector3()); }
+  }
+  /** every second piece of the cloth: where it is, how it lies, half its length */
+  links(f: (key: object, m: THREE.Matrix4, half: number) => void) {
+    const P = this.P; for (let i = 0; i + 2 < P.length; i += 2) { const a = P[i], b = P[i + 2], d = LD.subVectors(b, a), l = d.length() || 1e-3; LQ.setFromUnitVectors(LY, d.divideScalar(l)); f(P[i], LM.compose(LC.addVectors(a, b).multiplyScalar(0.5), LQ, L1), l / 2 + 0.01); }
   }
   update(neck: THREE.Vector3, root: THREE.Object3D, s: HeroState, dt: number) {
     const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(root.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(root.quaternion); const a = neck.clone().addScaledVector(fw, -0.105).addScaledVector(rt, 0.045); a.y += 0.02; const P = this.P, O = this.O, n = this.n; if (!this.init || P[0].distanceTo(a) > 3) { for (let i = 0; i < n; i++) { P[i].copy(a).addScaledVector(fw, -i * 0.03); P[i].y -= i * 0.07; O[i].copy(P[i]); } this.init = true; }

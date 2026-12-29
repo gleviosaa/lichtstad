@@ -15,7 +15,7 @@ npm run play
 
 Belirli bir landmark'ta başlamak için adrese `?start=<id>` ekle, örneğin `http://localhost:5180/?start=evoluon`. Bütün kimlikler `src/game/places.ts` içinde.
 
-Oyun, ekran kartı yetişmezse ayrıntıyı kendiliğinden düşürür. Bu ayar menüde: Akıcılığı koru. Hazır ayarlar Düşük, Orta, Yüksek ve En yüksek; her birini aynı menüde tek tek değiştirebilirsin. Oyunu aynı anda tek sekmede aç; ikinci sekme hızı yarıya indirir.
+Oyun, ekran kartı yetişmezse ayrıntıyı kendiliğinden düşürür; görüntü boyutunu en son ve az düşürür, böylece görüntü net kalır. Bu ayar menüde: Akıcılığı koru. Hazır ayarlar Düşük, Orta, Yüksek ve En yüksek; her birini aynı menüde tek tek değiştirebilirsin. Oyunu aynı anda tek sekmede aç; ikinci sekme hızı yarıya indirir.
 
 ## Hikâye ve bulmacalar
 
@@ -239,6 +239,7 @@ node tools/geo/decks.mjs
 | Gemeente Eindhoven, "Bomen" | Ağaç yerleri ve türleri | Kamu malı |
 | MakeHuman | İnsan modellerinin temeli | CC0 |
 | Quaternius animasyon kütüphanesi | Karakter hareketleri | CC0 1.0, metni `tools/src-assets/LICENSE` |
+| 100STYLE (Mason, Starke, Komura) | Kaydedilmiş yürüyüşler ve ayakta duruş, oyuna uyarlandı | CC BY 4.0 |
 
 Diğer modeller, dokular ve sesler kodla üretilir. Yazılım paketleri dahil tam liste: [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md).
 
