@@ -3,11 +3,15 @@ import type { Game } from './game';
 import { G, HX, HZ, NX, TILE } from '../render/globals';
 import { ST, type Field } from '../world/field';
 import { P } from '../world/props';
+import { K } from '../world/street';
 const MAT = 'aMat';
 
 export interface Post { x: number; y: number; z: number; r: number; h: number; /** a pole that a fast car knocks over */ pole?: { f: Field; k: number; o: number } }
 interface Fallen { im: THREE.InstancedMesh; p: THREE.Vector3; yaw: number; s: number; ax: THREE.Vector3; a: number; w: number; end: number; t: number; len: number; /** the same thing with its lamp broken */ dark: THREE.BufferGeometry | null; lit: THREE.BufferGeometry }
 const SIZE: Record<number, [number, number]> = { [P.lamp]: [0.1, 4], [P.light]: [0.08, 3.2], [P.sign]: [0.05, 2.4], [P.bollard]: [0.08, 0.92], [P.flag]: [0.07, 6] };
+/** things you only bump into on foot: radius and height */
+const ALSO: Record<number, [number, number]> = { [P.art]: [0.62, 2], [K.bin]: [0.24, 0.86], [K.stop]: [0.06, 2.9] };
+/** bicycles side by side in the four kinds of rack */ const ROW = [2, 3, 1, 4];
 const Y = new THREE.Vector3(0, 1, 0);
 /** Lamp posts, traffic lights, road signs, bollards and flagpoles stand in your way; a car that hits one hard enough lays it flat. */
 export class Poles {
@@ -16,6 +20,13 @@ export class Poles {
   fill(x: number, z: number, r: number, out: Post[]) {
     const i0 = Math.floor((x - r + HX) / TILE), i1 = Math.floor((x + r + HX) / TILE), j0 = Math.floor((z - r + HZ) / TILE), j1 = Math.floor((z + r + HZ) / TILE);
     for (const p of this.g.city.props) { const S = SIZE[p.t]; if (!S) continue; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * NX + i, a = p.f.tiles.get(k); if (!a) continue; for (let o = 0; o < a.length; o += ST) if (Math.abs(a[o] - x) < r && Math.abs(a[o + 2] - z) < r && a[o + 1] > -900) out.push({ x: a[o], y: a[o + 1], z: a[o + 2], r: S[0] * a[o + 4], h: S[1], pole: { f: p.f, k, o } }); } }
+  }
+  /** bicycles in their racks, litter bins and sculptures */
+  bulk(x: number, z: number, r: number, out: Post[]) {
+    const near = (a: Float32Array, o: number) => Math.abs(a[o] - x) < r + 2 && Math.abs(a[o + 2] - z) < r + 2 && a[o + 1] > -900 && a[o + 4] > 0;
+    for (const p of this.g.city.props) { const S = ALSO[p.t]; if (!S && p.t !== P.bikes) continue; const n = S ? 0 : ROW[[0, 1, 2, 3].find((v) => p.v?.(v)) ?? 0];
+      for (const a of p.f.tiles.values()) for (let o = 0; o < a.length; o += ST) { if (!near(a, o)) continue; if (S) { out.push({ x: a[o], y: a[o + 1], z: a[o + 2], r: S[0], h: S[1] }); continue; }
+        const c = Math.cos(a[o + 3]), s = Math.sin(a[o + 3]); for (let i = 0; i < n; i++) for (const w of [-0.5, 0, 0.5]) { const u = (i - (n - 1) / 2) * 0.62; out.push({ x: a[o] + u * c + w * s, y: a[o + 1], z: a[o + 2] - u * s + w * c, r: w ? 0.2 : 0.24, h: 0.85 }); } } }
   }
   /** true when it gives way */
   knock(t: Post, vx: number, vz: number) {
