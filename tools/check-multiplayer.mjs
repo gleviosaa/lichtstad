@@ -109,7 +109,7 @@ async function test(){
   }catch(e){log('FAIL: '+e.message);console.error(e);}
 }
 await preview({
-  preview:{host:'localhost',port:5274,strictPort:true},
+  preview:{host:'localhost',port:5274,strictPort:true},build:{outDir:process.env.OUT||'dist'},
   plugins:[{name:'multiplayer-test',configurePreviewServer(s){
     s.middlewares.use('/test',(_,res)=>{
       res.setHeader('Content-Type','text/html; charset=utf-8');

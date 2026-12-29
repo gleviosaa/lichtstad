@@ -90,7 +90,7 @@ export class Friend {
     this.label.className = 'friend';
     this.title.textContent = c.name;
     this.label.append(this.words, this.title);
-    document.body.append(this.label);
+    { const ui = document.getElementById('ui'); if (ui) ui.before(this.label); else document.body.append(this.label); } // below menus and sheets
     this.move(c.at);
     this.pos.fromArray(c.at.p);
     this.yaw = c.at.p[3];

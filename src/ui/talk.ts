@@ -18,7 +18,7 @@ export const TALK_CSS = `
 .sw8 svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.sw8 p{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;width:78px;text-align:center;font-size:12.5px;line-height:1.3;color:#cfc7b8}
 .t1 .tk{font-size:18px}.t2 .tk{font-size:20px}
 @media(max-width:760px){.tk{width:74vw}}
-.touch #ui .tk{left:var(--left);bottom:auto;top:112px;width:min(340px,56vw);font-size:14px}.touch #ui .tk.open{z-index:5;top:64px;width:min(460px,70vw)}.touch #ui .tk .qk button{min-height:38px}
+.touch #ui .tk{left:var(--left);bottom:auto;top:186px;width:min(340px,56vw);font-size:14px}@media(max-height:480px){.touch #ui .tk:not(.open) .ln:nth-last-child(n+3){display:none}}.touch #ui .tk.open{z-index:5;top:64px;width:min(460px,70vw)}.touch #ui .tk .qk button{min-height:38px}
 .iv{position:absolute;left:50%;top:64px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px 8px 8px 16px;border-radius:11px;background:rgba(14,17,21,.88);border:1px solid #ffc46b88;font-size:15.5px;max-width:min(560px,92vw);box-sizing:border-box;pointer-events:auto}.iv.off{display:none}
 #ui .iv button{padding:8px 12px;border-radius:8px;white-space:nowrap;color:#ffd08a;border:1px solid #ffffff26}#ui .iv .yes{background:#ffc46b;color:#14181d;font-weight:650}.iv kbd{margin-right:6px}.touch .iv kbd{display:none}.touch #ui .iv{top:52px}
 `;
