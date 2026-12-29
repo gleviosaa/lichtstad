@@ -43,4 +43,6 @@ export class Wallet {
   get balance(){this.settle();return this.cash;}
   /** wages: paid the moment a customer is served, and saved with it */
   earn(n:number){this.settle();this.cash+=Math.max(0,Math.round(n));}
+  /** false when there is not enough; then nothing happens */
+  spend(n:number){this.settle();n=Math.max(0,Math.round(n));if(this.cash<n)return false;this.cash-=n;return true;}
 }

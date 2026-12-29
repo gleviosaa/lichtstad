@@ -70,7 +70,8 @@ export class Sound {
   private rad: Radio | null = null; /** -1: off */ station = 0;
   /** the next station, then silence, then the first again */
   nextStation() { this.station = this.station >= STATIONS.length - 1 ? -1 : this.station + 1; this.rad?.tune(this.station); return this.station; }
-  private radio() { const D = this.g.drive, on = D.driving; if (!this.rad) { if (!on) return; this.rad = new Radio(this.c!, this.out, this.noise); } const R = this.rad; if (on && R.on !== this.station) R.tune(this.station); if (!on && R.on >= 0) R.tune(-1); const talk = this.g.quest.focus || this.g.quest.talking ? 0.35 : 1; R.level(1.8 * this.music * talk, D.view === 2); R.update(); }
+  /** music on foot: the phone, or the record player at home */ pocket = false;
+  private radio() { const D = this.g.drive, on = D.driving || this.pocket; if (!this.rad) { if (!on) return; this.rad = new Radio(this.c!, this.out, this.noise); } const R = this.rad; if (on && R.on !== this.station) R.tune(this.station); if (!on && R.on >= 0) R.tune(-1); const talk = this.g.quest.focus || this.g.quest.talking ? 0.35 : 1; R.level(1.8 * this.music * talk, D.view === 2); R.update(); }
   private sir: { a: OscillatorNode; b: OscillatorNode; g: GainNode } | null = null;
   /** two notes, high and low, bent by the speed of whoever carries them */
   private siren() {
@@ -181,7 +182,7 @@ export class Sound {
     this.bird -= dt; if (this.bird < 0 && open > 0.9) { if (night < 0.4) { this.bird = 0.8 + Math.random() * (5.5 - 4 * green); const f0 = 2300 + Math.random() * 2200, n = 2 + Math.floor(Math.random() * 5), pan = Math.random() * 1.6 - 0.8, v = 0.010 + 0.016 * green; for (let i = 0; i < n; i++) this.tone(t + i * (0.09 + Math.random() * 0.05), f0 * (0.9 + Math.random() * 0.25), v, 0.07, { to: f0 * (0.8 + Math.random() * 0.6), a: 0.012, pan, wet: 0.4 }); } else { this.bird = 0.5 + Math.random() * 1.6; if (green > 0.15) for (let i = 0; i < 6; i++) this.tone(t + i * 0.055, 4300, 0.006 * green * 2, 0.03, { a: 0.008, pan: Math.sin(this.bird * 9) }); } }
     // the church strikes now and then; louder when you are near
     this.bell -= dt; if (this.bell < 0) { this.bell = 55 + Math.random() * 50; const d = Math.hypot(p.x - 497, p.z - 520); const v = 0.13 * Math.exp(-d / 420) * open; if (v > 0.004) for (let i = 0; i < 4; i++) this.strike(t + i * 1.7, 196, v, 4.5, 'bell', undefined, clamp((497 - p.x) / 400, -0.7, 0.7)); }
-    if (!(g.drive.driving && this.station >= 0)) this.score(t, !!g.quest.active, night);
+    if (!((g.drive.driving || this.pocket) && this.station >= 0)) this.score(t, !!g.quest.active, night);
   }
   /** slow generative score: soft pads, and glass notes that grow denser while a puzzle is near */
   private score(t: number, puzzle: boolean, night: number) {

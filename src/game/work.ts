@@ -166,7 +166,7 @@ export class Work {
     this.actors.filter(b=>!b.gone).forEach((b,i)=>{b.to.copy(queue[i]);if(!i)b.rest='idle';});
   }
   private reward(j:JobId,pay:number,s:number){
-    const old=this.level(j);this.g.wallet.earn(pay);this.tally[j].xp+=s;
+    const old=this.level(j);this.g.wallet.earn(pay*this.g.life.tip);this.tally[j].xp+=s;
     const now=this.level(j);if(now>old)this.up=now;
     if(this.title.startsWith(j+':')&&now>old)this.title=j+':'+now;
   }

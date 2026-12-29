@@ -212,6 +212,12 @@ export class People {
     for(const f of this.folk)if(f.im.length)f.end();
     this.gear.end();this.dogs.end();
   }
+  /** a closed room without staff: only guests, nobody from the street */
+  vacant(){
+    this.g.ph.folk.length=0;this.drawGuests(this.g.cam.position);this.bikes.forEach(b=>b.visible=false);
+    for(const f of this.folk)if(f.im.length)f.end();
+    this.gear.end();this.dogs.end();
+  }
   greet(w: Walker) { w.data.hi = w.mode === 'walk' && this.rnd() < 0.5; w.data.talk = 3.2; this.g.quest.on.greet?.(hello(w.role, this.g.atmo.hours, G.uRain.value, w.rnd), w); }
   /** the person the player could speak to */
   nearest(r = 2.2, R = r) { const H = this.g.hpos; let b: Walker | null = null, bd = r; for (const w of [...this.npc, ...this.walk]) { const e = Math.hypot(w.x - H.x, w.z - H.z), d = w.mode === 'npc' ? e * 0.35 : e; /* the story goes before passers-by */ if (e < (w.mode === 'npc' ? R : r) && d < bd && Math.abs(w.y - H.y) < 1.6) { bd = d; b = w; } } return b; }

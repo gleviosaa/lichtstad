@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { QUALITY } from '../render/quality';
 import { settingsPanel, type Control, type Group } from './settings';
-import { tx } from './text';
+import { lang, placeText, tx } from './text';
+import { PLACES } from '../game/places';
+import { gallery } from './gallery';
 import { LOOK, SAVE } from '../render/trace';
 
 export const PHOTO_CSS = `
@@ -63,12 +65,14 @@ export class Photo {
     const g = this.g, L = v.length(); if (L > 1e-5) { const h = g.ph.raycast(this.pos, v.clone().divideScalar(L), L + 0.25); if (h) { const n = v.clone().divideScalar(L); v.copy(n).multiplyScalar(Math.max(0, h.dist - 0.25)); this.vel.multiplyScalar(0.3); } this.pos.add(v); }
     const o = this.pos.clone().sub(g.hpos), R = g.rooms.inside ? 14 : 90, d = o.length(); if (d > R) this.pos.copy(g.hpos).addScaledVector(o, R / d); if (!g.rooms.inside) { const y = g.hf.at(this.pos.x, this.pos.z); if (g.hpos.y > y - 3) this.pos.y = Math.max(this.pos.y, y + 0.22); }
   }
+  /** what the album writes under a picture */
+  private where() { const g = this.g, c = g.rooms.cur; if (c) return placeText(c.place); const n = PLACES.slice().sort((a, b) => Math.hypot(a.x - g.hpos.x, a.z - g.hpos.z) - Math.hypot(b.x - g.hpos.x, b.z - g.hpos.z))[0]; return n && Math.hypot(n.x - g.hpos.x, n.z - g.hpos.z) < 260 ? n.name : 'Eindhoven'; }
   /** the same view once more, larger, gathered over many frames, then cut to the chosen frame */
   async take() {
     if (this.busy || !this.on) return; this.busy = true; const g = this.g, el = g.r.domElement; const say = (t: string) => { const o = this.el.querySelector('.ok') as HTMLElement; if (o) { o.textContent = t; o.style.opacity = t ? '1' : '0'; } }; g.snd?.click(); say(tx('Banyo ediliyor', 'Developing')); await new Promise((r) => setTimeout(r, 60)); const was = { scale: g.pipe.scale, manual: g.manual };
     try {
       g.manual = true; const T = g.pipe.tracer, N = T.on ? SAVE : 40, k = Math.min(3, (T.on ? 2560 : 3840) / Math.max(innerWidth, innerHeight * 1.2)); this.stopTake = false; g.pipe.scale = 1; g.resize(k); for (let i = 0; i < N; i++) { g.frame(0.016); if (T.on) { say(tx(`Işınlar toplanıyor: %${Math.round((i / N) * 100)} · Esc vazgeçer`, `Gathering rays: ${Math.round((i / N) * 100)}% · Esc cancels`)); g.pipe.wait(); await new Promise((r) => setTimeout(r, 0)); if (this.stopTake) throw 'stop'; } else if (i % 5 === 4) await new Promise((r) => setTimeout(r, 0)); }
-      g.frame(0.016); const c = this.crop(), q = el.width / innerWidth, cv = document.createElement('canvas'); cv.width = Math.round(c.w * q); cv.height = Math.round(c.h * q); cv.getContext('2d')!.drawImage(el, c.x * q, c.y * q, c.w * q, c.h * q, 0, 0, cv.width, cv.height); const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')); if (!blob) throw new Error('no picture'); this.last = { w: cv.width, h: cv.height, size: blob.size }; g.feats.add('photo');
+      g.frame(0.016); const c = this.crop(), q = el.width / innerWidth, cv = document.createElement('canvas'); cv.width = Math.round(c.w * q); cv.height = Math.round(c.h * q); cv.getContext('2d')!.drawImage(el, c.x * q, c.y * q, c.w * q, c.h * q, 0, 0, cv.width, cv.height); const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png')); if (!blob) throw new Error('no picture'); this.last = { w: cv.width, h: cv.height, size: blob.size }; g.feats.add('photo'); void gallery.add(cv, this.where());
       const a = document.createElement('a'), d = new Date(), z = (v: number) => String(v).padStart(2, '0'); a.href = URL.createObjectURL(blob); a.download = `lichtstad-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}-${this.n++}.png`; const kept = this.save ? await keep(a, blob) : true; setTimeout(() => URL.revokeObjectURL(a.href), 20000); g.snd?.found(); const f = this.el.querySelector('.fl') as HTMLElement; f.style.transition = 'none'; f.style.opacity = '.85'; void f.offsetWidth; f.style.transition = ''; f.style.opacity = '0'; if (kept) say(tx(`Kaydedildi: ${cv.width} × ${cv.height}, İndirilenler klasöründe`, `Saved: ${cv.width} × ${cv.height}, in your Downloads folder`)); else say(tx('Bu sayfada resim kaydedilemiyor', 'Pictures cannot be saved on this page'));
     } catch (e) { if (e === 'stop') say(tx('Vazgeçildi', 'Cancelled')); else { console.warn('photo', e); say(tx('Fotoğraf kaydedilemedi', 'The picture could not be saved')); } }
     g.pipe.scale = was.scale; g.resize(); g.manual = was.manual; if (!was.manual) g.again(); this.busy = false; setTimeout(() => say(''), 3200);
