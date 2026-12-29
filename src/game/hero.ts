@@ -7,6 +7,7 @@ import { LAYERS, TILE_M } from '../render/textures';
 import { angDiff, clamp, damp, lerp, perlin, sat, smooth } from '../core/noise';
 
 export type Anim = 'ground' | 'jump' | 'fall' | 'glide' | 'climb' | 'swim' | 'roll' | 'land' | 'interact' | 'ride' | 'sit' | 'dance' | 'cast' | 'hang' | 'pull' | 'drive';
+import { SPAN } from './signs';
 export interface HeroState { anim: Anim; speed: number; vy: number; yawRate: number; t: number; dt: number; grounded: boolean; slope: number; wind: THREE.Vector3; vel: THREE.Vector3; bank: number; pitch: number; /** moving along an edge: -1..1 */ side?: number; /** what the right hand holds on to, in the world */ aim?: THREE.Vector3 | null; /** 0..1 while going over a low wall, otherwise -1, and the edge the hand lands on */ vault?: number; hand?: THREE.Vector3 }
 
 const triPars = `attribute vec4 aCol; attribute vec4 aMat; varying vec3 vRest,vRN; varying vec4 vCol; flat varying vec4 vMat;`;
@@ -103,6 +104,7 @@ export class Hero {
   /** other clothes: colour and weave (0 = the lamplighter's own) */ readonly top={value:new THREE.Vector4()};readonly low={value:new THREE.Vector4()};readonly shoe={value:new THREE.Vector4()};
   /** a backpack takes the place of bedroll and lamp pole */ pack=false;
   /** the colour of the lantern's light, also of the rope */ tone = new THREE.Color(0xffbf85); dye(d: { cloth: number[]; tip: number[]; light: number }) { this.tone.set(d.light); this.lantern.color.set(d.light); this.scarf.dye(d.cloth, d.tip); }
+  /** something said with the hands, see signs.ts */ gesture: { k: number; t: number } | null = null;
   root = new THREE.Group(); body = new THREE.Group(); mesh!: THREE.SkinnedMesh; an = new Animator(); lantern = new THREE.PointLight(0xffbf85, 0, 14, 1.7); lanternPos = new THREE.Vector3(); private phase = 0; private w: Record<string, number> = {}; private lean = 0; private pitch = 0; private lastAnim: Anim = 'ground'; private animT = 0; private idleT = 0; glider!: THREE.Group; private gl = 0; scarf!: Scarf; private look = 0; footCb: ((side: number) => void) | null = null; private lastFoot = 0; squash = 0; hipDrop = 0; /** where the saddle, pedals and grips are, in the hero's own space */ seat: { m: THREE.Matrix4; hip: THREE.Vector3; feet: THREE.Vector3[]; hands: THREE.Vector3[]; /** leaning towards the bar */ fwd?: number; /** 1 = leaning back in a car seat */ back?: number } | null = null;
   async load(base = '') {
     const [h, a] = await Promise.all([loadBin(base + 'models/hero.bin'), loadBin(base + 'models/anims.bin')]); const an = this.an; an.nj = h.meta.joints.length;
@@ -206,11 +208,18 @@ export class Hero {
     if (this.vOn) { /* over a wall: low and sideways, one hand on the stone, the legs swing past on the right */ const k = Math.sin(Math.PI * sat(this.vl / 1.4)), th = -0.92 * k; this.body.rotation.z += th; this.body.rotation.x += 0.22 * k; this.body.position.x = Math.sin(th) * 0.95; this.body.position.y += 0.95 * (1 - Math.cos(th)) - 0.42 * k; this.body.updateWorldMatrix(true, false);
       this.rotM('thigh.L', X, -0.95 * k); this.rotM('thigh.R', X, -0.45 * k); this.rotM('shin.L', X, 1.05 * k); this.rotM('shin.R', X, 0.65 * k); for (const q of ['L', 'R']) this.rotM('thigh.' + q, Z, -0.22 * k); this.pointArm('L', this.body.worldToLocal(this.vH.clone()), sat(k * 1.7)); this.pointArm('R', new THREE.Vector3(-0.5, 1.25, 0.34), k * 0.75); }
     this.look = damp(this.look, clamp(-s.yawRate * 0.25, -0.5, 0.5), 5, dt); this.rotM('head', Y, -this.look); this.rotM('spine.003', Y, -this.look * 0.4);
-    if (this.seat) this.ride(this.seat, X); else if (this.body.scale.x !== 1) { this.body.scale.setScalar(1); } if (this.pack) this.mesh.geometry.setDrawRange(0, this.bare); else if (!this.seat?.back && this.mesh.geometry.drawRange.count !== Infinity) this.mesh.geometry.setDrawRange(0, Infinity);
+    if (this.seat) this.ride(this.seat, X); else if (this.body.scale.x !== 1) { this.body.scale.setScalar(1); } if (this.gesture) this.gesticulate(this.gesture, dt); if (this.pack) this.mesh.geometry.setDrawRange(0, this.bare); else if (!this.seat?.back && this.mesh.geometry.drawRange.count !== Infinity) this.mesh.geometry.setDrawRange(0, Infinity);
     this.shade.geometry.setDrawRange(0, this.mesh.geometry.drawRange.count === Infinity ? Infinity : this.shadeBare);
     this.root.updateMatrixWorld(true); this.mesh.skeleton.update();
     const l = this.lanternPos.clone(); const hm = _m.multiplyMatrices(an.bones[1].matrixWorld, this.mesh.skeleton.boneInverses[1]); l.applyMatrix4(hm); this.lantern.distance = this.seat ? 26 : 14; if (this.seat) l.set(0, 1.0, 1.7).applyMatrix4(this.root.matrixWorld); this.lantern.position.copy(l); this.lantern.intensity = (this.seat?.back ? 0 : 1) * (1.2 + G.uNight.value * (this.seat ? 24 : 9)) * (0.94 + 0.06 * Math.sin(this.idleT * 13) * Math.sin(this.idleT * 7.7));
     this.scarf.update(this.boneWorld('neck', _v), this.root, s, dt);
+  }
+  /** a wave, applause or a pointing arm over whatever the rest of the body does */
+  private gesticulate(q: { k: number; t: number }, dt: number) {
+    const T = (q.t += dt), len = SPAN[q.k], w = smooth(0, 0.28, T) * smooth(len, len - 0.35, T), V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z); if (T > len) { this.gesture = null; return; }
+    if (q.k === 0) { this.pointArm('R', V(-0.40 + 0.13 * Math.sin(T * 9.5), 1.93, 0.16), w); this.rotM('head', V(0, 0, 1), 0.07 * w); }
+    else if (q.k === 1) { const d = 0.028 + 0.13 * Math.abs(Math.sin(T * 9)); this.pointArm('R', V(-d, 1.30, 0.36), w); this.pointArm('L', V(d, 1.27, 0.36), w); }
+    else { this.pointArm('R', V(-0.16, 1.50, 1.2), w); this.rotM('spine.003', V(0, 1, 0), 0.12 * w); }
   }
   /** sit on the saddle, then let feet and hands find what they hold */
   private ride(q: NonNullable<Hero['seat']>, X: THREE.Vector3) {

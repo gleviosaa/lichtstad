@@ -4,17 +4,20 @@ import {clothes} from './wardrobe';
 import type {Hero,HeroState} from './hero';
 import type {Game} from './game';
 import {tx} from '../ui/text';
+import {gesture} from './signs';
 import {ANIMS,dyeScarf,face,Friend,LIGHTS,type Look,type Place,type Ride} from './friend';
 
 interface Mine {name:string;hair:number;dye:number;eyes:number}
 const defaults:Mine={name:'',hair:0,dye:0,eyes:0};
-const CSS='.friend{position:fixed;pointer-events:none;color:white;background:#101921da;border:1px solid #fff4;border-radius:20px;padding:4px 11px;font:600 14px system-ui;transform:translate(-50%,-100%);z-index:3;display:none;white-space:pre;text-align:center}.room-badge{position:fixed;left:50%;top:10px;transform:translateX(-50%);pointer-events:none;z-index:4;font:600 13px system-ui;color:white;border-radius:20px;background:#13222dda;padding:6px 12px;display:none;max-width:92vw;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+const CSS='.friend{position:fixed;pointer-events:none;color:white;background:#101921da;border:1px solid #fff4;border-radius:20px;padding:4px 11px;font:600 14px system-ui;transform:translate(-50%,-100%);z-index:3;display:none;white-space:pre;text-align:center}.friend i{display:block;font-style:normal;font-weight:500;max-width:240px;white-space:pre-wrap;overflow-wrap:anywhere;color:#14181d;background:#fff4dc;border-radius:12px;padding:4px 10px;margin:-1px -7px 4px}.friend i:empty{display:none}.friend.talk{border-radius:16px}.room-badge{position:fixed;left:50%;top:10px;transform:translateX(-50%);pointer-events:none;z-index:4;font:600 13px system-ui;color:white;border-radius:20px;background:#13222dda;padding:6px 12px;display:none;max-width:92vw;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
 const r3=(v:number)=>Math.round(v*1000)/1000;
 
 /** The room with friends: who is in it, and what they get to know about the player. Without a room nothing here runs. */
 export class Friends {
   /** others in the room, by id */ peers=new Map<string,Friend>();
   /** the player's own id in the room */ me='';
+  /** names of those the player does not want to hear from, while the game is open */ readonly muted=new Set<string>();
+  on:{say?:(f:Friend,s:string)=>void;/** something about the room, for the chat */info?:(s:string)=>void}={};
   private hat=false;private look={...defaults};private room='';private wire=new Wire();private next=0;private last='';private sent=0;private dressed='';
   private status=document.createElement('small');private scarfIndex=0;private errorUntil=0;private badge=document.createElement('span');
   constructor(private g:Game){
@@ -33,6 +36,9 @@ export class Friends {
   get code(){return this.room;}
   get list(){return [...this.peers.values()];}
   send(m:Msg){return this.wire.send(m);}
+  say(s:string){return this.send({t:'say',s:s.slice(0,160)});}
+  quiet(f:Friend){return this.muted.has(f.name.toLowerCase());}
+  mute(f:Friend,on:boolean){const n=f.name.toLowerCase();if(on)this.muted.add(n);else this.muted.delete(n);if(on)f.say('');}
   /** a hat needs hair under it instead of the hood */
   hatted(on:boolean){this.hat=on;this.dress();}
   private dress(){face(this.g.hero,{...this.look,hair:this.look.hair||(this.hat?1:0)});}
@@ -48,7 +54,7 @@ export class Friends {
       v={k:'car',c:R.kind,t:R.car.tint,r:r3(R.car.rnd%1),q:[o.x,o.y,o.z,q.x,q.y,q.z,q.w].map(r3),s:r3(D.steer),v:r3(D.driving?D.v:0),l};
     }else if(P.biking)v={k:'bike',s:g.bike.style.id,c:g.bike.paint};
     else if(g.sit.on)v={k:'sit',h:r3(g.sit.height)};
-    return{p:[p.x,p.y,p.z,P.yaw%(2*Math.PI),Math.min(90,P.speed())].map(r3),a:Math.max(0,ANIMS.indexOf(P.anim)),i:this.inside,v};
+    return{p:[p.x,p.y,p.z,P.yaw%(2*Math.PI),Math.min(90,P.speed())].map(r3),a:g.signs.dancing?ANIMS.indexOf('dance'):Math.max(0,ANIMS.indexOf(P.anim)),i:this.inside,v};
   }
   private join(code:string){
     this.room=code;this.last=this.dressed='';this.status.textContent=tx('Bağlanıyor…','Connecting…');
@@ -63,10 +69,13 @@ export class Friends {
   private hear(m:Msg){
     const f=typeof m.id==='string'?this.peers.get(m.id):undefined;
     if(m.t==='you'){this.me=m.id;this.last=this.dressed='';this.clear();for(const c of m.others)this.peers.set(c.id,new Friend(this.g,c));this.roster();}
-    else if(m.t==='in'){this.peers.get(m.p.id)?.remove();this.peers.set(m.p.id,new Friend(this.g,m.p));this.roster();}
-    else if(m.t==='out'){if(f){f.remove();this.peers.delete(f.id);this.roster();}}
+    else if(m.t==='in'){this.peers.get(m.p.id)?.remove();this.peers.set(m.p.id,new Friend(this.g,m.p));this.roster();this.on.info?.(tx(`${m.p.name} odaya girdi`,`${m.p.name} came in`));}
+    else if(m.t==='out'){if(f){f.remove();this.peers.delete(f.id);this.roster();this.on.info?.(tx(`${f.name} odadan çıktı`,`${f.name} left`));}}
     else if(m.t==='at')for(const [id,at] of m.l)this.peers.get(id)?.move(at);
     else if(m.t==='look')f?.dress(m.look);
+    else if(m.t==='say'){if(f&&!this.quiet(f)){f.say(String(m.s));this.on.say?.(f,String(m.s));}}
+    else if(m.t==='sign'){if(f&&!this.quiet(f))gesture(f.hero,m.e);}
+    else if(m.t==='slow')this.on.info?.(tx('Biraz yavaş: bu mesaj gönderilmedi.','Slow down a little: this message was not sent.'));
   }
   private roster(){this.status.textContent=this.room+'  ·  '+[this.look.name,...this.list.map(p=>p.name)].join(' + ');}
   /** tells the room where the player is, about fifteen times a second and only when something changed */

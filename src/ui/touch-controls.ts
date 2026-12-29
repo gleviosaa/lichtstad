@@ -104,7 +104,7 @@ export class TouchControls {
   }
   update(mode:string,busy:boolean){
     const g=this.g,car=g.drive.in,ride=g.trip.riding,cycle=g.player.biking;
-    const state=[mode,busy,car,ride,cycle,lang,!!g.quest.focus?.keys?.includes('KeyR'),g.work.run.active].join();
+    const state=[mode,busy,car,ride,cycle,g.friends.online,lang,!!g.quest.focus?.keys?.includes('KeyR'),g.work.run.active].join();
     if(state===this.state)return;
     this.state=state;
     for(const end of [...this.active.values()])end();
@@ -136,6 +136,8 @@ export class TouchControls {
     if(g.work.run.active)this.button(tray,tx('Turu bırak','Leave round'),'KeyX');
     this.button(tray,car?tx('Radyo','Radio'):tx('Son fener','Last lantern'),'KeyR');
     this.button(tray,tx('Telefon','Phone'),'KeyO');
+    if(!car&&!ride)this.button(tray,tx('Hareketler','Gestures'),'KeyV');
+    if(g.friends.online&&!ride)this.button(tray,tx('Mesaj yaz','Chat'),'Enter');
     this.button(tray,tx('Fotoğraf','Photo'),'KeyP');
     this.button(tray,tx('Göstergeler','HUD'),'KeyH');
     if(car)this.button(tray,tx('İş','Job'),'KeyX');

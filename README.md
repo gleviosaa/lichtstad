@@ -174,7 +174,9 @@ Aynı liste oyunda da var: `Esc`, sonra **Hareketler ve tuşlar**.
 | `M`, `Z` | Büyük harita, minimap yakınlığı |
 | `I` | Haritada işler |
 | `O` | Telefon |
-| `Y`, `V` | Sıradaki öneriyi göster, kapat |
+| `Y`, `⌫` | Sıradaki öneriyi göster, kapat |
+| `V` | Hareketler: selam ver, alkışla, dans et, otur, işaret et (fare ya da `1`–`5`) |
+| `Enter` | Arkadaş odasına yaz (konuşma açıkken konuşmayı geçer). `↑` `↓` hazır mesajlar |
 | `Boşluk`, `A D`, `1`–`4`, `Esc` | Vardiyada: işi yap, ayarla, seç, bırak. Kurye turunu `X` bırakır |
 | `K` | Bir tırmanışta dört kez düşünce çıkan kolaylaştırma önerisini kabul et |
 | `P` | Fotoğraf modu: dünya durur, kamera serbest kalır. `Space` 4K resmi İndirilenler klasörüne kaydeder |

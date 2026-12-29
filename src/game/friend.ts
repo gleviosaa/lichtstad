@@ -6,7 +6,7 @@ import { CARS } from '../world/cars';
 import { Bike } from './bike';
 import { Hero, type Anim, type HeroState } from './hero';
 import { Clothes } from './outfit';
-import { seated } from './seat';
+import { seated, sitting } from './seat';
 import { titleText } from './work';
 
 /** hair, eyes, clothes */
@@ -79,7 +79,7 @@ interface Sample { t: number; p: number[]; q: number[] | null }
 /** Somebody else in the room: their walker, bicycle or car, moving a moment behind the news about them. */
 export class Friend {
   readonly id: string; name: string; look: Look; at: Place;
-  hero = new Hero(); ready = false; label = document.createElement('span');
+  hero = new Hero(); ready = false; label = document.createElement('span'); private words = document.createElement('i'); private title = document.createElement('span'); private until = 0;
   /** where they are drawn */ pos = new THREE.Vector3(); yaw = 0; speed = 0; /** on the screen and in the same room */ near = false;
   /** the car they drive, or left standing */ car: { rig: Rig; a: Agent } | null = null;
   private news: Sample[] = []; private bike: Bike | null = null; private clothes: Clothes; private hat = false; private dressed = ''; private vel = new THREE.Vector3(); private yawRate = 0; private roll = 0; private gone = false;
@@ -88,7 +88,8 @@ export class Friend {
     this.id = c.id; this.name = c.name; this.look = c.look; this.at = c.at;
     this.clothes = new Clothes(this.hero, (on) => { this.hat = on; this.dressed = ''; });
     this.label.className = 'friend';
-    this.label.textContent = c.name;
+    this.title.textContent = c.name;
+    this.label.append(this.words, this.title);
     document.body.append(this.label);
     this.move(c.at);
     this.pos.fromArray(c.at.p);
@@ -106,7 +107,7 @@ export class Friend {
   dress(l: Look) {
     this.look = l;
     const t = titleText(l.title), s = this.name + (t ? '\n' + t : '');
-    if (this.label.textContent !== s) this.label.textContent = s;
+    if (this.title.textContent !== s) this.title.textContent = s;
     if (!this.ready) return;
     this.hero.coat.value = l.coat;
     this.clothes.wear(l.wear);
@@ -116,6 +117,9 @@ export class Friend {
     face(this.hero, { ...l, hair: l.hair || (this.hat ? 1 : 0) });
     dyeScarf(this.hero, l.scarf);
   }
+
+  /** a bubble over the head */
+  say(s: string) { this.words.textContent = s; this.label.classList.toggle('talk', !!s); this.until = performance.now() + 3500 + s.length * 70; }
 
   /** the latest news */
   move(at: Place) {
@@ -183,6 +187,7 @@ export class Friend {
     const on = (this.near = shown && room && g.hpos.distanceTo(this.pos) < SEE);
     h.root.visible = h.scarf.mesh.visible = on;
     this.label.style.display = 'none';
+    if (this.until && performance.now() > this.until) { this.until = 0; this.say(''); this.until = 0; }
     if (!on) return;
     let anim: Anim = ANIMS[this.at.a] ?? 'ground', yaw = this.yaw;
     h.seat = null;
@@ -195,7 +200,7 @@ export class Friend {
       h.scarf.mesh.visible = false;
     } else {
       h.root.position.copy(this.pos);
-      if (v?.k === 'sit') h.seat = { m: new THREE.Matrix4(), hip: new THREE.Vector3(0, v.h + 0.085, -0.02), feet: [new THREE.Vector3(0.12, 0.085, 0.42), new THREE.Vector3(-0.12, 0.085, 0.38)], hands: [new THREE.Vector3(0.17, v.h + 0.205, 0.32), new THREE.Vector3(-0.17, v.h + 0.205, 0.32)], back: 1 };
+      if (v?.k === 'sit') h.seat = sitting(v.h, 1, 0);
     }
     h.root.rotation.y = yaw;
     this.cycle(s.dt, v?.k === 'bike' ? v : null);

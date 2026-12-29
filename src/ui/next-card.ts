@@ -68,7 +68,7 @@ export class NextCard {
     if(!a)return;
     this.tip=a;if(this.text.textContent!==a.text)this.text.textContent=a.text;
     const y=tx('Göster','Show'),x=tx('Kapat','Close');
-    if(this.way.dataset.s!==y){this.way.dataset.s=y;this.way.innerHTML=touchMode?y:'<kbd>Y</kbd>'+y;this.shut.innerHTML=touchMode?'✕':'<kbd>V</kbd>'+x;this.shut.setAttribute('aria-label',x);}
+    if(this.way.dataset.s!==y){this.way.dataset.s=y;this.way.innerHTML=touchMode?y:'<kbd>Y</kbd>'+y;this.shut.innerHTML=touchMode?'✕':'<kbd>⌫</kbd>'+x;this.shut.setAttribute('aria-label',x);}
     this.way.style.display=a.go?'':'none';
     if(touchMode){const o=this.goal(),h=o&&!o.classList.contains('off')?o.offsetTop+o.offsetHeight+8:64;this.root.style.top=h+'px';}
   }

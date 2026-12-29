@@ -16,6 +16,7 @@ export class Trip {
   bus: BusRide;
   constructor(private g: Game) { this.bus = new BusRide(g, { pos: this.pos, view: () => this.view, toast: (s) => this.on.toast?.(s) }); }
   get riding() { return !!this.t || !!this.bus.a; } get speed() { return this.t?.v ?? this.bus.a?.v ?? 0; } get train() { return this.t; }
+  /** Enter jumps to the next stop */ get skips() { return !!this.t || !!this.bus.a; }
   private get rail() { return this.g.traffic.rail; }
   /** the next station of a train, after the one it stands at */
   private next(t: Train) { return t.stops[t.state === 'run' ? 0 : 1]?.halt ?? null; }

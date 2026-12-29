@@ -6,6 +6,12 @@ import { CARS } from '../world/cars';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0), ONE = V(1, 1, 1);
 
+/** sitting on something `h` high, or with the knees up on the ground; k = 0 standing, 1 seated */
+export function sitting(h: number, k: number, breath: number): NonNullable<Hero['seat']> {
+  const low = h < 0.2 ? k : 0, y = 0.92 + (h + 0.085 - 0.92) * k, hand = y + 0.12 + 0.2 * low, z = 0.12 + 0.2 * k + 0.06 * low;
+  return { m: new THREE.Matrix4(), hip: V(0, y + breath, -0.02 * k), feet: [V(0.12, 0.085, 0.12 + 0.3 * k + 0.04 * low), V(-0.12, 0.085, 0.12 + 0.26 * k + 0.02 * low)], hands: [V(0.17, hand + breath, z), V(-0.17, hand + breath, z)], back: k };
+}
+
 /** the seats of a car: 0 at the wheel, 1 beside it, 2 and 3 in the back; how many there are */
 export function seatsOf(kind: number) {
   const K = CARS[kind];
