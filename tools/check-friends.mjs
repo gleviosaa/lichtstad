@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert';
 const base=process.argv[2]||'http://localhost:5273';
 const room='test-'+Date.now();
-const at={room,name:'Ece',x:309,y:1,z:28,yaw:1,speed:2,coat:2,hair:1,eyes:1,dye:2,inside:''};
+const at={room,name:'Ece',x:309,y:1,z:28,yaw:1,speed:2,coat:2,hair:1,eyes:1,dye:2,scarf:2,inside:''};
 const send=async (p,code=200)=>{
  const r=await fetch(base+'/lichtstad-presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
  assert.equal(r.status,code);return r.json();
@@ -11,6 +11,13 @@ assert.equal(a.others.length,0);
 const b=await send({...at,name:'Ada'});
 assert.equal(b.others[0].name,'Ece');
 assert.equal(b.others[0].token,undefined);
+assert.equal(b.others[0].scarf,2);
+await send({...at,token:a.token,scarf:3},400);
+const slots=[];
+for(let i=0;i<4;i++)slots.push(await send({...at,name:'Guest'+i}));
+await send({...at,name:'Overflow'},429);
+assert.equal((await send({...at,token:a.token})).others.length,5);
+for(const client of slots)await send({token:client.token,leave:true});
 await send(at,409);
 const c=await send({...at,room:room+'b'});
 assert.equal(c.others.length,0);
@@ -21,4 +28,4 @@ await send({...at,token:a.token,x:'oops'},400);
 await send({token:a.token,leave:true});
 assert.equal((await send({...at,name:'Ada',token:b.token})).others.length,0);
 for(const client of [b,c])await send({token:client.token,leave:true});
-console.log('Two clients and a separate room passed: names, position updates, validation, privacy and leaving.');
+console.log('Six-player limit and separate room passed: names, position updates, validation, privacy and leaving.');

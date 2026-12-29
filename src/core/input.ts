@@ -1,7 +1,7 @@
 export class Input {
   keys = new Set<string>(); pressed = new Set<string>(); mx = 0; my = 0; wheel = 0; locked = false; private rmb = false; pad: Gamepad | null = null; padPrev: boolean[] = []; enabled = true; sens = 1; invertY = false; usingPad = false; virtual: { x: number; y: number; jump: boolean; sprint: boolean } | null = null;
   constructor(private el: HTMLElement) {
-    addEventListener('keydown', (e) => { if (e.metaKey) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'AltLeft'].includes(e.code)) e.preventDefault(); if (!e.repeat) this.pressed.add(e.code); this.keys.add(e.code); this.usingPad = false; });
+    addEventListener('keydown', (e) => { if (e.metaKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'AltLeft'].includes(e.code)) e.preventDefault(); if (!e.repeat) this.pressed.add(e.code); this.keys.add(e.code); this.usingPad = false; });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.rmb = false; });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el; this.onLock?.(this.locked); });
     addEventListener('mousemove', (e) => { if (this.locked || this.rmb) { this.mx += e.movementX; this.my += e.movementY; } });

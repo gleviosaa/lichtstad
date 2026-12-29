@@ -5,7 +5,7 @@ import type {Game} from './game';
 import {tx} from '../ui/text';
 
 type Look={name:string;hair:number;dye:number;eyes:number};
-type Peer=Look&{id:string;x:number;y:number;z:number;yaw:number;speed:number;coat:number;inside:string};
+type Peer=Look&{id:string;x:number;y:number;z:number;yaw:number;speed:number;coat:number;scarf:number;inside:string};
 const hairColors=[0x291e1a,0x854031,0xc69b53,0x16141c,0xaaa79d],eyeColors=[0x744323,0x328c70,0x488bca,0x6a6279,0xc18933];
 const url='/lichtstad-presence';
 const defaults:Look={name:'',hair:0,dye:0,eyes:0};
@@ -52,8 +52,8 @@ class Friend {
   apply(p:Peer){
     this.p=p;this.goal.set(p.x,p.y,p.z);this.label.textContent=p.name;
     if(!this.ready)return;
-    const k=[p.hair,p.dye,p.eyes].join();
-    if(k!==this.key){style(this.hero,p);this.key=k;}
+    const k=[p.hair,p.dye,p.eyes,p.scarf].join();
+    if(k!==this.key){style(this.hero,p);this.g.friends.scarf(this.hero,p.scarf);this.key=k;}
     this.hero.coat.value=p.coat;
   }
   update(s:HeroState,visible:boolean){
@@ -76,7 +76,7 @@ class Friend {
 export class Friends {
   private look={...defaults};private room='';private token='';private next=0;private busy=false;
   private peers=new Map<string,Friend>();private status=document.createElement('small');
-  private revision=0;
+  private revision=0;private scarfIndex=0;private errorUntil=0;
   private badge=document.createElement('span');
   constructor(private g:Game){
     this.badge.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);pointer-events:none;z-index:4;font:600 13px system-ui;color:white;border-radius:20px;background:#13222dda;padding:6px 12px;display:none';
@@ -94,11 +94,14 @@ export class Friends {
     const g=this.g,rev=this.revision;this.busy=true;
     try{
       const p=g.hpos;
-      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(4500),body:JSON.stringify({...this.look,token:this.token,room:this.room,x:p.x,y:p.y,z:p.z,yaw:g.player.yaw,speed:g.player.speed(),coat:g.night.wardrobe.wearing,inside:g.rooms.cur?.id??''})});
+      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(4500),body:JSON.stringify({...this.look,token:this.token,room:this.room,x:p.x,y:p.y,z:p.z,yaw:g.player.yaw,speed:g.player.speed(),coat:g.night.wardrobe.wearing,scarf:this.scarfIndex,inside:g.rooms.cur?.id??''})});
       if(rev!==this.revision)return;
-      if(!res.ok){
+      if(!res.ok||!res.headers.get('content-type')?.includes('application/json')){
         this.status.textContent=res.status===409?tx('Bu takma ad kullanımda','Name taken'):res.status===429?tx('Oda dolu','Room full'):tx('Ortak sunucuya bağlanılamadı','Room server unavailable');
-        this.leave();return;
+        this.leave();
+        this.errorUntil=performance.now()+15000;
+        this.status.textContent+=tx(' · Esc → Karakter ve arkadaşlar',' · Esc → Character & friends');
+        return;
       }
       const {token,others}=await res.json() as {token:string;others:Peer[]};
       if(rev!==this.revision)return;
@@ -106,13 +109,13 @@ export class Friends {
       for(const [id,f] of this.peers)if(!others.some(o=>o.id===id)){f.remove();this.peers.delete(id);}
       for(const other of others){if(!this.peers.has(other.id))this.peers.set(other.id,new Friend(g,other));this.peers.get(other.id)!.apply(other);}
       this.status.textContent=this.room+'  ·  '+[this.look.name,...others.map(p=>p.name)].join(' + ');
-    }catch{this.status.textContent=tx('Sunucuya tekrar bağlanılıyor…','Reconnecting…');this.next=performance.now()+2200;}
+    }catch{if(rev!==this.revision)return;this.status.textContent=tx('Sunucuya tekrar bağlanılıyor…','Reconnecting…');this.next=performance.now()+2200;}
     finally{this.busy=false;}
   }
   update(s:HeroState){
-    this.badge.style.display=this.room&&this.g.input.enabled?'block':'none';
-    if(!this.room)return;
+    this.badge.style.display=(this.room||performance.now()<this.errorUntil)&&this.g.input.enabled?'block':'none';
     if(this.badge.textContent!==this.status.textContent)this.badge.textContent=this.status.textContent;
+    if(!this.room)return;
     if(performance.now()>this.next&&!this.busy){this.next=performance.now()+115;void this.sync();}
     for(const f of this.peers.values())f.update(s,this.g.input.enabled&&!this.g.fly);
   }
@@ -147,20 +150,24 @@ export class Friends {
         clothes().forEach((_,i)=>n.flags.delete('wear:'+i));
         n.flags.add('wear:'+owned[+coat.value].i);n.wardrobe.restore();this.g.story.on.change?.();
       }
-      this.leave();this.look={name:nick,hair:+hair.value,dye:+dye.value,eyes:+eyes.value};
+      // Reuse a live session on edits so a delayed leave cannot race a rejoin.
+      this.errorUntil=0;
+      if(!code)this.leave();
+      else this.revision++;
+      this.look={name:nick,hair:+hair.value,dye:+dye.value,eyes:+eyes.value};
       localStorage.setItem('lichtstad.look',JSON.stringify(this.look));style(this.g.hero,this.look);
       localStorage.setItem('lichtstad.scarf',scarf.value);this.scarf(this.g.hero,+scarf.value);
       this.room=code;this.next=0;
       this.status.textContent=code?tx('Bağlanıyor…','Connecting…'):tx('Tek oyuncu','Solo');
       start?.();
     });
-    action(tx('Odadan ayrıl','Leave room'),()=>{this.leave();room.value='';this.status.textContent=tx('Tek oyuncu','Solo');});
+    action(tx('Odadan ayrıl','Leave room'),()=>{this.leave();this.errorUntil=0;room.value='';this.status.textContent=tx('Tek oyuncu','Solo');});
     this.status.style.cssText='display:block;margin:10px 0;color:#ffdc94';
-    const tip=document.createElement('p');tip.textContent=tx('Aynı sunucuda aynı oda kodunu kullanın. Tek başına oynamak için boş bırak.','Use the same server and code as your friends. Leave the room blank for solo play.');
+    const tip=document.createElement('p');tip.textContent=tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. 1 ile 18 Septemberplein’de buluşun. Tek başına oynamak için odayı boş bırak.','Use different nicknames and the same server and room code. Press 1 to meet at 18 Septemberplein. Leave the room blank for solo play.');
     box.append(tip,this.status);return box;
   }
   scarf(h:Hero,i:number){
     const d=[[[206,84,44],[255,190,90]],[[68,146,193],[199,241,255]],[[145,38,32],[245,148,74]]][i];
-    if(d)h.scarf.dye(d[0],d[1]);
+    if(d){if(h===this.g.hero)this.scarfIndex=i;h.scarf.dye(d[0],d[1]);}
   }
 }

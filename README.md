@@ -228,7 +228,11 @@ The searchable city directory uses a local OpenStreetMap snapshot. See [data cre
 
 ## Playing together
 
+On a Mac with dependencies installed, double-click **Multiplayer-Lichtstad.command** on the host. Keep its Terminal window open and share the **Network** URL with players on the same trusted Wi-Fi. Only the host needs the project. For a local-only game, use **Play-Lichtstad.command** on port 5273. Each browser stores progress separately for each address and port.
+
 Use Node.js with the project's npm dependencies installed. On one computer run `npm run build` then `npm run coop`. On a trusted LAN open the same **Network** URL printed by Vite on each computer, including port 5272. In **Character & friends** enter different nicknames and the same room code (4–32 ASCII letters, numbers or hyphens), pick your appearance and choose **Save and play**. Meet at **18 Septemberplein** with the 1 key. Use **Esc → Character & friends** to change your appearance or leave. Room members see each other's positions, names and outfits nearby. Up to six players can explore together. Quest progress, weather, traffic, NPCs, vehicles and inventory remain local. The room server forgets inactive players after 12 seconds. Test the endpoint with `node tools/check-friends.mjs http://localhost:5272`.
+
+For a two-player browser check, run `npm run build` then `node tools/check-multiplayer.mjs`. Open the printed test URL in a WebGL2 browser and keep it in front until PASS or FAIL appears. The check runs two game frames on port 5274, joins a test room, checks both avatars and scarves, walks one player and leaves the room.
 
 This is a small trusted-group preview. A room code is not an account or access control. Static hosting alone cannot run the presence endpoint. For remote networks use a shared private network or an appropriately secured server. Never expose the development server publicly.
 
