@@ -1,0 +1,102 @@
+import type { Game } from '../game/game';
+import { btn, card, el, Sheet } from './sheet';
+import { lang, tx } from './text';
+import { gallery } from './gallery';
+import { KIND_NAMES } from '../world/weather';
+import { STATIONS } from '../core/radio';
+import { PLACES, type Place } from '../game/places';
+import { HOMES } from '../game/homes';
+import { STYLES, styleOf, type StyleId } from '../game/bike';
+import { FARE } from '../game/scooters';
+import { MAX_CARS, modelOf, MODELS, PAINTS, plateText, REPAINT, REPLATE } from '../game/garage';
+
+/** what the phone hands over to the rest of the interface */
+export interface Actions { map(): void; jobs(): void; taxi(p: Place): void; home(id: string): void; camera(): void; settings(): void }
+type App = 'home' | 'taxi' | 'cars' | 'album' | 'music' | 'notes';
+const ICON: Record<string, [string, string]> = {
+  map: ['#3d7a5c', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>'],
+  jobs: ['#8a5a2b', '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3M3 13h18"/>'],
+  taxi: ['#b58a1c', '<path d="M4 16v-4l2-5h12l2 5v4zM3 12h18"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/><path d="M10 7V4h4v3"/>'],
+  cars: ['#2c5f8a', '<circle cx="6" cy="16" r="3.4"/><circle cx="18" cy="16" r="3.4"/><path d="M6 16l4-8h5l3 8M10 8l3 8H6M14 5h2l1 3"/>'],
+  camera: ['#4a4f55', '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/>'],
+  album: ['#7a3f63', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 17l5-6 4 4 3-3 6 6"/><circle cx="16.5" cy="8.5" r="1.4"/>'],
+  music: ['#9a3b2f', '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/>'],
+  notes: ['#8d7a2c', '<path d="M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4"/>'],
+  settings: ['#555c63', '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>'],
+};
+const L = (n: [string, string]) => n[lang === 'tr' ? 0 : 1];
+const base = import.meta.env.BASE_URL, hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+const pic = (n: string) => { const i = el('img'); i.src = `${base}ui/ride/${n}.webp`; i.alt = ''; i.loading = 'lazy'; return i; };
+
+/** The lamplighter's phone, key O: one place for everything that already has a screen of its own, and for vehicles, pictures, music and notes. */
+export class Phone extends Sheet {
+  private app: App = 'home'; private tab = 'mine'; private car = -1; private shot = ''; private note = -1; private tick = 0; private msg = '';
+  constructor(g: Game, private act: Actions, app: App = 'home') { super(g, 'phone', tx('Telefon', 'Phone')); this.app = app; }
+  open() { this.draw(); }
+  private go(a: App) { this.app = a; this.car = this.note = -1; this.shot = ''; this.msg = ''; this.tab = 'mine'; this.draw(); }
+  private back() { this.msg = ''; if (this.app === 'cars' && this.car >= 0) this.car = -1; else if (this.shot) this.shot = ''; else if (this.note >= 0) this.note = -1; else { this.go('home'); return; } this.draw(); }
+  leave() { if (this.app === 'home') this.close(); else this.back(); }
+  key(e: KeyboardEvent) { if (e.code === 'KeyO') this.close(); else if (e.code === 'Backspace') this.leave(); }
+  private out(f: () => void) { this.close(); f(); }
+  private say(s: string) { this.msg = s; this.draw(); }
+  private top() { return this.msg ? [el('p', '', this.msg)] : []; }
+  private draw() {
+    this.purse(); const y = this.body.scrollTop; this.body.replaceChildren(); this.tabs([], '', () => {}); this.foot.replaceChildren(...(this.app === 'home' ? [] : [btn(tx('‹ Geri', '‹ Back'), () => this.back())]));
+    this.title({ home: tx('Telefon', 'Phone'), taxi: tx('Taksi', 'Taxi'), cars: tx('Araçlarım', 'My vehicles'), album: tx('Galeri', 'Gallery'), music: tx('Müzik', 'Music'), notes: tx('Notlar', 'Notes') }[this.app]);
+    ({ home: () => this.home(), taxi: () => this.taxi(), cars: () => this.cars(), album: () => this.album(), music: () => this.music(), notes: () => this.notes() })[this.app](); this.body.scrollTop = y;
+  }
+  // ---- first screen
+  private clock() { const h = this.g.atmo.hours; return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`; }
+  private home() {
+    const T = this.g.life, ap = el('div', 'ap'), A = (id: string, n: string, f: () => void) => { const b = btn('', f, ''), s = el('span'); s.style.background = ICON[id][0]; s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id][1]}</svg>`; b.append(s, el('em', '', n)); (b.lastChild as HTMLElement).style.fontStyle = 'normal'; ap.append(b); };
+    A('map', tx('Harita', 'Map'), () => this.out(this.act.map)); A('jobs', tx('İşler', 'Jobs'), () => this.out(this.act.jobs)); A('taxi', tx('Taksi', 'Taxi'), () => this.go('taxi')); A('cars', tx('Araçlarım', 'Vehicles'), () => this.go('cars'));
+    A('camera', tx('Kamera', 'Camera'), () => this.out(this.act.camera)); A('album', tx('Galeri', 'Gallery'), () => this.go('album')); A('music', tx('Müzik', 'Music'), () => this.go('music')); A('notes', tx('Notlar', 'Notes'), () => this.go('notes')); A('settings', tx('Ayarlar', 'Settings'), () => this.out(this.act.settings));
+    this.body.append(el('div', 'ck', this.clock()), el('div', 'dt', L(KIND_NAMES[this.g.atmo.weather.kind]) + ' · Eindhoven'), ap);
+    if (!T.off) { const gg = el('div', 'gg'); for (const [n, v, d] of [[tx('Tokluk', 'Food'), T.food, tx('süzülürken daha uzun havada kalırsın', 'you glide for longer')], [tx('Enerji', 'Energy'), T.rest, tx('daha hızlı koşarsın', 'you run faster')], [tx('Keyif', 'Mood'), T.joy, tx('biraz daha çok bahşiş', 'slightly better tips')]] as const) { const b = el('div'), i = el('i'); i.style.width = Math.round(v * 100) + '%'; b.append(i); b.title = d; b.setAttribute('role', 'meter'); b.setAttribute('aria-valuenow', String(Math.round(v * 100))); b.setAttribute('aria-label', n); gg.append(el('span', '', n), b); } this.body.append(gg, el('p', '', this.boon())); }
+  }
+  private boon() { const T = this.g.life, a = [T.food > 0.5 ? tx('toksun: daha uzun süzülürsün', 'well fed: longer glides') : '', T.rest > 0.5 ? tx('dinçsin: daha hızlı koşarsın', 'rested: faster sprint') : '', T.joy > 0.5 ? tx('keyfin yerinde: biraz daha çok kazanırsın', 'in good spirits: slightly better pay') : ''].filter(Boolean); return a.length ? a.map((s) => s[0].toLocaleUpperCase(lang) + s.slice(1) + '.').join(' ') : tx('Bir kahve, biraz uyku ya da güzel bir saat sana iyi gelir. Göstergeler boşken hiçbir şey kaybetmezsin.', 'A coffee, some sleep or a pleasant hour would do you good. Empty gauges cost you nothing.'); }
+  // ---- taxi
+  private taxi() {
+    const ls = el('div', 'ls'); for (const h of HOMES) if (this.g.life.homes[h.id]) ls.append(card(L(h.n), tx('Evin', 'Your home'), () => this.out(() => this.act.home(h.id)))); for (const p of PLACES) ls.append(card(p.name, p[lang], () => this.out(() => this.act.taxi(p)))); this.body.append(ls);
+  }
+  // ---- vehicles
+  private cars() {
+    const T: [string, string][] = [['mine', tx('Arabalar', 'Cars')], ['shop', tx('Araba al', 'Buy a car')], ['bike', tx('Bisiklet', 'Bicycles')], ['scoot', 'Scooter']]; if (this.car < 0) this.tabs(T, this.tab, (t) => { this.tab = t; this.msg = ''; this.body.scrollTop = 0; this.draw(); });
+    this.body.append(...this.top()); const G = this.g.garage, W = this.g.wallet; if (this.car >= 0) { this.one(this.car); return; } const ls = el('div', 'ls');
+    if (this.tab === 'mine') { G.cars.forEach((c, i) => ls.append(card(L(modelOf(c.kind).n) + ' · ' + c.plate, this.where(i), () => { this.car = i; this.draw(); }, false, pic('car' + c.kind)))); this.body.append(G.cars.length ? ls : el('p', '', tx('Henüz araban yok. “Araba al” sekmesinden seçebilirsin. Sokaktaki arabaları ödünç almak ücretsiz.', 'No car yet. Pick one under “Buy a car”. Borrowing cars in the street stays free.'))); }
+    else if (this.tab === 'shop') { const full = G.cars.length >= MAX_CARS; if (full) this.body.append(el('p', '', tx('Garajın dolu. Yeni araba için birini sat.', 'Your garage is full. Sell one to make room.'))); for (const m of MODELS) { const c = card(L(m.n) + ' · €' + m.price, L(m.d), () => this.buy(m.kind), false, pic('car' + m.kind)); c.disabled = full || W.balance < m.price; if (c.disabled) c.style.opacity = '.55'; ls.append(c); } this.body.append(ls); }
+    else if (this.tab === 'bike') { const B = this.g.life; for (const s of STYLES) { if (s.motor) continue; const own = B.bikes.includes(s.id), on = B.bike.style === s.id, c = card(L(s.n) + (own ? '' : ' · €' + s.price), on ? tx('Şimdi bununla geziyorsun', 'The one you ride now') : L(s.d), () => this.bike(s.id), on, pic('bike-' + s.id)); if (!own && W.balance < s.price) { c.disabled = true; c.style.opacity = '.55'; } ls.append(c); } this.body.append(ls, el('p', '', tx('Boya ücretsiz:', 'Paint is free:')), this.swatch(B.bike.paint, [0x16181a, 0xb3342a, 0x2f5a4c, 0x4a5a66, 0x225593, 0xd9d6cc, 0xd98a2b, 0x7a3f63], (c) => { B.bike.paint = c; this.ride(); B.store(); this.draw(); })); }
+    else { const S = this.g.scooters, n = S.nearest(); this.body.append(pic('scooter'), el('p', '', tx(`Yer imlerinin yakınında kiralık elektrikli scooterlar durur. Yanına gidip E ile bin: €${FARE.start}, sonra her 2 dakikada €${FARE.step}. Durunca E ile bırakırsın, istediğin yerde kalabilir.`, `Electric scooters for rent stand near the landmarks. Walk up and press E: €${FARE.start}, then €${FARE.step} every 2 minutes. Stop and press E to end the ride, anywhere you like.`))); (this.body.querySelector('img') as HTMLElement).style.cssText = 'width:100%;border-radius:10px;margin-bottom:8px'; if (S.riding) this.body.append(el('p', '', S.line)); else if (n) this.body.append(btn(tx('En yakın scooter', 'Nearest scooter') + ' · ' + Math.round(n.d) + ' m', () => { this.g.route.pin = { x: n.x, z: n.z, label: 'Scooter' }; this.close(); }, 'bt go')); }
+  }
+  private where(i: number) { const s = this.g.garage.state(i); return s === 2 ? tx('İçindesin', 'You are in it') : s ? Math.round(this.g.garage.far(i)) + ' m ' + tx('uzakta', 'away') : tx('Garajda', 'In the garage'); }
+  private buy(kind: number) { const G = this.g.garage, i = G.buy(kind, PAINTS[(kind * 5 + 1) % PAINTS.length]); if (i < 0) return; this.g.snd?.found(); this.car = i; this.msg = tx('Araba senin. Rengini ve plakasını seç, sonra çağır.', 'The car is yours. Pick a colour and a plate, then call it.'); this.body.scrollTop = 0; this.draw(); }
+  private one(i: number) {
+    const G = this.g.garage, c = G.cars[i], m = modelOf(c.kind), s = G.state(i), W = this.g.wallet, go = btn(tx('Yanıma çağır', 'Call it here'), () => { const d = G.call(i); if (d < 0) this.say(tx('Yakında araba duracak bir sokak yok.', 'There is no street nearby where a car can stop.')); else { this.close(); this.g.quest.on.toast?.(tx(`Araban ${d} m ötede bekliyor.`, `Your car is waiting ${d} m away.`)); } }, 'bt go'); go.disabled = s === 2 || !!this.g.rooms.inside;
+    const see = btn(tx('Yolu göster', 'Show the way'), () => { G.guide(i); this.close(); }); see.disabled = s !== 1; const im = pic('car' + c.kind); im.style.cssText = 'width:100%;border-radius:10px'; const row = el('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px'; row.append(go, see);
+    const inp = el('input'); inp.value = c.plate; inp.maxLength = 8; inp.setAttribute('aria-label', tx('Plaka', 'Plate')); inp.style.cssText = 'background:#e8b01e;color:#141414;font:700 26px "Arial Narrow",Arial;text-align:center;letter-spacing:2px'; inp.oninput = () => (inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''));
+    const pl = btn(tx('Plakayı bas', 'Print the plate') + ' · €' + REPLATE, () => { const ok = G.plate(i, plateText(inp.value)); this.say(ok ? tx('Yeni plaka takıldı.', 'The new plate is on.') : tx('En az iki harf ya da rakam yaz ve bakiyeni kontrol et.', 'Type at least two letters or digits and check your balance.')); }); pl.style.margin = '8px 0 14px';
+    const sell = btn(tx('Sat', 'Sell') + ' · €' + G.resale(i), () => { if (sell.dataset.sure) { const n = G.sell(i); if (n) { this.car = -1; this.say(tx(`Araba satıldı · €${n}`, `Car sold · €${n}`)); } else this.say(tx('Önce arabandan in.', 'Get out of your car first.')); } else { sell.dataset.sure = '1'; sell.textContent = tx('Emin misin?', 'Are you sure?') + ' €' + G.resale(i); } });
+    this.body.append(im, el('p', '', L(m.n) + ' · ' + this.where(i)), row, el('p', '', tx('Renk', 'Colour') + ' · €' + REPAINT + (s === 2 ? tx(' · önce in', ' · get out first') : '')), this.swatch(c.tint, PAINTS, (t) => { if (G.paint(i, t)) this.say(tx('Boya kurudu bile.', 'The paint is dry already.')); else if (t !== c.tint) this.say(W.balance < REPAINT ? tx('Boya için yeterli para yok.', 'Not enough money for paint.') : tx('Önce arabandan in.', 'Get out of your car first.')); }), el('p', '', tx('Plaka', 'Plate')), inp, pl, sell);
+  }
+  private swatch(on: number, list: number[], f: (c: number) => void) { const w = el('div', 'sw'); for (const c of list) { const b = btn('', () => f(c), c === on ? 'on' : ''); b.style.background = hex(c); b.setAttribute('aria-label', hex(c)); b.setAttribute('aria-pressed', String(c === on)); w.append(b); } return w; }
+  private bike(id: StyleId) { const B = this.g.life; if (!B.bikes.includes(id)) { if (!this.g.wallet.spend(styleOf(id).price)) return; B.bikes.push(id); B.feed(0, 0, 0.15); this.g.snd?.found(); } B.bike = { style: id, paint: styleOf(id).paint }; this.ride(); B.store(); this.draw(); }
+  private ride() { const g = this.g, B = g.life.bike; if (g.player.biking && !g.scooters.riding) { g.bike.use(B.style, B.paint); g.player.rideK = g.bike.style.k; } }
+  // ---- pictures
+  private album() {
+    const s = gallery.list.find((q) => q.id === this.shot); if (s) { const im = el('img'); im.src = gallery.url(s.id); im.alt = s.place; im.style.cssText = 'width:100%;border-radius:10px'; const d = btn(tx('Sil', 'Delete'), () => { if (d.dataset.sure) { gallery.remove(s.id); this.shot = ''; this.draw(); } else { d.dataset.sure = '1'; d.textContent = tx('Kalıcı olarak silinsin mi?', 'Delete for good?'); } }); this.body.append(im, el('p', '', (s.place || tx('Fotoğraf', 'Photo')) + ' · ' + new Date(s.t).toLocaleDateString(lang)), d); return; }
+    if (!gallery.list.length) { this.body.append(el('p', '', tx('Henüz fotoğraf yok. Kamera ile çektiklerin burada durur ve evinde duvara asılabilir.', 'No pictures yet. What you take with the camera is kept here and can hang on a wall at home.')), btn(tx('Kamerayı aç', 'Open the camera'), () => this.out(this.act.camera), 'bt go')); return; }
+    const ls = el('div', 'ls'); for (const q of gallery.list) { const im = el('img'); im.src = gallery.url(q.id); im.alt = ''; im.loading = 'lazy'; ls.append(card(q.place || tx('Fotoğraf', 'Photo'), new Date(q.t).toLocaleDateString(lang), () => { this.shot = q.id; this.draw(); }, false, im)); } this.body.append(ls);
+  }
+  // ---- music
+  private music() {
+    const S = this.g.snd; if (!S) return; const play = S.pocket ? S.station : -1, ls = el('div', 'ls'); ls.style.gridTemplateColumns = '1fr'; STATIONS.forEach((q, i) => ls.append(card(q.name + ' ' + q.mhz, L(q.kind), () => { S.pocket = !(S.pocket && S.station === i); S.station = i; if (S.pocket) this.g.life.feed(0, 0, 0.03); this.draw(); }, i === play)));
+    this.body.append(ls, el('p', '', play < 0 ? tx('Bir istasyon seç, yürürken de çalsın.', 'Pick a station and it plays while you walk.') : tx('Çalıyor. Durdurmak için aynı istasyona bas.', 'Playing. Press the same station to stop.')));
+  }
+  // ---- notes
+  private notes() {
+    const N = this.g.life.notes; if (this.note >= 0) { const i = this.note, a = el('textarea'); a.value = N[i] ?? ''; a.maxLength = 1200; a.setAttribute('aria-label', tx('Not', 'Note')); a.oninput = () => { N[i] = a.value; }; a.onblur = () => this.g.life.store(); this.body.append(a); this.foot.append(btn(tx('Notu sil', 'Delete note'), () => { N.splice(i, 1); this.note = -1; this.g.life.store(); this.draw(); })); setTimeout(() => a.focus(), 30); return; }
+    for (let i = N.length - 1; i >= 0; i--) if (!N[i].trim()) N.splice(i, 1); const ls = el('div', 'ls'); ls.style.gridTemplateColumns = '1fr'; N.forEach((s, i) => ls.append(card(s.split('\n')[0].slice(0, 40), s.split('\n').slice(1).join(' ').slice(0, 60), () => { this.note = i; this.draw(); }))); this.body.append(N.length ? ls : el('p', '', tx('Notların yalnızca bu cihazdaki kaydında durur.', 'Notes stay in your save on this device.'))); const b = btn(tx('Yeni not', 'New note'), () => { N.push(''); this.note = N.length - 1; this.draw(); }, 'bt go'); b.disabled = N.length >= 60; this.foot.append(b);
+  }
+  shut() { const N = this.g.life.notes; for (let i = N.length - 1; i >= 0; i--) if (!N[i].trim()) N.splice(i, 1); this.g.life.store(); }
+  update(dt: number) { this.tick += dt; if (this.tick < 1) return; this.tick = 0; const c = this.body.querySelector('.ck'); if (c) c.textContent = this.clock(); }
+}

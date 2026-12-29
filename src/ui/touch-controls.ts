@@ -135,6 +135,7 @@ export class TouchControls {
     this.button(tray,tx('İşler','Jobs'),'KeyI');
     if(g.work.run.active)this.button(tray,tx('Turu bırak','Leave round'),'KeyX');
     this.button(tray,car?tx('Radyo','Radio'):tx('Son fener','Last lantern'),'KeyR');
+    this.button(tray,tx('Telefon','Phone'),'KeyO');
     this.button(tray,tx('Fotoğraf','Photo'),'KeyP');
     this.button(tray,tx('Göstergeler','HUD'),'KeyH');
     if(car)this.button(tray,tx('İş','Job'),'KeyX');
