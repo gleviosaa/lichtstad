@@ -47,6 +47,6 @@ export class Statues {
   }
   update(p: THREE.Vector3) {
     if (!this.asked && STATUES.some((s) => Math.hypot(p.x - s.x, p.z - s.z) < 420)) { this.asked = true; this.load().catch((e) => console.warn('statues', e)); }
-    for (const m of this.men) { const d = Math.hypot(p.x - m.x, p.z - m.z); m.near.visible = d < 24; m.far.visible = d >= 24 && d < 420; }
+    for (const m of this.men) { const d = Math.hypot(p.x - m.x, p.z - m.z); m.near.visible = d < 12; m.far.visible = d >= 12 && d < 420; }
   }
 }
