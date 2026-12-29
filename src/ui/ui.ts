@@ -24,7 +24,7 @@ import { EASE, LEVEL_NAMES, setLevel, type Level } from '../game/ease';
 import * as THREE from 'three';
 import { KINDS, KIND_NAMES, type Kind } from '../world/weather';
 import type { Game } from '../game/game';
-import { PLACES, startOf, type Place } from '../game/places';
+import { PLACES, roomAt, startOf, type Place } from '../game/places';
 import { Minimap, WorldMap } from './minimap';
 import { ICON } from './icons';
 import { Sound } from '../core/audio';
@@ -163,8 +163,8 @@ export class UI {
   private measure = () => { const n = this.hint.offsetHeight; if (n) this.root.style.setProperty('--keys', n + 'px'); };
   private async begin(p: Place | null) { this.g.input.lock(); const first = !this.g.story.flags.has('intro') && !this.save.done.length && (!p || p.id === 'plein'); this.g.story.flags.add('intro'); if (first) { this.scr.classList.add('off'); await this.travel(PLACES[0], true); this.queue.length = 0; this.tale.intro(() => {}); return; } this.scr.classList.add('off'); const s = this.save.pos; if (p) await this.travel(p, true); else if (s) { const v = new THREE.Vector3(s[0], s[1] + 0.1, s[2]); /* saved inside a closed room: start again in front of its door */ const way = v.y < this.g.hf.at(v.x, v.z) - DEEP ? [...this.g.rooms.shops,...this.g.quest.list].find((r) => r.room?.box.containsPoint(v))?.doors.find((o) => o.inside) : null; if (way) await this.go(way.to.clone(), way.yaw + Math.PI, ''); else if (v.y < this.g.hf.at(v.x, v.z) - DEEP) await this.travel(PLACES[0], true); else await this.go(v, s[3], ''); } else await this.travel(PLACES[0], true); }
   /** fade, move, wait for the streamer, fade back */
-  private async go(pos: THREE.Vector3, yaw: number, name: string, pitch = 0.1) {
-    if (this.busy) return; this.busy = true; const g = this.g; this.queue.length = 0; this.bnT = 0; g.input.enabled = false; this.fade.textContent = name; this.fade.style.opacity = '1'; await new Promise((r) => setTimeout(r, 300)); g.fly = false; g.player.teleport(pos, yaw + Math.PI); g.rig.yaw = yaw; g.rig.pitch = pitch; g.rig.dist = 6; g.rig.snap(); g.cam.position.copy(pos).add(new THREE.Vector3(Math.sin(yaw) * 5, 2.4, Math.cos(yaw) * 5)); g.hold = pos.clone(); await g.settle(pos, 9000); await new Promise((r) => setTimeout(r, 120)); g.player.teleport(pos, yaw + Math.PI); g.hold = null; g.rig.snap();
+  private async go(pos: THREE.Vector3, yaw: number, name: string, pitch = 0.1, roomy = false) {
+    if (this.busy) return; this.busy = true; const g = this.g; this.queue.length = 0; this.bnT = 0; g.input.enabled = false; this.fade.textContent = name; this.fade.style.opacity = '1'; await new Promise((r) => setTimeout(r, 300)); g.fly = false; g.player.teleport(pos, yaw + Math.PI); g.rig.yaw = yaw; g.rig.pitch = pitch; g.rig.dist = 6; g.rig.snap(); g.cam.position.copy(pos).add(new THREE.Vector3(Math.sin(yaw) * 5, 2.4, Math.cos(yaw) * 5)); g.hold = pos.clone(); await g.settle(pos, 9000); if (roomy) pos = roomAt(g, pos, yaw); await new Promise((r) => setTimeout(r, 120)); g.player.teleport(pos, yaw + Math.PI); g.hold = null; g.rig.snap();
     this.mode = 'play'; g.fly = false; g.cam.fov = g.rig.fov; g.cam.updateProjectionMatrix(); this.scr.classList.add('off'); this.hud.classList.toggle('off', this.hidden); g.input.enabled = true; this.fade.style.opacity = '0'; this.busy = false; this.store();
   }
   /** the officer has a word with you; the car goes back to its owner */
@@ -172,7 +172,7 @@ export class UI {
     const g = this.g, D = g.drive, car = D.rig; g.input.enabled = false; const q = p.clone(); /* the nearest pavement */ for (let i = 0; i < 500; i++) { const a = i * 2.4, r = 2.2 + i * 0.05, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, k = g.hf.id(x, z), y = g.hf.ground(x, z, p.y + 0.8); if ((k === ID.tiles || k === ID.plaza || i > 440) && Math.abs(y - p.y) < 1.2 && !g.ph.overlaps(new THREE.Vector3(x, y + 0.35, z), 0.4, 1.5)) { q.set(x, y + 0.1, z); break; } }
     await new Promise((r) => setTimeout(r, 500)); if (this.busy) { g.police.settle(); g.input.enabled = true; return; } setTimeout(() => { D.drop(); if (car) g.traffic.tow(car); g.police.settle(); }, 420); await this.go(q, yaw + Math.PI, car?.car.own !== undefined ? tx('“Burası pist değil, Fenerci.” Araban garaja çekiliyor.', '“This is not a race track, Lamplighter.” Your car is towed to the garage.') : tx('“Burası pist değil, Fenerci.” Araba sahibine dönüyor.', '“This is not a race track, Lamplighter.” The car goes back to its owner.'));
   }
-  async travel(p: Place, first = false) { if (this.busy) return; const s = startOf(this.g, p); this.closeMap(); this.scr.classList.add('off'); await this.go(s.pos, s.yaw, p.name, s.pitch); if (!this.save.seen.includes(p.id)) this.save.seen.push(p.id); this.banner('', p.name, p[lang], true); void first; }
+  async travel(p: Place, first = false) { if (this.busy) return; const s = startOf(this.g, p); this.closeMap(); this.scr.classList.add('off'); await this.go(s.pos, s.yaw, p.name, s.pitch, true); if (!this.save.seen.includes(p.id)) this.save.seen.push(p.id); this.banner('', p.name, p[lang], true); void first; }
   setHours(v: number) { this.save.hours = ((v % 24) + 24) % 24; this.g.atmo.hours = this.save.hours; this.g.atmo.invalidate(); this.g.pipe.shadows.force = 4; }
   private level(l: Level) { this.save.level = l; setLevel(l); this.g.player?.moves.refill(); this.store(); }
   /** weather: automatic, or one kind that stays */

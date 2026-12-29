@@ -1,0 +1,14 @@
+// The ground under the airport's car park was filled in square metres, which leaves a sawtooth where asphalt meets paving.
+// Draws that border again at the 25 cm of the ground tiles. node tools/geo/smooth.mjs   (safe to re-run; after apron.mjs)
+import fs from 'fs'; import zlib from 'zlib'; import { HX, HZ, TILE } from './rd.mjs';
+const WORLD = 'public/world/', R = 1024, N = R * R, C = TILE / R;
+const src = fs.readFileSync('src/world/airpark-data.ts', 'utf8'), [, px, pz] = src.match(/PARK\s*=\s*\{\s*x:\s*([-\d.]+),\s*z:\s*([-\d.]+)/), ring = JSON.parse(src.match(/OUTLINE[^=]*=\s*(\[\[[\s\S]*?\]\])/)[1]).map(([x, z]) => [x + +px, z + +pz]);
+/** distance to the outline, below zero inside */
+const dist = (x, z) => { let d = 1e9, c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[j], dx = ring[i][0] - a, dz = ring[i][1] - b, u = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(a + dx * u - x, b + dz * u - z)); if (ring[i][1] > z !== b > z && x < (-dx * (z - ring[i][1])) / (b - ring[i][1]) + ring[i][0]) c = !c; } return c ? -d : d; };
+const X = ring.map((p) => p[0]), Z = ring.map((p) => p[1]), M = 3, i0 = Math.floor((Math.min(...X) - M + HX) / C), i1 = Math.ceil((Math.max(...X) + M + HX) / C), j0 = Math.floor((Math.min(...Z) - M + HZ) / C), j1 = Math.ceil((Math.max(...Z) + M + HZ) / C);
+const tiles = new Map(), at = (i, j) => { const tx = Math.floor(i / R), tz = Math.floor(j / R), n = `${tx}_${tz}`; if (!tiles.has(n)) tiles.set(n, { b: zlib.gunzipSync(fs.readFileSync(`${WORLD}g/${n}.bin`)), c: 0 }); return [tiles.get(n), (j - tz * R) * R + (i - tx * R)]; };
+const jobs = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = (i + 0.5) * C - HX, z = (j + 0.5) * C - HZ, d = dist(x, z); if (Math.abs(d) > 1.6) continue; const [t, k] = at(i, j), id = t.b[k]; const away = Math.min(255, Math.round(Math.abs(d) * 400)), far = away === 50 ? 51 : away; /* the tiles keep the distance to the border in 2.5 mm; 50 means unknown */ if (d <= 0) { if (id !== 1 || t.b[2 * N + k] !== far) jobs.push([t, k, 1, t.b[N + k], far]); continue; }
+  if (id !== 1) { if (d < 0.64 && t.b[2 * N + k] === 255) jobs.push([t, k, id, t.b[N + k], far]); continue; }
+  let best = null, bd = 1e9; for (let v = -10; v <= 10; v++) for (let u = -10; u <= 10; u++) { const q = u * u + v * v; if (q >= bd) continue; const [s, n] = at(i + u, j + v); if (s.b[n] === 1 || dist(x + u * C, z + v * C) <= 0) continue; bd = q; best = [s.b[n], s.b[N + n]]; } if (best) jobs.push([t, k, best[0], best[1], far]); }
+for (const [t, k, a, b, c] of jobs) { t.b[k] = a; t.b[N + k] = b; t.b[2 * N + k] = c; t.c++; }
+for (const [n, t] of tiles) if (t.c) { fs.writeFileSync(`${WORLD}g/${n}.bin`, zlib.gzipSync(t.b, { level: 7 })); console.log(n, t.c); }

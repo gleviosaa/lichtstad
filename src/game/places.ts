@@ -39,3 +39,11 @@ export function startOf(g: Game, p: Place): { pos: THREE.Vector3; yaw: number; p
   if (best < -1e8) [x, z] = openSpot(g, wx, wz); const D = Math.hypot(p.x - x, p.z - z); const y = g.hf.at(x, z);
   return { pos: new THREE.Vector3(x, y + 0.15, z), yaw: Math.atan2(-(p.x - x), -(p.z - z)), pitch: Math.max(-0.055, Math.min(0.12, 0.10 - Math.atan2(Math.max(0, p.lookY - 3), D) * 0.62)) };
 }
+/** the nearest place to `pos` with nothing in the way: no bench underfoot, no lamp post or bicycles between you and the picture. Once the street is there. */
+export function roomAt(g: Game, pos: THREE.Vector3, yaw: number) {
+  const back = new THREE.Vector3(Math.sin(yaw), 0.08, Math.cos(yaw)).normalize(), side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), q = new THREE.Vector3(), o = new THREE.Vector3();
+  /* lamp posts and parked bicycles have no body: they are looked up in what the street is made of */ const thin = g.city.thin(pos.x, pos.z, 26);
+  const free = (x: number, z: number) => { for (const [a, b, w] of thin) { const u = Math.max(-1.2, Math.min(6.2, (a - x) * back.x + (b - z) * back.z)); if (Math.hypot(x + back.x * u - a, z + back.z * u - b) < w) return false; } const y = g.hf.at(x, z); if (!WALK.has(g.hf.id(x, z)) || Math.abs(y - pos.y) > 1.2 || g.ph.overlaps(q.set(x, y + 0.3, z), 0.75, 1.5)) return false; for (const h of [0.55, 1.4]) for (const s of [-0.7, -0.25, 0.25, 0.7]) if (g.ph.raycast(o.set(x, y + h, z).addScaledVector(side, s), back, 6.4)) return false; return !g.ph.raycast(o.set(x, y + 1.3, z), q.copy(back).setY(0).negate(), 2.6); };
+  for (let k = 0; k < 420; k++) { const a = k * 2.4, r = 0.62 * Math.sqrt(k), x = pos.x + Math.cos(a) * r, z = pos.z + Math.sin(a) * r; if (free(x, z)) return new THREE.Vector3(x, g.hf.at(x, z) + 0.15, z); }
+  return pos;
+}
