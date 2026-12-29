@@ -219,7 +219,7 @@ export class Traffic {
   player: { x: number; z: number; yaw: number; v: number; L: number; W: number } | null = null;
   private rig: Rig | null = null; private ghost: Agent | null = null; private spare: Rig[] = []; private left: { car: NearCar; a: Agent; tag: string }[] = []; private gone: { kind: number; k: number; x: number; z: number; arr: Float32Array | null; ch: object | null }[] = []; private from = new WeakMap<NearCar, { a?: Agent; k?: number }>(); private chk = 0;
   private field(kind: number) { return this.g.city.props.filter((p) => p.t === PROP.car)[kind].f; }
-  private info(kind: number, tint: number, rnd: number, x: number, y: number, z: number, h: number, v: number, parked: boolean, crew: boolean, id: string, dist: number): NearCar { const K = CARS[kind], m = midOf(kind); if (!PLATES.length) carLods(kind); return { kind, tint, plate: PLATES[Math.floor(rnd * 16)] ?? '', x: x - Math.sin(h) * m, y, z: z - Math.cos(h) * m, yaw: h, v, parked, crew, L: K.L, W: K.W, H: highOf(kind), wheelbase: K.ax[1] - K.ax[0], track: K.W - 0.22, wheelR: K.wr, id, rnd, dist }; }
+  private info(kind: number, tint: number, rnd: number, x: number, y: number, z: number, h: number, v: number, parked: boolean, crew: boolean, id: string, dist: number): NearCar { const K = CARS[kind], m = midOf(kind); if (!PLATES.length) carLods(kind); return { kind, tint, plate: PLATES[Math.floor(rnd * 16)] ?? '', x: x - Math.sin(h) * m, y, z: z - Math.cos(h) * m, yaw: h, v, parked, crew, L: K.L, W: K.W, H: highOf(kind), wheelbase: K.ax[1] - K.ax[0], track: K.W - 0.22, wheelR: K.wr, id, rnd, dist, own: rnd >= 1 ? Math.floor(rnd * 16) - 16 : undefined }; }
   /** the nearest car whose bodywork is within r metres: parked, waiting, driving or left behind */
   private contacts(c:THREE.Vector3){
     const s=this.contact;s.begin(c);
@@ -262,7 +262,7 @@ export class Traffic {
     }
     return spot;
   }
-  private find(x: number, z: number, r: number): NearCar | null {
+  find(x: number, z: number, r: number): NearCar | null {
     let b: NearCar | null = null, bd = r; const H = this.g.hpos.y; const away = (kind: number, cx: number, cz: number, h: number) => { const dx = x - cx, dz = z - cz, s = Math.sin(h), c = Math.cos(h), K = CARS[kind]; return Math.hypot(Math.max(0, Math.abs(dx * s + dz * c) - K.L / 2), Math.max(0, Math.abs(dx * c - dz * s) - K.W / 2)); };
     for (const a of this.list) { if (a.kind !== 'car' || (a.data.me && !a.data.left) || Math.abs(a.p.y - H) > 2.5 || Math.abs(a.p.x - x) + Math.abs(a.p.z - z) > r + 9) continue; const d = away(a.model, a.p.x, a.p.z, a.h); if (d < bd) { bd = d; b = this.info(a.model, a.col, a.data.left ? a.rnd : 0.001 + a.rnd * 0.998, a.p.x, a.p.y, a.p.z, a.h, a.v, !!a.data.left, !a.data.left, (a.data.left ? 'l' : 't') + a.id, d); this.from.set(b, { a }); } }
     const R = r + 3, i0 = Math.floor((x - R + HX) / TILE), i1 = Math.floor((x + R + HX) / TILE), j0 = Math.floor((z - R + HZ) / TILE), j1 = Math.floor((z + R + HZ) / TILE); let kind = 0; for (const p of this.g.city.props) { if (p.t !== PROP.car) continue; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * NX + i, a = p.f.tiles.get(k); if (!a) continue; for (let o = 0; o < a.length; o += ST) { if (Math.abs(a[o] - x) > r + 4 || Math.abs(a[o + 2] - z) > r + 4 || Math.abs(a[o + 1] - H) > 2.5) continue; const h = a[o + 3] + Math.PI, d = away(kind, a[o], a[o + 2], h); if (d < bd) { bd = d; b = this.info(kind, a[o + 5], rndAt(a[o], a[o + 2]), a[o], a[o + 1], a[o + 2], h, 0, true, false, 'p' + k + '_' + o, d); this.from.set(b, { k }); } } } kind++; }
@@ -294,7 +294,7 @@ export class Traffic {
   patrolled(a: Agent, r: Rig, p: THREE.Vector3, yaw: number, v: number, dt: number) { const m = midOf(r.kind), F = a.data.fu as Float32Array; a.p.set(p.x + Math.sin(yaw) * m, p.y, p.z + Math.cos(yaw) * m); a.h = yaw; a.v = a.data.fs = v; a.stuck = v < 0.2 ? a.stuck + dt : 0; for (let k = 0; k < NF; k++) { F[k * 4] = a.p.x + Math.sin(yaw) * v * TF * k; F[k * 4 + 1] = a.p.z + Math.cos(yaw) * v * TF * k; F[k * 4 + 2] = Math.sin(yaw); F[k * 4 + 3] = Math.cos(yaw); } if (!this.list.includes(a)) this.list.push(a); r.tick(dt, G.uNight.value, v, false); }
   unpatrol(r: Rig, a: Agent) { this.list = this.list.filter((b) => b !== a); this.free(r); }
   /** a car that was left somewhere goes back to its owner */
-  tow(r: Rig) { const i = this.left.findIndex((l) => l.a.data.rig === r); if (i < 0) return; const l = this.left[i]; this.left.splice(i, 1); this.g.ph.dropStatic(l.tag); this.list = this.list.filter((a) => a !== l.a); this.free(r); }
+  tow(r: Rig) { const i = this.left.findIndex((l) => l.a.data.rig === r); if (i < 0) return; const l = this.left[i]; this.left.splice(i, 1); this.g.ph.dropStatic(l.tag); this.list = this.list.filter((a) => a !== l.a); this.free(r); if (l.car.own !== undefined) this.onOwn?.(l.car.own, null); }
   /** parked cars that somebody pushed, as long as they slide */
   loose: Loose[] = [];
   /** a parked car comes off its handbrake */
@@ -317,7 +317,29 @@ export class Traffic {
   /** the car stays where it was left, solid, for the rest of the session */
   leave(rig: Rig, x: number, y: number, z: number, yaw: number) {
     const c: NearCar = { ...rig.car, x, y, z, yaw, v: 0, parked: true, crew: false }; rig.car = c; rig.rest(); rig.root.position.set(x, y, z); rig.root.updateMatrixWorld(true); rig.tick(0, 0, 0, false); if (this.rig === rig) { this.rig = null; this.player = null; } this.list = this.list.filter((a) => a !== this.ghost); this.ghost = null;
-    const a = this.phantom(c), m = midOf(c.kind); a.data.left = true; a.data.rig = rig; a.m.copy(rig.own.matrixWorld); a.p.set(x + Math.sin(yaw) * m, y, z + Math.cos(yaw) * m); a.stuck = 99; a.data.queue = false; const K = CARS[c.kind], tag = 'left' + a.id, cap = K.blank ? c.H : K.hood[K.hood.length - 1][1]; const pos: number[] = [], ix: number[] = []; const box = (hw: number, hl: number, z0: number, y0: number, y1: number) => { const b = new THREE.BoxGeometry(hw * 2, y1 - y0, hl * 2).translate(0, (y0 + y1) / 2, z0).applyMatrix4(a.m), n = pos.length / 3; pos.push(...(b.attributes.position.array as any)); for (const q of b.index!.array as any) ix.push(q + n); }; box(c.W / 2 - 0.04, c.L / 2 - 0.06, 0, 0.02, cap); if (!K.blank) box(K.roofW + 0.06, (K.roof[K.roof.length - 1][0] - K.roof[0][0]) / 2 + 0.25, (K.roof[K.roof.length - 1][0] + K.roof[0][0]) / 2, cap, c.H); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); this.g.ph.addStatic(g, tag); this.left.push({ car: c, a, tag }); this.list.push(a);
+    this.stand(c, rig.own.matrixWorld, rig); if (c.own !== undefined) this.onOwn?.(c.own, [x, y, z, yaw]);
+  }
+  /** a car at rest: seen by everybody, solid; without a rig it is drawn like the parked ones */
+  private stand(c: NearCar, at: THREE.Matrix4, rig: Rig | null) {
+    const a = this.phantom(c), m = midOf(c.kind); a.data.left = true; a.data.rig = rig; a.m.copy(at); a.p.set(c.x + Math.sin(c.yaw) * m, c.y, c.z + Math.cos(c.yaw) * m); a.stuck = 99; a.data.queue = false; const K = CARS[c.kind], tag = 'left' + a.id, cap = K.blank ? c.H : K.hood[K.hood.length - 1][1]; const pos: number[] = [], ix: number[] = []; const box = (hw: number, hl: number, z0: number, y0: number, y1: number) => { const b = new THREE.BoxGeometry(hw * 2, y1 - y0, hl * 2).translate(0, (y0 + y1) / 2, z0).applyMatrix4(a.m), n = pos.length / 3; pos.push(...(b.attributes.position.array as any)); for (const q of b.index!.array as any) ix.push(q + n); }; box(c.W / 2 - 0.04, c.L / 2 - 0.06, 0, 0.02, cap); if (!K.blank) box(K.roofW + 0.06, (K.roof[K.roof.length - 1][0] - K.roof[0][0]) / 2 + 0.25, (K.roof[K.roof.length - 1][0] + K.roof[0][0]) / 2, cap, c.H); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); this.g.ph.addStatic(g, tag); this.left.push({ car: c, a, tag }); this.list.push(a);
+  }
+  // ---- cars of the player's own, see garage.ts
+  /** one of them came to rest somewhere (null: taken away) */ onOwn: ((i: number, at: [number, number, number, number] | null) => void) | null = null;
+  ownInfo(i: number, kind: number, tint: number, x: number, y: number, z: number, yaw: number): NearCar { const m = midOf(kind); return this.info(kind, tint, 1 + (i + 0.5) / 16, x + Math.sin(yaw) * m, y, z + Math.cos(yaw) * m, yaw, 0, true, false, 'own' + i, 0); }
+  /** puts an own car on its place; whatever is parked there by the city makes room */
+  park(c: NearCar) { const m = midOf(c.kind); this.room.push({ x: c.x + Math.sin(c.yaw) * m, z: c.z + Math.cos(c.yaw) * m, r: 2.2 }); if (this.room.length > 12) this.room.shift(); this.clear(); this.stand(c, new THREE.Matrix4().makeRotationY(c.yaw).setPosition(c.x, c.y, c.z).multiply(new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, midOf(c.kind))), null); }
+  unpark(i: number) {
+    for (const l of this.left.filter((q) => q.car.own === i)) { this.left.splice(this.left.indexOf(l), 1); this.g.ph.dropStatic(l.tag); this.list = this.list.filter((a) => a !== l.a); const r = l.a.data.rig as Rig | null; if (r) this.free(r); }
+    for (const b of this.loose.filter((q) => q.c.own === i)) { this.loose.splice(this.loose.indexOf(b), 1); this.free(b.rig); }
+  }
+  private room: { x: number; z: number; r: number }[] = [];
+  private clear() {
+    for (const q of this.room) { let kind = 0; const k = Math.floor((q.z + HZ) / TILE) * NX + Math.floor((q.x + HX) / TILE); for (const p of this.g.city.props) { if (p.t !== PROP.car) continue; const a = p.f.tiles.get(k); if (a) for (let o = 0; o < a.length; o += ST) if (a[o + 1] > -900 && Math.hypot(a[o] - q.x, a[o + 2] - q.z) < q.r) { const g = { kind, k, x: a[o], z: a[o + 2], arr: null, ch: null }; if (this.hide(g)) this.gone.push(g); } kind++; } }
+  }
+  /** a parking place in the street around here: the car of a stranger drives off and leaves it */
+  bay(L: number, from: number): { x: number; y: number; z: number; yaw: number } | null {
+    const P = this.g.hpos; let best = 260, b: { x: number; y: number; z: number; yaw: number } | null = null, kind = 0; for (const p of this.g.city.props) { if (p.t !== PROP.car) continue; const K = CARS[kind], m = midOf(kind++); if (K.L < L - 0.75) continue; for (const a of p.f.tiles.values()) for (let o = 0; o < a.length; o += ST) { const d = Math.hypot(a[o] - P.x, a[o + 2] - P.z); if (d > best || d < from || Math.abs(a[o + 1] - this.g.hf.at(a[o], a[o + 2])) > 0.6) continue; const h = a[o + 3] + Math.PI; best = d; b = { x: a[o] - Math.sin(h) * m, y: a[o + 1], z: a[o + 2] - Math.cos(h) * m, yaw: h }; } }
+    return b;
   }
   /** the driver gets out on the kerb side and walks off along the nearest pavement */
   private stepOut(a: Agent) {
@@ -333,7 +355,7 @@ export class Traffic {
       // standing in a queue is nothing to honk at
       a.data.queue = this.list.some((b) => b !== a && !b.data.left && b.kind !== 'bike' && Math.abs(b.p.y - a.p.y) < 3 && Math.cos(b.h - h) > 0.7 && (b.p.x - a.p.x) * Math.sin(h) + (b.p.z - a.p.z) * Math.cos(h) > 0 && Math.hypot(b.p.x - a.p.x, b.p.z - a.p.z) < b.len / 2 + a.len / 2 + 5 && Math.abs((b.p.x - a.p.x) * Math.cos(h) - (b.p.z - a.p.z) * Math.sin(h)) < 2);
       r.tick(dt, G.uNight.value, v, !!q); }
-    glassMode((this.g as any).pipe?.taa !== false); this.chk -= dt; if (this.chk > 0) return; this.chk = 0.25; const C = this.g.cam.position; for (const g of this.gone) this.hide(g); for (const l of this.left) { const d = l.a.p.distanceTo(C), on = this.list.includes(l.a); if (d < 390 && !on) this.list.push(l.a); else if (d >= 390 && on) this.list = this.list.filter((b) => b !== l.a); const k = l.a.data.rig as Rig | null; if (k && d > 45) { l.a.m = l.a.m.clone(); l.a.data.rig = null; this.free(k); } }
+    glassMode((this.g as any).pipe?.taa !== false); this.chk -= dt; if (this.chk > 0) return; this.chk = 0.25; this.clear(); const C = this.g.cam.position; for (const g of this.gone) this.hide(g); for (const l of this.left) { const d = l.a.p.distanceTo(C), on = this.list.includes(l.a); if (d < 390 && !on) this.list.push(l.a); else if (d >= 390 && on) this.list = this.list.filter((b) => b !== l.a); const k = l.a.data.rig as Rig | null; if (k && d > 45) { l.a.m = l.a.m.clone(); l.a.data.rig = null; this.free(k); } }
   }
   private solid() {
     const H = this.g.hpos; const C: [number, Agent, number][] = []; for (const a of this.list) { if (a.kind === 'bike' || (a.data.me && !a.data.cop)) continue; C.push([a.p.distanceTo(H), a, 0]); if (a.data.tm) C.push([Math.hypot(a.data.tm.elements[12] - H.x, a.data.tm.elements[14] - H.z), a, 1]); } C.sort((x, y) => x[0] - y[0]);

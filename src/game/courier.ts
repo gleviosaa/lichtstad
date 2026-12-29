@@ -50,7 +50,7 @@ export class Courier {
     this.level=level;const L=this.plan();if(!L.length)return false;
     this.listen();const g=this.g;this.old=g.route.pin&&!g.route.pin.job?g.route.pin:null;
     this.legs=L;this.k=0;this.pay=[];this.stars=[];this.next();
-    if(!g.player.biking&&!g.rooms.inside)g.player.mount();
+    g.scooters.end();if(!g.player.biking&&!g.rooms.inside)g.ride();
     return true;
   }
   private next(){

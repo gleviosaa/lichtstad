@@ -38,11 +38,12 @@ export class Quest {
       else if (c.p.distanceTo(h) < 2.6 && P.grounded) { if (!p.solved) prompt ??= '!' + tx('Sandık kilitli. Önce bulmacayı çöz', 'Locked. Solve the riddle first'); else if (p.free || this.allLit(p)) { prompt = tx('Sandığı aç', 'Open the chest'); if (this.g.input.hit('KeyE')) { P.interactT = 0.9; this.complete(p); prompt = null; } } else prompt = '!' + p.lanterns.filter((l) => !l.lit).length + ' ' + tx('fener hâlâ sönük', 'lanterns still dark'); }
       p.tick?.(t, dt); }
     if(!prompt&&!this.focus&&!this.talking&&!P.biking&&!P.driving&&!this.g.rooms.busy&&!this.g.trip.riding)
-      prompt=this.g.sit.prompt()??this.g.work?.prompt()??this.g.homes?.prompt()??this.g.night?.prompt()??null;
+      prompt=this.g.scooters.prompt()??this.g.sit.prompt()??this.g.work?.prompt()??this.g.homes?.prompt()??this.g.night?.prompt()??null;
     const near0 = () => { const w = this.g.people.nearest(1.5); return !!w && w.mode === 'npc'; };
     if (!prompt && !this.focus && !P.biking && !P.driving && !this.g.rooms.busy) for (const d of this.g.rooms.doors) if (d.inside === !!inn && d.p.distanceTo(h) < d.r) { const lb = d.label(); if (!lb) continue; prompt = lb; if (lb[0] !== '!' && this.g.input.enabled && this.g.input.hit('KeyE')) { prompt = null; this.g.rooms.through(d); } break; }
     if (!inn && !prompt && !this.focus && !this.talking) { const b = this.g.touch.shot; if (b) { prompt = b; if (this.g.input.enabled && this.g.input.hit('KeyE')) this.g.touch.shoot(); } }
     { const T = this.g.trip, s = !inn && !prompt && !this.focus && !this.talking ? T.prompt() : null; if (s) { prompt = s; if (s[0] !== '!' && this.g.input.enabled && this.g.input.hit('KeyE') && T.use()) prompt = null; } }
+    if (!prompt && !inn && this.g.scooters.riding) prompt = this.g.scooters.prompt();
     const D = this.g.drive, drv = !inn && !prompt && !this.focus && !this.talking && !(near0() && !P.biking) ? D.prompt() : null; if (drv) { prompt = drv; if (this.g.input.enabled && this.g.input.hit('KeyE') && D.enter()) prompt = null; }
     if(!inn&&!prompt&&!this.focus&&!this.talking&&!P.biking&&!D.in&&!near0())prompt=this.g.night.animal();
     const S = this.g.story; if (!inn && !prompt && !this.focus && !P.biking && !D.in) { const w = this.g.people.nearest(2.4, 4.4); if (w && !S.queue.length && !this.talking && !this.g.rooms.busy && !this.g.trip.riding) { const nel = w.mode === 'npc'; prompt = nel ? tx('Nel ile konuş', 'Talk to Nel') : tx('Sohbet et', 'Talk to resident'); if (this.g.input.enabled && this.g.input.hit('KeyE')) { w.data.talk = 3.5; P.yaw = Math.atan2(w.x - h.x, w.z - h.z); if (nel) S.talk(); else this.g.night.meet(w); prompt = null; } } }

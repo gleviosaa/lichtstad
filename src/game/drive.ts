@@ -41,7 +41,7 @@ export class Drive {
   /** the car one could get into from here, and what the prompt says */
   prompt(): string | null {
     const P = this.g.player, T = this.traffic(); if (this.in || typeof T.near !== 'function' || !P.grounded || P.swim || P.mover || this.g.rooms.inside) return null; const c = T.near(P.pos.x, P.pos.z, P.biking ? 0.9 : 1.15); if (!c || Math.abs(c.y - P.pos.y) > 1.2 || Math.abs(c.v) > 5) return null; this.cand = c; this.g.traffic.ahead(c.kind);
-    return c.crew ? tx('Arabayı ödünç al', 'Borrow the car') : tx('Arabaya bin', 'Get in');
+    return c.own !== undefined ? tx('Kendi arabana bin', 'Get into your car') : c.crew ? tx('Arabayı ödünç al', 'Borrow the car') : tx('Arabaya bin', 'Get in');
   }
   private cand: NearCar | null = null;
   enter() {

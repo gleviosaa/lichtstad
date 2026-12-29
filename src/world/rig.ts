@@ -8,7 +8,7 @@ import { CARS, carGeo, carMat, LAMP, paned, shape } from './cars';
  * A car to sit in and drive: the same body as in traffic, taken apart. The door is cut out along its shut lines and hangs
  * on its hinge, the wheels turn on their own, and behind clear glass stands a real cabin instead of the traced one.
  */
-export interface NearCar { /** index into CARS */ kind: number; tint: number; plate: string; /** on the ground between the axles */ x: number; y: number; z: number; yaw: number; v: number; parked: boolean; crew: boolean; L: number; W: number; H: number; wheelbase: number; track: number; wheelR: number; id: string; rnd: number; /** to the bodywork */ dist: number }
+export interface NearCar { /** index into CARS */ kind: number; tint: number; plate: string; /** on the ground between the axles */ x: number; y: number; z: number; yaw: number; v: number; parked: boolean; crew: boolean; L: number; W: number; H: number; wheelbase: number; track: number; wheelR: number; id: string; rnd: number; /** to the bodywork */ dist: number; /** which of the player's own cars */ own?: number }
 type V3 = [number, number, number];
 const cl = (x: number) => Math.max(0, Math.min(1, x)), ss = (a: number, b: number, x: number) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const midOf = (k: number) => (CARS[k].ax[0] + CARS[k].ax[1]) / 2;
