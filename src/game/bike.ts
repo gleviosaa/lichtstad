@@ -112,8 +112,11 @@ export function whole(id: StyleId, paint = styleOf(id).paint) {
 interface Kit { s: Style; key: string; group: THREE.Group; steer: THREE.Group; fork: THREE.Group; wh: THREE.Mesh[] }
 
 /** What the lamplighter rides: B to mount the own bicycle, W to pedal, Shift to stand on it. Also carries the rented scooter. */
+/** what the bicycle has to know about whoever rides it: the player, or a friend elsewhere */
+export type Rider = Pick<Player, 'biking' | 'pedal' | 'yawRate' | 'grounded' | 'groundN' | 'yaw' | 'vel' | 'standing'> & { speed(): number };
 export class Bike {
   group = new THREE.Group(); private crank!: THREE.Mesh; private ped: THREE.Mesh[] = []; private dist = 0; private ang = 0; private st = 0; private lean = 0; private k = 0; on = false; private kits: Kit[] = []; private kit!: Kit;
+  /** the paint on it */ paint = 0x16181a;
   /** the style on the road now */ get style() { return this.kit.s; }
   constructor() {
     this.crank = make((g) => { g.use('metal', CHROME); g.strut(V(-0.085, 0, 0), V(0.085, 0, 0), 0.012, 10); for (const k of [-1, 1]) g.strut(V(k * 0.085, 0, 0), V(k * 0.092, 0, k * PED), 0.010, 8); }); this.crank.position.copy(BB);
@@ -124,12 +127,12 @@ export class Bike {
   parts() { const q = this.kit.group.children, [frame, rear] = q as THREE.Mesh[]; return [frame, rear, q[2].children[0] as THREE.Mesh, this.crank, ...this.ped]; }
   /** brings out another one; the last few are kept */
   use(id: string, paint = styleOf(id).paint) {
-    const s = styleOf(id), key = s.id + paint; if (this.kit?.key === key) return; let q = this.kits.find((x) => x.key === key);
+    const s = styleOf(id), key = s.id + paint; this.paint = paint; if (this.kit?.key === key) return; let q = this.kits.find((x) => x.key === key);
     if (!q) { const steer = new THREE.Group(), fork = new THREE.Group(), group = new THREE.Group(), f = make((g) => { s.wheels(g, true); }), r = make((g) => { s.wheels(g, false); }); r.position.copy(s.ax[0]); steer.position.copy(s.ax[1]); fork.position.copy(s.ax[2]); steer.add(make((g) => s.bar(g, paint))); if (s.fork) fork.add(make((g) => s.fork!(g, paint))); fork.add(f); group.add(make((g) => s.frame(g, paint)), r, steer, fork); q = { s, key, group, steer, fork, wh: [r, f] }; this.kits.push(q); if (this.kits.length > 3) { const o = this.kits.find((x) => x !== this.kit && x !== q)!; this.kits.splice(this.kits.indexOf(o), 1); o.group.traverse((m) => (m as THREE.Mesh).geometry?.dispose()); } }
     if (this.kit) this.kit.group.removeFromParent(); this.kit = q; this.group.add(q.group); this.crank.visible = !s.motor; for (const p of this.ped) p.visible = !s.motor;
   }
   /** distance rolled drives wheels and pedals; the rider's feet and hands follow the parts they hold */
-  update(dt: number, P: Player, hero: Hero) {
+  update(dt: number, P: Rider, hero: Hero) {
     this.on = P.biking; this.k = damp(this.k, this.on ? 1 : 0, 12, dt); this.group.visible = this.k > 0.05; const v = P.speed(), G = this.group; if (!this.group.visible) { hero.seat = null; return; } const { s: S, steer, fork, wh } = this.kit;
     G.scale.setScalar(this.on ? Math.min(1, 0.6 + this.k * 0.42) : this.k); this.dist += v * dt; const drive = P.pedal; this.ang += drive * Math.min(9.5, 2.2 + v * 0.62) * dt; const ang = this.ang; wh.forEach((w, i) => (w.rotation.x = (this.dist / S.r[i]) % 6.28319)); this.crank.rotation.x = ang;
     this.st = damp(this.st, clamp(P.yawRate * (v < 3 ? 0.42 : 1.1 / Math.max(3, v)), -0.6, 0.6), 9, dt); steer.rotation.set(0, this.st, 0); fork.rotation.set(0, this.st, 0); this.lean = damp(this.lean, P.grounded ? clamp(-P.yawRate * v * 0.075, -0.42, 0.42) : 0, 7, dt);

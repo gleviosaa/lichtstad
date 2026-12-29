@@ -27,7 +27,7 @@ async function test(){
     box.querySelector('button').click();
     await until(()=>['play','scene'].includes(w.ui.mode)&&!w.ui.busy,'start '+name);
     if(w.ui.mode==='scene'){key(w,'Enter');key(w,'Enter','keyup');}
-    await until(()=>w.ui.mode==='play'&&w.game.friends.token,'join '+name);
+    await until(()=>w.ui.mode==='play'&&w.game.friends.online,'join '+name);
     log(name+' joined');
   };
   try{
@@ -46,7 +46,7 @@ async function test(){
     await Promise.all([join(a,'Test Ada'),join(b,'Test Bas')]);
     const sees=(w,name)=>{
       const f=peer(w);
-      return f?.ready&&f.hero.root.visible&&f.hero.root.parent===w.game.scene&&f.p.name===name&&f.p.scarf===1&&w.game.friends.badge.textContent.includes(name);
+      return f?.ready&&f.hero.root.visible&&f.hero.root.parent===w.game.scene&&f.name===name&&f.look.scarf===1&&w.game.friends.badge.textContent.includes(name);
     };
     await until(()=>sees(a,'Test Bas')&&sees(b,'Test Ada'),'avatars and scarves');
     log('Both avatars, scarves and room rosters loaded.');

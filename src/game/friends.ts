@@ -1,129 +1,89 @@
 import { touchMode } from '../core/touch-mode';
-import * as T from 'three';
+import {Wire,type Msg} from '../core/wire';
 import {clothes} from './wardrobe';
-import {Hero,type HeroState} from './hero';
+import type {Hero,HeroState} from './hero';
 import type {Game} from './game';
 import {tx} from '../ui/text';
-import {titleText} from './work';
+import {ANIMS,dyeScarf,face,Friend,LIGHTS,type Look,type Place,type Ride} from './friend';
 
-type Look={name:string;hair:number;dye:number;eyes:number};
-type Peer=Look&{title?:string;id:string;x:number;y:number;z:number;yaw:number;speed:number;coat:number;scarf:number;inside:string};
-const hairColors=[0x291e1a,0x854031,0xc69b53,0x16141c,0xaaa79d],eyeColors=[0x744323,0x328c70,0x488bca,0x6a6279,0xc18933];
-const url='/lichtstad-presence';
-const defaults:Look={name:'',hair:0,dye:0,eyes:0};
-const headwear=new WeakMap<Hero,T.Group>();
-function style(hero:Hero,p:Look){
-  const old=headwear.get(hero);
-  if(old){old.removeFromParent();old.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose();}});}
-  const group=new T.Group();headwear.set(hero,group);
-  const sk=hero.mesh.skeleton,i=sk.bones.findIndex(b=>b.name==='head');
-  if(i<0)return;
-  sk.bones[i].add(group);group.applyMatrix4(sk.boneInverses[i]);
-  hero.unhood.value=p.hair?1:0;
-  const ball=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{
-    const m=new T.Mesh(new T.SphereGeometry(1,12,9),new T.MeshStandardMaterial({color,roughness:.65,emissive:color,emissiveIntensity:.13}));
-    m.scale.set(w,h,d);m.position.set(x,y,z);group.add(m);return m;
-  };
-  if(p.hair){
-    const c=hairColors[p.dye];
-    ball(0,1.763,-.006,.096,.073,.109,c);ball(0,1.709,-.043,.093,.10,.079,c);
-    for(let j=0;j<20;j++){
-      const a=j*2*Math.PI/20,s=Math.sin(a),z=Math.cos(a);
-      const h=z>.65?.024:p.hair===1?.047:p.hair===2?.067:.138;
-      ball(.079*s,1.78-h*.59,.086*z,.026,h,.027,c).rotation.z=.22*s;
-    }
-    if(p.hair===2)for(let j=0;j<22;j++)ball(.086*Math.cos(j*2.4),1.782+.027*Math.sin(j*1.6),.084*Math.sin(j*2.4),.039,.042,.04,c);
-    if(p.hair===3)ball(0,1.756,-.135,.069,.076,.073,c);
-  }
-  for(const s of [-1,1]){
-    ball(s*.036,1.71,.12,.021,.017,.005,0xf4ead8);
-    ball(s*.036,1.71,.125,.012,.013,.004,eyeColors[p.eyes]);
-    ball(s*.036,1.71,.129,.006,.007,.002,0x171727);
-    ball(s*.036+.003,1.715,.131,.0025,.0025,.001,0xffffff);
-  }
-}
+interface Mine {name:string;hair:number;dye:number;eyes:number}
+const defaults:Mine={name:'',hair:0,dye:0,eyes:0};
+const CSS='.friend{position:fixed;pointer-events:none;color:white;background:#101921da;border:1px solid #fff4;border-radius:20px;padding:4px 11px;font:600 14px system-ui;transform:translate(-50%,-100%);z-index:3;display:none;white-space:pre;text-align:center}.room-badge{position:fixed;left:50%;top:10px;transform:translateX(-50%);pointer-events:none;z-index:4;font:600 13px system-ui;color:white;border-radius:20px;background:#13222dda;padding:6px 12px;display:none;max-width:92vw;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+const r3=(v:number)=>Math.round(v*1000)/1000;
 
-class Friend {
-  hero=new Hero();label=document.createElement('span');ready=false;key='';goal=new T.Vector3();
-  constructor(private g:Game,public p:Peer){
-    this.label.style.cssText='position:fixed;pointer-events:none;color:white;background:#101921da;border:1px solid #fff4;border-radius:20px;padding:4px 11px;font:600 14px system-ui;transform:translate(-50%,-100%);z-index:3;display:none;white-space:pre;text-align:center';
-    document.body.append(this.label);
-    this.hero.root.position.set(p.x,p.y,p.z);
-    this.hero.load(import.meta.env.BASE_URL).then(()=>{if(!this.label.isConnected)return;this.ready=true;g.scene.add(this.hero.root,this.hero.scarf.mesh);this.apply(this.p);}).catch(()=>this.remove());
-  }
-  apply(p:Peer){
-    this.p=p;this.goal.set(p.x,p.y,p.z);{const t=typeof p.title==='string'?titleText(p.title):'',s=p.name+(t?'\n'+t:'');if(this.label.textContent!==s)this.label.textContent=s;}
-    if(!this.ready)return;
-    const k=[p.hair,p.dye,p.eyes,p.scarf].join();
-    if(k!==this.key){style(this.hero,p);this.g.friends.scarf(this.hero,p.scarf);this.key=k;}
-    this.hero.coat.value=p.coat;
-  }
-  update(s:HeroState,visible:boolean){
-    if(!this.ready)return;
-    const h=this.hero,p=this.p,g=this.g;
-    const on=visible&&p.inside===(g.rooms.cur?.id??'')&&g.hpos.distanceTo(this.goal)<180;
-    h.root.visible=h.scarf.mesh.visible=on;this.label.style.display='none';if(!on)return;
-    const a=1-Math.exp(-s.dt*13),pos=h.root.position;
-    pos.lerp(this.goal,pos.distanceTo(this.goal)>9?1:a);
-    h.root.rotation.y+=a*Math.atan2(Math.sin(p.yaw-h.root.rotation.y),Math.cos(p.yaw-h.root.rotation.y));
-    h.update({...s,anim:'ground',vy:0,grounded:true,yawRate:0,speed:p.speed,slope:0,bank:0,pitch:0,aim:null,hand:undefined,vault:-1});
-    const v=pos.clone();v.y+=2.13;v.project(g.cam);
-    if(v.z<1&&v.z>0&&Math.abs(v.x)<1&&Math.abs(v.y)<1){
-      this.label.style.display='block';this.label.style.left=(v.x+1)*50+'%';this.label.style.top=(1-v.y)*50+'%';
-    }
-  }
-  remove(){this.label.remove();this.hero.root.removeFromParent();this.hero.scarf?.mesh.removeFromParent();}
-}
-
+/** The room with friends: who is in it, and what they get to know about the player. Without a room nothing here runs. */
 export class Friends {
-  private hat=false;
+  /** others in the room, by id */ peers=new Map<string,Friend>();
+  /** the player's own id in the room */ me='';
+  private hat=false;private look={...defaults};private room='';private wire=new Wire();private next=0;private last='';private sent=0;private dressed='';
+  private status=document.createElement('small');private scarfIndex=0;private errorUntil=0;private badge=document.createElement('span');
+  constructor(private g:Game){
+    const css=document.createElement('style');css.textContent=CSS;document.head.append(css);
+    this.badge.className='room-badge';document.body.append(this.badge);
+    try{const a=JSON.parse(localStorage.getItem('lichtstad.look')||'null');if(a){this.look={...defaults,...a};this.dress();}}catch{}
+    addEventListener('pagehide',()=>this.leave());
+    this.wire.on={msg:m=>this.hear(m),state:(s,why)=>{
+      if(s==='lost'){this.clear();this.status.textContent=tx('Bağlantı koptu, oyun tek başına sürüyor. Tekrar deneniyor…','Connection lost, playing on alone. Trying again…');}
+      else if(s==='off'&&why)this.fail(why==='name'?tx('Bu takma ad kullanımda','Name taken'):why==='full'?tx('Oda dolu','Room full'):why==='server'?tx('Ortak sunucuya bağlanılamadı','Room server unavailable'):tx('Oda bu bilgileri kabul etmedi','The room did not accept this'));
+    }};
+    this.status.textContent=tx('Tek oyuncu','Solo');
+  }
+  get online(){return this.wire.state==='on';}
+  get name(){return this.look.name;}
+  get code(){return this.room;}
+  get list(){return [...this.peers.values()];}
+  send(m:Msg){return this.wire.send(m);}
   /** a hat needs hair under it instead of the hood */
   hatted(on:boolean){this.hat=on;this.dress();}
-  private dress(){style(this.g.hero,{...this.look,hair:this.look.hair||(this.hat?1:0)});}
-  private look={...defaults};private room='';private token='';private next=0;private busy=false;
-  private peers=new Map<string,Friend>();private status=document.createElement('small');
-  private revision=0;private scarfIndex=0;private errorUntil=0;
-  private badge=document.createElement('span');
-  constructor(private g:Game){
-    this.badge.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);pointer-events:none;z-index:4;font:600 13px system-ui;color:white;border-radius:20px;background:#13222dda;padding:6px 12px;display:none';
-    this.badge.className='room-badge';document.body.append(this.badge);
-    try{const a=JSON.parse(localStorage.getItem('lichtstad.look')||'null');if(a){this.look=a;this.dress();}}catch{}
-    addEventListener('pagehide',()=>this.leave());
+  private dress(){face(this.g.hero,{...this.look,hair:this.look.hair||(this.hat?1:0)});}
+  private mine():Look{const {hair,dye,eyes}=this.look,g=this.g;return{hair,dye,eyes,coat:g.night.wardrobe.wearing,scarf:this.scarfIndex,wear:g.outfit.ids,title:g.work.title??''};}
+  /** the room the player is in; a home belongs to somebody */
+  get inside(){const r=this.g.rooms.cur?.id??'';return r.startsWith('home-')?r+'@'+this.me:r;}
+  /** the car somebody drives */
+  rigOf(id:string){return id===this.me?this.g.drive.rig:this.peers.get(id)?.car?.rig??null;}
+  private place():Place{
+    const g=this.g,P=g.player,p=g.hpos,D=g.drive;let v:Ride|null=null;
+    if(D.in&&D.rig){
+      const R=D.rig,o=R.root.position,q=R.root.quaternion,l=Math.min(2,R.head)+(R.braking?LIGHTS.brake:0)+(R.reversing?LIGHTS.reverse:0)+(R.blink<0?LIGHTS.left:R.blink>0?LIGHTS.right:0);
+      v={k:'car',c:R.kind,t:R.car.tint,r:r3(R.car.rnd%1),q:[o.x,o.y,o.z,q.x,q.y,q.z,q.w].map(r3),s:r3(D.steer),v:r3(D.driving?D.v:0),l};
+    }else if(P.biking)v={k:'bike',s:g.bike.style.id,c:g.bike.paint};
+    else if(g.sit.on)v={k:'sit',h:r3(g.sit.height)};
+    return{p:[p.x,p.y,p.z,P.yaw%(2*Math.PI),Math.min(90,P.speed())].map(r3),a:Math.max(0,ANIMS.indexOf(P.anim)),i:this.inside,v};
   }
-  private leave(){
-    const token=this.token;
-    if(token)void fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,leave:true}),keepalive:true}).catch(()=>{});
-    this.badge.style.display="none";this.revision++;this.token=this.room='';this.peers.forEach(f=>f.remove());this.peers.clear();
+  private join(code:string){
+    this.room=code;this.last=this.dressed='';this.status.textContent=tx('Bağlanıyor…','Connecting…');
+    this.wire.open(()=>({room:this.room,name:this.look.name,look:this.mine(),...this.place()}));
   }
-  private async sync(){
-    if(!this.room||this.busy)return;
-    const g=this.g,rev=this.revision;this.busy=true;
-    try{
-      const p=g.hpos;
-      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(4500),body:JSON.stringify({...this.look,token:this.token,room:this.room,x:p.x,y:p.y,z:p.z,yaw:g.player.yaw,speed:g.player.speed(),coat:Math.max(0,g.night.wardrobe.wearing)%5,scarf:this.scarfIndex,inside:g.rooms.cur?.id??'',title:g.work.title})});
-      if(rev!==this.revision)return;
-      if(!res.ok||!res.headers.get('content-type')?.includes('application/json')){
-        this.status.textContent=res.status===409?tx('Bu takma ad kullanımda','Name taken'):res.status===429?tx('Oda dolu','Room full'):tx('Ortak sunucuya bağlanılamadı','Room server unavailable');
-        this.leave();
-        this.errorUntil=performance.now()+15000;
-        this.status.textContent+=touchMode?tx(' · Menü → Karakter ve arkadaşlar',' · Menu → Character & friends'):tx(' · Esc → Karakter ve arkadaşlar',' · Esc → Character & friends');
-        return;
-      }
-      const {token,others}=await res.json() as {token:string;others:Peer[]};
-      if(rev!==this.revision)return;
-      this.token=token;
-      for(const [id,f] of this.peers)if(!others.some(o=>o.id===id)){f.remove();this.peers.delete(id);}
-      for(const other of others){if(!this.peers.has(other.id))this.peers.set(other.id,new Friend(g,other));this.peers.get(other.id)!.apply(other);}
-      this.status.textContent=this.room+'  ·  '+[this.look.name,...others.map(p=>p.name)].join(' + ');
-    }catch{if(rev!==this.revision)return;this.status.textContent=tx('Sunucuya tekrar bağlanılıyor…','Reconnecting…');this.next=performance.now()+2200;}
-    finally{this.busy=false;}
+  private clear(){this.peers.forEach(f=>f.remove());this.peers.clear();}
+  leave(){this.wire.close();this.room='';this.me='';this.clear();this.status.textContent=tx('Tek oyuncu','Solo');}
+  private fail(s:string){
+    this.leave();this.errorUntil=performance.now()+15000;
+    this.status.textContent=s+(touchMode?tx(' · Menü → Karakter ve arkadaşlar',' · Menu → Character & friends'):tx(' · Esc → Karakter ve arkadaşlar',' · Esc → Character & friends'));
   }
+  private hear(m:Msg){
+    const f=typeof m.id==='string'?this.peers.get(m.id):undefined;
+    if(m.t==='you'){this.me=m.id;this.last=this.dressed='';this.clear();for(const c of m.others)this.peers.set(c.id,new Friend(this.g,c));this.roster();}
+    else if(m.t==='in'){this.peers.get(m.p.id)?.remove();this.peers.set(m.p.id,new Friend(this.g,m.p));this.roster();}
+    else if(m.t==='out'){if(f){f.remove();this.peers.delete(f.id);this.roster();}}
+    else if(m.t==='at')for(const [id,at] of m.l)this.peers.get(id)?.move(at);
+    else if(m.t==='look')f?.dress(m.look);
+  }
+  private roster(){this.status.textContent=this.room+'  ·  '+[this.look.name,...this.list.map(p=>p.name)].join(' + ');}
+  /** tells the room where the player is, about fifteen times a second and only when something changed */
+  private report(){
+    const t=performance.now();if(!this.online||t<this.next)return;this.next=t+66;
+    const at=this.place(),s=JSON.stringify(at);
+    if(s!==this.last||t-this.sent>3000){if(this.send({t:'at',...at})){this.last=s;this.sent=t;}}
+    const l=JSON.stringify(this.mine());if(l!==this.dressed&&this.send({t:'look',look:this.mine()}))this.dressed=l;
+  }
+  /** before the traffic moves */
+  step(dt:number){for(const f of this.peers.values())f.step(dt);}
   update(s:HeroState){
-    this.badge.style.display=(this.room||performance.now()<this.errorUntil)&&this.g.input.enabled?'block':'none';
+    const on=(this.room||performance.now()<this.errorUntil)&&this.g.input.enabled?'block':'none';if(this.badge.style.display!==on)this.badge.style.display=on;
     if(this.badge.textContent!==this.status.textContent)this.badge.textContent=this.status.textContent;
     if(!this.room)return;
-    if(performance.now()>this.next&&!this.busy){this.next=performance.now()+115;void this.sync();}
-    for(const f of this.peers.values())f.update(s,this.g.input.enabled&&!this.g.fly);
+    this.report();
+    for(const f of this.peers.values())f.update(s,!this.g.fly);
   }
   panel(start?:()=>void){
     const box=document.createElement('details');box.style.cssText='width:100%;pointer-events:auto;color:#fbeacb';
@@ -156,24 +116,18 @@ export class Friends {
         clothes().forEach((_,i)=>n.flags.delete('wear:'+i));n.flags.delete('wear:none');
         n.flags.add('wear:'+owned[+coat.value].i);n.wardrobe.restore();this.g.story.on.change?.();
       }
-      // Reuse a live session on edits so a delayed leave cannot race a rejoin.
       this.errorUntil=0;
-      if(!code)this.leave();
-      else this.revision++;
+      const same=!!code&&this.online&&code===this.room&&nick===this.look.name;
       this.look={name:nick,hair:+hair.value,dye:+dye.value,eyes:+eyes.value};
       localStorage.setItem('lichtstad.look',JSON.stringify(this.look));this.dress();
       localStorage.setItem('lichtstad.scarf',scarf.value);this.scarf(this.g.hero,+scarf.value);
-      this.room=code;this.next=0;
-      this.status.textContent=code?tx('Bağlanıyor…','Connecting…'):tx('Tek oyuncu','Solo');
+      if(!same){this.leave();if(code)this.join(code);}
       start?.();
     });
-    action(tx('Odadan ayrıl','Leave room'),()=>{this.leave();this.errorUntil=0;room.value='';this.status.textContent=tx('Tek oyuncu','Solo');});
+    action(tx('Odadan ayrıl','Leave room'),()=>{this.leave();this.errorUntil=0;room.value='';});
     this.status.style.cssText='display:block;margin:10px 0;color:#ffdc94';
     const tip=document.createElement('p');tip.textContent=touchMode?tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. … → Meydana git ile buluşun. Tek başına oynamak için odayı boş bırak.', 'Use different nicknames and the same room code on this server. Tap … and choose Meet at square. Leave the room blank to play solo.'):tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. 1 ile 18 Septemberplein’de buluşun. Tek başına oynamak için odayı boş bırak.','Use different nicknames and the same server and room code. Press 1 to meet at 18 Septemberplein. Leave the room blank for solo play.');
     box.append(tip,this.status);return box;
   }
-  scarf(h:Hero,i:number){
-    const d=[[[206,84,44],[255,190,90]],[[68,146,193],[199,241,255]],[[145,38,32],[245,148,74]]][i];
-    if(d){if(h===this.g.hero)this.scarfIndex=i;h.scarf.dye(d[0],d[1]);}
-  }
+  scarf(h:Hero,i:number){if(h===this.g.hero&&i>=0&&i<3)this.scarfIndex=i;dyeScarf(h,i);}
 }

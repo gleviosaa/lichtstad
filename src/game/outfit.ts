@@ -52,25 +52,41 @@ export const GARMENTS: Garment[] = [
 ];
 export const garment = (id?: string) => GARMENTS.find((q) => q.id === id);
 
-/** Puts the clothes of the wardrobe on the walker. Cloth is recoloured where it is; hats and bags are little models on a bone. */
-export class Outfit {
-  private on = ''; private hat: THREE.Object3D | null = null; private bag: THREE.Object3D | null = null; private body: Body | null = null;
-  /** worn while trying on; the save decides otherwise */ trial: Partial<Record<Slot, string>> | null = null;
-  constructor(private g: Game) {}
-  private worn(s: Slot) { const id = (this.trial ?? this.g.life.wear)[s]; return s === 'hat' && this.g.scooters.riding ? garment('hat-helmet') : garment(id); }
-  private reach(h: Hero): Body {
-    if (this.body) return this.body; const P = h.mesh.geometry.attributes.position.array, M = h.mesh.geometry.attributes.aMat.array, N = 48, H = 60, T = new Float32Array(N * H).fill(0.1);
+/** what is worn, by slot: top, bottom, shoes, hat, bag */
+export const SLOTS = ['top', 'bottom', 'shoes', 'hat', 'bag'] as const;
+
+/** Dresses one walker. Cloth is recoloured where it is; hats and bags are little models on a bone. */
+export class Clothes {
+  private on = ''; private hat: THREE.Object3D | null = null; private bag: THREE.Object3D | null = null; private static body: Body | null = null;
+  /** `hatted`: a hat needs hair under it instead of the hood */
+  constructor(private h: Hero, private hatted: (on: boolean) => void) {}
+  /** how far the body reaches out, by height and direction; everybody has the same one */
+  private static reach(h: Hero): Body {
+    if (Clothes.body) return Clothes.body; const P = h.mesh.geometry.attributes.position.array, M = h.mesh.geometry.attributes.aMat.array, N = 48, H = 60, T = new Float32Array(N * H).fill(0.1);
     for (let i = 0; i < P.length / 3; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], j = Math.floor((y - 0.7) / 0.015); if (j < 0 || j >= H || Math.abs(x) > 0.23 || (M[i * 4 + 2] === 0 ? M[i * 4] !== 19 || z < -0.19 : M[i * 4 + 3] === 4)) continue; const k = Math.floor(((Math.atan2(x, z) / (2 * PI) + 1) % 1) * N); T[j * N + k] = Math.max(T[j * N + k], Math.hypot(x, z)); }
-    return (this.body = (y, a) => { const j = Math.min(H - 2, Math.max(1, Math.floor((y - 0.7) / 0.015))), k = Math.floor((((a / (2 * PI)) % 1) + 1) * N); let r = 0; for (let d = -1; d <= 1; d++) for (let e = -1; e <= 1; e++) r = Math.max(r, T[(j + d) * N + ((k + e + N) % N)]); return r; });
+    return (Clothes.body = (y, a) => { const j = Math.min(H - 2, Math.max(1, Math.floor((y - 0.7) / 0.015))), k = Math.floor((((a / (2 * PI)) % 1) + 1) * N); let r = 0; for (let d = -1; d <= 1; d++) for (let e = -1; e <= 1; e++) r = Math.max(r, T[(j + d) * N + ((k + e + N) % N)]); return r; });
   }
-  private hang(h: Hero, bone: string, q?: Garment) {
-    if (!q?.build) return null; const g = new Geo(); g.solid = false; q.build(g, this.reach(h)); const m = g.build({ shadow: 'visual' }), sk = h.mesh.skeleton, i = sk.bones.findIndex((b) => b.name === bone); const w = new THREE.Group(); w.add(m); w.applyMatrix4(sk.boneInverses[i]); sk.bones[i].add(w); return w;
+  private hang(bone: string, q?: Garment) {
+    const h = this.h; if (!q?.build) return null; const g = new Geo(); g.solid = false; q.build(g, Clothes.reach(h)); const m = g.build({ shadow: 'visual' }), sk = h.mesh.skeleton, i = sk.bones.findIndex((b) => b.name === bone); const w = new THREE.Group(); w.add(m); w.applyMatrix4(sk.boneInverses[i]); sk.bones[i].add(w); return w;
   }
   private drop(o: THREE.Object3D | null) { if (!o) return; o.removeFromParent(); o.traverse((q) => { if (q instanceof THREE.Mesh) q.geometry.dispose(); }); }
-  update() {
-    const h = this.g.hero, W = (['top', 'bottom', 'shoes', 'hat', 'bag'] as const).map((s) => this.worn(s)), key = W.map((q) => q?.id ?? '').join(); for (const o of [this.hat, this.bag]) if (o) o.visible = VEIL.value < 0.4; if (key === this.on || !h.mesh || !this.g.friends) return; const was = this.on.split(','); this.on = key;
+  show(on: boolean) { for (const o of [this.hat, this.bag]) if (o) o.visible = on; }
+  wear(ids: readonly (string | undefined)[]) {
+    const h = this.h, W = SLOTS.map((s, i) => { const q = garment(ids[i]); return q?.slot === s ? q : undefined; }), key = W.map((q) => q?.id ?? '').join(); if (key === this.on || !h.mesh) return; const was = this.on.split(','); this.on = key;
     const set = (v: THREE.Vector4, q?: Garment) => { if (!q) { v.set(0, 0, 0, 0); return; } const c = new THREE.Color(q.c); v.set(c.r, c.g, c.b, q.w ?? 1); }; set(h.top.value, W[0]); set(h.low.value, W[1]); set(h.shoe.value, W[2]);
-    if (was[3] !== (W[3]?.id ?? '')) { this.drop(this.hat); this.hat = this.hang(h, 'head', W[3]); this.g.friends.hatted(!!W[3]); }
-    if (was[4] !== (W[4]?.id ?? '')) { this.drop(this.bag); this.bag = this.hang(h, W[4]?.pack ? 'spine.003' : 'spine.002', W[4]); h.pack = !!W[4]?.pack; h.scarf.back = h.pack ? -0.4 : 0; }
+    if ((was[3] ?? '') !== (W[3]?.id ?? '')) { this.drop(this.hat); this.hat = this.hang('head', W[3]); this.hatted(!!W[3]); }
+    if ((was[4] ?? '') !== (W[4]?.id ?? '')) { this.drop(this.bag); this.bag = this.hang(W[4]?.pack ? 'spine.003' : 'spine.002', W[4]); h.pack = !!W[4]?.pack; h.scarf.back = h.pack ? -0.4 : 0; }
+  }
+}
+
+/** Puts the clothes of the wardrobe on the player's walker; the coats came first and keep their own list in wardrobe.ts. */
+export class Outfit {
+  private clothes: Clothes | null = null;
+  /** worn while trying on; the save decides otherwise */ trial: Partial<Record<Slot, string>> | null = null;
+  constructor(private g: Game) {}
+  /** the ids by slot, as friends see them */
+  get ids() { const W = this.trial ?? this.g.life.wear; return SLOTS.map((s) => (s === 'hat' && this.g.scooters.riding ? 'hat-helmet' : W[s] ?? '')); }
+  update() {
+    const h = this.g.hero; if (!h.mesh || !this.g.friends) return; this.clothes ??= new Clothes(h, (on) => this.g.friends.hatted(on)); this.clothes.wear(this.ids); this.clothes.show(VEIL.value < 0.4);
   }
 }

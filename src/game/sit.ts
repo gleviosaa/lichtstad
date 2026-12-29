@@ -6,6 +6,7 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** Sitting down on a chair, a sofa or a café stool; any step gets the player up again. */
 export class Sit {
   on = false; private at = V(0, 0, 0); private from = V(0, 0, 0); private yaw = 0; private back = 0; private h = 0.46; private k = 0; private t = 0; /** something else to do while seated, before getting up */ extra: (() => string | null) | null = null; onUp: (() => void) | null = null;
+  /** of the seat */ get height() { return this.h; }
   constructor(private g: Game) {}
   /** p: floor under the seat, h: height of the seat */
   down(p: THREE.Vector3, yaw: number, h: number) { const P = this.g.player; if (this.on || P.driving) return; if (P.biking) P.mount(false); this.from.copy(P.pos); this.back = P.yaw; this.at.copy(p); this.yaw = yaw; this.h = h; this.on = true; this.k = 0; this.t = 0; }
