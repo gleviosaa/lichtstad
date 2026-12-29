@@ -8,12 +8,15 @@ import { PLACES, type Place } from '../game/places';
 import { HOMES } from '../game/homes';
 import { STYLES, styleOf, type StyleId } from '../game/bike';
 import { FARE } from '../game/scooters';
+import { homeName } from '../game/company';
+import type { Friend } from '../game/friend';
 import { MAX_CARS, modelOf, MODELS, PAINTS, plateText, REPAINT, REPLATE } from '../game/garage';
 
 /** what the phone hands over to the rest of the interface */
-export interface Actions { map(): void; jobs(): void; taxi(p: Place): void; home(id: string): void; camera(): void; settings(): void }
-type App = 'home' | 'taxi' | 'cars' | 'album' | 'music' | 'notes';
+export interface Actions { map(): void; jobs(): void; taxi(p: Place): void; home(id: string): void; camera(): void; settings(): void; /** nickname and room code */ room(): void }
+type App = 'home' | 'taxi' | 'cars' | 'album' | 'music' | 'notes' | 'friends';
 const ICON: Record<string, [string, string]> = {
+  friends: ['#4a6fa5', '<circle cx="8.5" cy="8" r="3.2"/><path d="M2.5 19c0-3.500 2.600-5.500 6-5.500s6 2 6 5.500"/><circle cx="16.500" cy="9" r="2.600"/><path d="M16.500 13.500c2.900 0 5 1.700 5 4.500"/>'],
   map: ['#3d7a5c', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>'],
   jobs: ['#8a5a2b', '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3M3 13h18"/>'],
   taxi: ['#b58a1c', '<path d="M4 16v-4l2-5h12l2 5v4zM3 12h18"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/><path d="M10 7V4h4v3"/>'],
@@ -30,11 +33,11 @@ const pic = (n: string) => { const i = el('img'); i.src = `${base}ui/ride/${n}.w
 
 /** The lamplighter's phone, key O: one place for everything that already has a screen of its own, and for vehicles, pictures, music and notes. */
 export class Phone extends Sheet {
-  private app: App = 'home'; private tab = 'mine'; private car = -1; private shot = ''; private note = -1; private tick = 0; private msg = '';
+  private app: App = 'home'; private tab = 'mine'; private car = -1; private who = ''; private shot = ''; private note = -1; private tick = 0; private msg = '';
   constructor(g: Game, private act: Actions, app: App = 'home') { super(g, 'phone', tx('Telefon', 'Phone')); this.app = app; }
   open() { this.draw(); }
-  private go(a: App) { this.app = a; this.car = this.note = -1; this.shot = ''; this.msg = ''; this.tab = 'mine'; this.draw(); }
-  private back() { this.msg = ''; if (this.app === 'cars' && this.car >= 0) this.car = -1; else if (this.shot) this.shot = ''; else if (this.note >= 0) this.note = -1; else { this.go('home'); return; } this.draw(); }
+  private go(a: App) { this.app = a; this.car = this.note = -1; this.shot = this.who = ''; this.msg = ''; this.tab = 'mine'; this.draw(); }
+  private back() { this.msg = ''; if (this.app === 'cars' && this.car >= 0) this.car = -1; else if (this.shot) this.shot = ''; else if (this.who) this.who = ''; else if (this.note >= 0) this.note = -1; else { this.go('home'); return; } this.draw(); }
   leave() { if (this.app === 'home') this.close(); else this.back(); }
   key(e: KeyboardEvent) { if (e.code === 'KeyO') this.close(); else if (e.code === 'Backspace') this.leave(); }
   private out(f: () => void) { this.close(); f(); }
@@ -42,19 +45,44 @@ export class Phone extends Sheet {
   private top() { return this.msg ? [el('p', '', this.msg)] : []; }
   private draw() {
     this.purse(); const y = this.body.scrollTop; this.body.replaceChildren(); this.tabs([], '', () => {}); this.foot.replaceChildren(...(this.app === 'home' ? [] : [btn(tx('‹ Geri', '‹ Back'), () => this.back())]));
-    this.title({ home: tx('Telefon', 'Phone'), taxi: tx('Taksi', 'Taxi'), cars: tx('Araçlarım', 'My vehicles'), album: tx('Galeri', 'Gallery'), music: tx('Müzik', 'Music'), notes: tx('Notlar', 'Notes') }[this.app]);
-    ({ home: () => this.home(), taxi: () => this.taxi(), cars: () => this.cars(), album: () => this.album(), music: () => this.music(), notes: () => this.notes() })[this.app](); this.body.scrollTop = y;
+    this.title({ home: tx('Telefon', 'Phone'), taxi: tx('Taksi', 'Taxi'), cars: tx('Araçlarım', 'My vehicles'), album: tx('Galeri', 'Gallery'), music: tx('Müzik', 'Music'), notes: tx('Notlar', 'Notes'), friends: tx('Arkadaşlar', 'Friends') }[this.app]);
+    ({ home: () => this.home(), taxi: () => this.taxi(), cars: () => this.cars(), album: () => this.album(), music: () => this.music(), notes: () => this.notes(), friends: () => this.friends() })[this.app](); this.body.scrollTop = y;
   }
   // ---- first screen
   private clock() { const h = this.g.atmo.hours; return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`; }
   private home() {
     const T = this.g.life, ap = el('div', 'ap'), A = (id: string, n: string, f: () => void) => { const b = btn('', f, ''), s = el('span'); s.style.background = ICON[id][0]; s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id][1]}</svg>`; b.append(s, el('em', '', n)); (b.lastChild as HTMLElement).style.fontStyle = 'normal'; ap.append(b); };
     A('map', tx('Harita', 'Map'), () => this.out(this.act.map)); A('jobs', tx('İşler', 'Jobs'), () => this.out(this.act.jobs)); A('taxi', tx('Taksi', 'Taxi'), () => this.go('taxi')); A('cars', tx('Araçlarım', 'Vehicles'), () => this.go('cars'));
-    A('camera', tx('Kamera', 'Camera'), () => this.out(this.act.camera)); A('album', tx('Galeri', 'Gallery'), () => this.go('album')); A('music', tx('Müzik', 'Music'), () => this.go('music')); A('notes', tx('Notlar', 'Notes'), () => this.go('notes')); A('settings', tx('Ayarlar', 'Settings'), () => this.out(this.act.settings));
+    A('camera', tx('Kamera', 'Camera'), () => this.out(this.act.camera)); A('album', tx('Galeri', 'Gallery'), () => this.go('album')); A('music', tx('Müzik', 'Music'), () => this.go('music')); A('notes', tx('Notlar', 'Notes'), () => this.go('notes')); A('friends', tx('Arkadaşlar', 'Friends'), () => this.go('friends')); A('settings', tx('Ayarlar', 'Settings'), () => this.out(this.act.settings));
     this.body.append(el('div', 'ck', this.clock()), el('div', 'dt', L(KIND_NAMES[this.g.atmo.weather.kind]) + ' · Eindhoven'), ap);
     if (!T.off) { const gg = el('div', 'gg'); for (const [n, v, d] of [[tx('Tokluk', 'Food'), T.food, tx('süzülürken daha uzun havada kalırsın', 'you glide for longer')], [tx('Enerji', 'Energy'), T.rest, tx('daha hızlı koşarsın', 'you run faster')], [tx('Keyif', 'Mood'), T.joy, tx('biraz daha çok bahşiş', 'slightly better tips')]] as const) { const b = el('div'), i = el('i'); i.style.width = Math.round(v * 100) + '%'; b.append(i); b.title = d; b.setAttribute('role', 'meter'); b.setAttribute('aria-valuenow', String(Math.round(v * 100))); b.setAttribute('aria-label', n); gg.append(el('span', '', n), b); } this.body.append(gg, el('p', '', this.boon())); }
   }
   private boon() { const T = this.g.life, a = [T.food > 0.5 ? tx('toksun: daha uzun süzülürsün', 'well fed: longer glides') : '', T.rest > 0.5 ? tx('dinçsin: daha hızlı koşarsın', 'rested: faster sprint') : '', T.joy > 0.5 ? tx('keyfin yerinde: biraz daha çok kazanırsın', 'in good spirits: slightly better pay') : ''].filter(Boolean); return a.length ? a.map((s) => s[0].toLocaleUpperCase(lang) + s.slice(1) + '.').join(' ') : tx('Bir kahve, biraz uyku ya da güzel bir saat sana iyi gelir. Göstergeler boşken hiçbir şey kaybetmezsin.', 'A coffee, some sleep or a pleasant hour would do you good. Empty gauges cost you nothing.'); }
+  // ---- friends
+  private far(f: Friend) {
+    const C = this.g.company, d = Math.hypot(f.at.p[0] - this.g.hpos.x, f.at.p[2] - this.g.hpos.z), m = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
+    const at = f.at.i.startsWith('home-') ? tx('bir evde', 'in a home') : f.at.i === 'bus' ? tx('otobüste ya da trende', 'on a bus or train') : f.driving ? tx('araba kullanıyor', 'driving') : f.at.v?.k === 'lift' ? tx('arabada', 'in a car') : f.at.v?.k === 'bike' ? tx('bisiklette', 'cycling') : f.at.i && C.reach(f) !== 'way' ? tx('bir dükkânda', 'in a shop') : f.at.i ? tx('yer altında', 'below ground') : '';
+    return m + (at ? ' · ' + at : '') + (this.g.friends.quiet(f) ? tx(' · susturuldu', ' · muted') : '');
+  }
+  private friends() {
+    const F = this.g.friends, C = this.g.company, f = F.peers.get(this.who);
+    if (this.who && !f) this.who = '';
+    if (!F.online) { this.body.append(el('p', '', tx('Bir odada değilsin. Arkadaşlarınla aynı oda kodunu ve farklı takma adları yazınca birbirinizi şehirde görürsünüz. En çok altı kişi.', 'You are not in a room. Type the same room code and different nicknames and you will see each other in the city. Six people at most.')), btn(tx('Odaya gir', 'Enter a room'), () => this.out(this.act.room), 'bt go')); return; }
+    if (!f) {
+      const ls = el('div', 'ls');
+      for (const p of F.list) ls.append(card(p.name, this.far(p), () => { this.who = p.id; this.draw(); }));
+      this.body.append(el('p', '', tx('Oda: ', 'Room: ') + F.code), F.list.length ? ls : el('p', '', tx('Burada henüz kimse yok. Oda kodunu arkadaşlarına söyle.', 'Nobody else is here yet. Tell your friends the room code.')));
+      return;
+    }
+    const ls = el('div', 'ls'), r = C.reach(f), g = this.g, A = (n: string, d: string, run: () => void, no = false) => { const c = card(n, d, run); if (no) { c.disabled = true; c.style.opacity = '.55'; } ls.append(c); };
+    this.title(f.name);
+    this.body.append(...this.top(), el('p', '', this.far(f)), ls);
+    A(tx('Yanına git', 'Go to them'), r === 'home' ? tx('Evlerine davet edilmen gerekir', 'They have to invite you in') : r === 'way' ? tx('Şu an oraya gidilemiyor', 'Out of reach right now') : tx('Hemen yanında ol', 'Be right beside them'), () => this.out(() => { if (!C.goTo(f)) g.quest.on.toast?.(tx('Yanında duracak yer yok. Yolu haritada.', 'No place to stand beside them. The way is on the map.')); }), r !== 'here' || !!g.trip.lift.who);
+    A(tx('Yolu göster', 'Show the way'), tx('Rota onu izler', 'The route follows them'), () => this.out(() => C.show(f)));
+    const h = g.homes.cur, own = !!h && g.homes.owns(h) && !g.homes.guest(h);
+    A(tx('Eve çağır', 'Invite home'), own ? homeName(h!.def.id) : tx('Önce kendi evine gir', 'Go into your own home first'), () => this.out(() => C.invite(f, 'home', h!.def.id)), !own);
+    A(F.quiet(f) ? tx('Sesini aç', 'Unmute') : tx('Sustur', 'Mute'), F.quiet(f) ? tx('Mesajlarını yeniden gör', 'See their messages again') : tx('Mesajları ve davetleri görünmez', 'Their messages and invitations stay hidden'), () => { F.mute(f, !F.quiet(f)); this.draw(); });
+  }
   // ---- taxi
   private taxi() {
     const ls = el('div', 'ls'); for (const h of HOMES) if (this.g.life.homes[h.id]) ls.append(card(L(h.n), tx('Evin', 'Your home'), () => this.out(() => this.act.home(h.id)))); for (const p of PLACES) ls.append(card(p.name, p[lang], () => this.out(() => this.act.taxi(p)))); this.body.append(ls);
@@ -98,5 +126,5 @@ export class Phone extends Sheet {
     for (let i = N.length - 1; i >= 0; i--) if (!N[i].trim()) N.splice(i, 1); const ls = el('div', 'ls'); ls.style.gridTemplateColumns = '1fr'; N.forEach((s, i) => ls.append(card(s.split('\n')[0].slice(0, 40), s.split('\n').slice(1).join(' ').slice(0, 60), () => { this.note = i; this.draw(); }))); this.body.append(N.length ? ls : el('p', '', tx('Notların yalnızca bu cihazdaki kaydında durur.', 'Notes stay in your save on this device.'))); const b = btn(tx('Yeni not', 'New note'), () => { N.push(''); this.note = N.length - 1; this.draw(); }, 'bt go'); b.disabled = N.length >= 60; this.foot.append(b);
   }
   shut() { const N = this.g.life.notes; for (let i = N.length - 1; i >= 0; i--) if (!N[i].trim()) N.splice(i, 1); this.g.life.store(); }
-  update(dt: number) { this.tick += dt; if (this.tick < 1) return; this.tick = 0; const c = this.body.querySelector('.ck'); if (c) c.textContent = this.clock(); }
+  update(dt: number) { this.tick += dt; if (this.tick < 1) return; this.tick = 0; if (this.app === 'friends' && !this.body.matches(':hover')) this.draw(); const c = this.body.querySelector('.ck'); if (c) c.textContent = this.clock(); }
 }

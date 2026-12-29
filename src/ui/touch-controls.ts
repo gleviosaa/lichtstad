@@ -104,7 +104,7 @@ export class TouchControls {
   }
   update(mode:string,busy:boolean){
     const g=this.g,car=g.drive.in,ride=g.trip.riding,cycle=g.player.biking;
-    const state=[mode,busy,car,ride,cycle,g.friends.online,lang,!!g.quest.focus?.keys?.includes('KeyR'),g.work.run.active].join();
+    const state=[mode,busy,car,ride,cycle,g.friends.online,g.trip.skips,lang,!!g.quest.focus?.keys?.includes('KeyR'),g.work.run.active].join();
     if(state===this.state)return;
     this.state=state;
     for(const end of [...this.active.values()])end();
@@ -137,16 +137,16 @@ export class TouchControls {
     this.button(tray,car?tx('Radyo','Radio'):tx('Son fener','Last lantern'),'KeyR');
     this.button(tray,tx('Telefon','Phone'),'KeyO');
     if(!car&&!ride)this.button(tray,tx('Hareketler','Gestures'),'KeyV');
-    if(g.friends.online&&!ride)this.button(tray,tx('Mesaj yaz','Chat'),'Enter');
+    if(g.friends.online&&!g.trip.skips)this.button(tray,tx('Mesaj yaz','Chat'),'Enter');
     this.button(tray,tx('Fotoğraf','Photo'),'KeyP');
     this.button(tray,tx('Göstergeler','HUD'),'KeyH');
     if(car)this.button(tray,tx('İş','Job'),'KeyX');
-    this.button(tray,tx('Geç','Skip'),'Enter');
+    if(!g.friends.online||g.trip.skips)this.button(tray,tx('Geç','Skip'),'Enter');
     if(!ride)this.joystick();
     const actions=this.group('touch-actions');
     this.button(actions,car||ride?tx('Kamera','View'):tx('Yuvarlan','Roll'),'KeyC',undefined,true);
     if(!ride)this.button(actions,car?tx('Korna','Horn'):cycle?tx('Zil','Bell'):tx('İp','Rope'),'Key'+(car||cycle?'F':'Q'),undefined,true);
-    this.button(actions,ride?tx('Geç','Skip'):car?tx('Fren','Brake'):tx('Zıpla','Jump'),ride?'Enter':'Space',ride?'skip':car?'brake':'jump',!ride);
+    if(!ride||g.trip.skips)this.button(actions,ride?tx('Geç','Skip'):car?tx('Fren','Brake'):tx('Zıpla','Jump'),ride?'Enter':'Space',ride?'skip':car?'brake':'jump',!ride);
     if(!ride&&!car)this.button(actions,cycle?tx('İn','Dismount'):tx('Bisiklet','Bike'),'KeyB');
     this.button(actions,car||ride?tx('İn','Exit'):tx('Kullan','Use'),'KeyE','use').className='primary';
     if(car||ride)actions.classList.add('vehicle');

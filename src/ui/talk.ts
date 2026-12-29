@@ -19,6 +19,8 @@ export const TALK_CSS = `
 .t1 .tk{font-size:18px}.t2 .tk{font-size:20px}
 @media(max-width:760px){.tk{width:74vw}}
 .touch #ui .tk{left:var(--left);bottom:auto;top:112px;width:min(340px,56vw);font-size:14px}.touch #ui .tk.open{z-index:5;top:64px;width:min(460px,70vw)}.touch #ui .tk .qk button{min-height:38px}
+.iv{position:absolute;left:50%;top:64px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px 8px 8px 16px;border-radius:11px;background:rgba(14,17,21,.88);border:1px solid #ffc46b88;font-size:15.5px;max-width:min(560px,92vw);box-sizing:border-box;pointer-events:auto}.iv.off{display:none}
+#ui .iv button{padding:8px 12px;border-radius:8px;white-space:nowrap;color:#ffd08a;border:1px solid #ffffff26}#ui .iv .yes{background:#ffc46b;color:#14181d;font-weight:650}.iv kbd{margin-right:6px}.touch .iv kbd{display:none}.touch #ui .iv{top:52px}
 `;
 const ICONS: [number, string][] = [
   [SIGN.greet, '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8.5c0 4-2.4 6.5-6 6.5-3 0-4.6-1.6-6-4.5L3.4 13a1.6 1.6 0 0 1 2.7-1.6L8 14"/><path d="M19.5 3.5l1.5-1M20.5 7h1.8"/>'],
@@ -33,7 +35,7 @@ const KEEP = 11;
 
 /** Everything one says to others: the wheel of gestures on V, and the chat of the room on Enter. Text is only ever set as text. */
 export class Talk {
-  root = el('div', 'tk off'); wheel = el('div', 'sw8 off');
+  root = el('div', 'tk off'); /** what a friend asks */ card = el('div', 'iv off'); private asked: unknown = null; wheel = el('div', 'sw8 off');
   private lines = el('div'); private form = el('form', 'off'); private input = el('input'); private quick = el('div', 'qk off'); private note = el('small');
   private list: { e: HTMLElement; t: number }[] = []; private pick = -1; private at = -1; private mx = 0; private my = 0; private held = 0; private told = false; private saw = '';
 
@@ -142,9 +144,28 @@ export class Talk {
     return false;
   }
 
+  // ---- invitations
+  /** Y and Backspace answer while a friend waits */
+  reply(c: string) {
+    if (this.card.classList.contains('off') || (c !== 'KeyY' && c !== 'Backspace')) return false;
+    this.g.company.answer(c === 'KeyY');
+    return true;
+  }
+  private invitation(play: boolean) {
+    const C = this.g.company, a = C.ask, show = play && !!a && !C.quiet;
+    this.card.classList.toggle('off', !show);
+    if (!show || a === this.asked) return;
+    this.asked = a;
+    this.o.ding();
+    const what = a!.w === 'home' ? tx(`${a!.f.name} seni evine çağırıyor`, `${a!.f.name} invites you home`) : a!.x === 'chess' ? tx(`${a!.f.name} seninle satranç oynamak istiyor`, `${a!.f.name} wants to play chess`) : tx(`${a!.f.name} seninle dama oynamak istiyor`, `${a!.f.name} wants to play draughts`);
+    const key = (k: string, s: string, f: () => void, cls: string) => { const b = btn('', f, cls); b.append(el('kbd', '', k), document.createTextNode(s)); return b; };
+    this.card.replaceChildren(el('span', '', what), key('Y', tx('Kabul et', 'Accept'), () => C.answer(true), 'yes'), key('⌫', tx('Şimdi değil', 'Not now'), () => C.answer(false), ''));
+  }
+
   /** `play`: nothing lies over the game */
   update(dt: number, play: boolean) {
     const g = this.g, show = play && (this.list.length > 0 || this.typing);
+    this.invitation(play);
     this.root.classList.toggle('off', !show);
     if (!play) { this.close(); this.shut(); }
     for (const l of this.list) l.e.classList.toggle('old', g.clock - l.t > KEEP);

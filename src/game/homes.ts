@@ -59,9 +59,11 @@ export class Homes {
   }
   /** the home the player is in */ get cur() { const c = this.g.rooms.cur; return c ? this.list.find((h) => h.k === c) ?? null : null; }
   get inShop() { return !!this.shop && this.g.rooms.cur === this.shop; }
+  /** the home of a friend who asked the player in */ visit: { of: string; name: string; id: HomeId; l: Placed[]; seen: boolean } | null = null;
+  guest(h: Home) { return this.visit?.id === h.def.id; }
   owns(h: Home) { return this.g.life.has(h.def.id); }
   /** what stands in it: the player's own things, or the furnishing it is shown with */
-  placed(h: Home): Placed[] { return this.g.life.homes[h.def.id] ?? h.def.show; }
+  placed(h: Home): Placed[] { if (this.visit?.id === h.def.id) return this.visit.l; return this.g.life.homes[h.def.id] ?? h.def.show; }
   shape(p: string): Shape { if (p.startsWith('item:')) return { w: 0.34, d: 0.34, h: 0.5, spot: 'top' }; if (p.startsWith('photo:')) { const a = gallery.ratio(p.slice(6)); return { w: a >= 1 ? 0.84 : 0.84 * a + 0.04, d: 0.03, h: a >= 1 ? 0.84 / a + 0.04 : 0.84, spot: 'wall' }; } const q = pieceOf(p)!; return { w: q.w, d: q.d, h: q.h, spot: q.spot, top: q.top }; }
   label(p: string) { const i = lang === 'tr' ? 0 : 1; return p.startsWith('item:') ? ITEMS[p.slice(5) as ItemId]?.n[i] ?? '' : p.startsWith('photo:') ? tx('Fotoğraf', 'Photo') : pieceOf(p)?.n[i] ?? ''; }
 
@@ -156,7 +158,7 @@ export class Homes {
       const s = this.shape(q.p), o: THREE.Object3D = q.p.startsWith('photo:') ? this.photo(q.p.slice(6), s) : new THREE.Mesh(this.geo(q.p), archMat()); o.userData.photo = q.p.startsWith('photo:'); o.userData.i = L.indexOf(q); o.position.set(q.x, q.y, q.z); o.rotation.y = q.r; o.traverse((c) => c.layers.enable(L_ROOM)); h.hold.add(o);
       if (s.spot === 'floor') col.with(q.x, 0, q.z, q.r, () => col.boxCol(0, 0, 0, s.w - 0.04, s.h, s.d - 0.04)); const l = pieceOf(q.p)?.lamp; if (l) lamps.push({ p: h.k.w(q.x, q.y + l[0], q.z), c: new THREE.Color(l[1]), r: l[2], i: l[3], f: () => 0.35 + 0.65 * G.uNight.value });
     }
-    if (this.owns(h)) { // what has been delivered waits in its boxes beside the door
+    if (this.owns(h) && !this.guest(h)) { // what has been delivered waits in its boxes beside the door
       const n = Math.min(5, this.g.life.boxes.length), b = new Geo(); b.solid = false; const side = h.def.id === 'strijp' ? [-3.42, 1.55] : h.def.id === 'bergen' ? [3.78, 2.6] : [1.15, 3.72]; for (let i = 0; i < n; i++) b.with(side[0] + [0, 0.02, 0, -0.03, 0.02][i], [0, 0.34, 0.62, 0.94, 1.2][i], side[1], i * 0.13, () => { const w = [0.5, 0.44, 0.46, 0.38, 0.3][i], hh = [0.34, 0.28, 0.32, 0.26, 0.2][i]; b.use('wood', 0xc79c66); b.box(0, 0, 0, w, hh, w * 0.8, { bevel: 0.006 }); b.use('plaster', 0xe4cda0); b.box(0, 0.001, 0, 0.055, hh + 0.0005, w * 0.8 + 0.003); b.use('plaster', 0xf7f3ea); b.box(w * 0.24, hh * 0.4, w * 0.4 + 0.001, 0.12, 0.08, 0.002); }); if (n) { const o = new THREE.Mesh(Geo.mk(b.arch), archMat()); o.userData.photo = true; o.layers.enable(L_ROOM); h.hold.add(o); }
     }
     h.k.room!.lamps = [...h.base, ...lamps]; this.g.ph.dropStatic(h.tag); if (col.colI.length) { const c = col.colliderGeometry(); c.applyMatrix4(h.k.m); this.g.ph.addStatic(c, h.tag); }
@@ -213,9 +215,10 @@ export class Homes {
       let b: (typeof this.stock)[0] | null = null, bd = 1e9; for (const s of this.stock) { const e = Math.max(0, Math.hypot(s.x - x, s.z - z) - Math.max(s.p.w, s.p.d) / 2); if (e < 1.05 && e < bd) { bd = e; b = s; } } if (!b) return null; if (E()) this.on.buy?.(b.p.id); return b.p.n[lang === 'tr' ? 0 : 1] + ' · €' + b.p.price;
     }
     const h = this.cur; if (!h) return null; const [x, , z] = this.local(h); if (Math.hypot(x - h.def.ex, z - (h.def.D - 0.32)) < 1.05) return null;
-    if (!this.owns(h)) { if (E()) this.offer(h); return tx('Satılık · Fiyatını sor', 'For sale · Ask the price'); }
-    let best: { q: Placed; s: [number, number, number] | null; p: Piece } | null = null, bd = 0.95; for (const q of this.placed(h)) { const p = pieceOf(q.p); if (!p || (!p.sit && !p.use)) continue; const c = Math.cos(q.r), n = Math.sin(q.r); for (const s of p.sit ?? [null]) { const px = q.x + (s ? s[0] * c + s[2] * n : 0), pz = q.z + (s ? -s[0] * n + s[2] * c : 0), e = Math.hypot(px - x, pz - z) - (s ? 0 : 0.45); if (e < bd) { bd = e; best = { q, s, p }; } } }
-    if (best) { const { q, s, p } = best; if (p.use === 'wardrobe') { if (E()) g.night.wardrobe.open(-1); return tx('Gardırobu aç', 'Open the wardrobe'); } if (p.use === 'music') { if (E()) { g.snd!.pocket = !g.snd!.pocket; g.life.feed(0, 0, 0.05); } return g.snd?.pocket ? tx('Müziği kapat', 'Stop the music') : tx('Plak çal', 'Play a record'); } if (p.use === 'bed') { if (E()) this.sleep(); return tx('Uyu · Sabaha kadar dinlen', 'Sleep · Rest until morning'); } if (s) { if (E()) { const c = Math.cos(q.r), n = Math.sin(q.r); g.sit.down(h.k.w(q.x + s[0] * c + s[2] * n, 0, q.z - s[0] * n + s[2] * c), q.r, s[1]); } return tx('Otur', 'Sit down'); } }
+    if (!this.owns(h) && !this.guest(h)) { if (E()) this.offer(h); return tx('Satılık · Fiyatını sor', 'For sale · Ask the price'); }
+    let best: { q: Placed; s: [number, number, number] | null; p: Piece } | null = null, bd = 0.95; for (const q of this.placed(h)) { const p = pieceOf(q.p); if (!p || (!p.sit && !p.use) || (this.guest(h) && p.use && p.use !== 'music' && !p.sit)) continue; const c = Math.cos(q.r), n = Math.sin(q.r); for (const s of p.sit ?? [null]) { const px = q.x + (s ? s[0] * c + s[2] * n : 0), pz = q.z + (s ? -s[0] * n + s[2] * c : 0), e = Math.hypot(px - x, pz - z) - (s ? 0 : 0.45); if (e < bd) { bd = e; best = { q, s, p }; } } }
+    if (best) { const { q, s, p } = best; if (p.use === 'wardrobe' && !this.guest(h)) { if (E()) g.night.wardrobe.open(-1); return tx('Gardırobu aç', 'Open the wardrobe'); } if (p.use === 'music') { if (E()) { g.snd!.pocket = !g.snd!.pocket; g.life.feed(0, 0, 0.05); } return g.snd?.pocket ? tx('Müziği kapat', 'Stop the music') : tx('Plak çal', 'Play a record'); } if (p.use === 'bed' && !this.guest(h)) { if (E()) this.sleep(); return tx('Uyu · Sabaha kadar dinlen', 'Sleep · Rest until morning'); } if (s) { if (E()) { const c = Math.cos(q.r), n = Math.sin(q.r); g.sit.down(h.k.w(q.x + s[0] * c + s[2] * n, 0, q.z - s[0] * n + s[2] * c), q.r, s[1]); } return tx('Otur', 'Sit down'); } }
+    if (this.guest(h)) return null;
     if (E()) this.on.edit?.(); return tx('Evi düzenle', 'Arrange the home') + (g.life.boxes.length ? ' · ' + g.life.boxes.length + tx(' koli', g.life.boxes.length > 1 ? ' boxes' : ' box') : '');
   }
   private sleep() { const g = this.g; g.rooms.fade(() => { g.life.feed(-0.1, 1, 0.15); g.player.moves.refill(); g.night.street.setTime?.(8); g.quest.on.toast?.(tx('Günaydın. Saat 08.00, dinlendin.', 'Good morning. It is 08:00 and you are rested.')); }); }

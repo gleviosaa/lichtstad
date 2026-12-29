@@ -31,7 +31,8 @@ export function seated(rig: Rig, n: number, yaw: number): NonNullable<Hero['seat
   const inv = new THREE.Matrix4().compose(rig.root.position, new THREE.Quaternion().setFromAxisAngle(UP, yaw), ONE).invert();
   const hip = seatAt(rig, n);
   hip.y -= 0.075;
-  hip.z += n > 1 ? 0 : 0.05;
+  // further forward in the back, away from the tailgate
+  hip.z += n > 1 ? 0.1 : 0.05;
   const reach = n > 1 ? 0.42 : 0.6;
   let hands = [V(hip.x + 0.1, hip.y + 0.05, hip.z + 0.36), V(hip.x - 0.1, hip.y + 0.05, hip.z + 0.36)];
   if (!n) {

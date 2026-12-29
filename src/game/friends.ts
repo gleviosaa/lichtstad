@@ -43,8 +43,8 @@ export class Friends {
   hatted(on:boolean){this.hat=on;this.dress();}
   private dress(){face(this.g.hero,{...this.look,hair:this.look.hair||(this.hat?1:0)});}
   private mine():Look{const {hair,dye,eyes}=this.look,g=this.g;return{hair,dye,eyes,coat:g.night.wardrobe.wearing,scarf:this.scarfIndex,wear:g.outfit.ids,title:g.work.title??''};}
-  /** the room the player is in; a home belongs to somebody */
-  get inside(){const r=this.g.rooms.cur?.id??'';return r.startsWith('home-')?r+'@'+this.me:r;}
+  /** the room the player is in; a home belongs to somebody, and what drives here on its own does not drive for others */
+  get inside(){const r=this.g.rooms.cur?.id??'';if(!r&&this.g.trip.riding&&!this.g.trip.lift.who)return 'bus';return r.startsWith('home-')?r+'@'+(this.g.homes.visit?.of??this.me):r;}
   /** the car somebody drives */
   rigOf(id:string){return id===this.me?this.g.drive.rig:this.peers.get(id)?.car?.rig??null;}
   private place():Place{
@@ -52,7 +52,8 @@ export class Friends {
     if(D.in&&D.rig){
       const R=D.rig,o=R.root.position,q=R.root.quaternion,l=Math.min(2,R.head)+(R.braking?LIGHTS.brake:0)+(R.reversing?LIGHTS.reverse:0)+(R.blink<0?LIGHTS.left:R.blink>0?LIGHTS.right:0);
       v={k:'car',c:R.kind,t:R.car.tint,r:r3(R.car.rnd%1),q:[o.x,o.y,o.z,q.x,q.y,q.z,q.w].map(r3),s:r3(D.steer),v:r3(D.driving?D.v:0),l};
-    }else if(P.biking)v={k:'bike',s:g.bike.style.id,c:g.bike.paint};
+    }else if(g.trip.lift.who)v={k:'lift',o:g.trip.lift.who.id,s:g.trip.lift.n};
+    else if(P.biking)v={k:'bike',s:g.bike.style.id,c:g.bike.paint};
     else if(g.sit.on)v={k:'sit',h:r3(g.sit.height)};
     return{p:[p.x,p.y,p.z,P.yaw%(2*Math.PI),Math.min(90,P.speed())].map(r3),a:g.signs.dancing?ANIMS.indexOf('dance'):Math.max(0,ANIMS.indexOf(P.anim)),i:this.inside,v};
   }
@@ -75,6 +76,7 @@ export class Friends {
     else if(m.t==='look')f?.dress(m.look);
     else if(m.t==='say'){if(f&&!this.quiet(f)){f.say(String(m.s));this.on.say?.(f,String(m.s));}}
     else if(m.t==='sign'){if(f&&!this.quiet(f))gesture(f.hero,m.e);}
+    else if(m.t==='to'){if(f&&m.m)this.g.company.hear(f,m.m);}
     else if(m.t==='slow')this.on.info?.(tx('Biraz yavaş: bu mesaj gönderilmedi.','Slow down a little: this message was not sent.'));
   }
   private roster(){this.status.textContent=this.room+'  ·  '+[this.look.name,...this.list.map(p=>p.name)].join(' + ');}
