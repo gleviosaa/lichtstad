@@ -7,7 +7,7 @@ const query='[out:json][timeout:90][bbox:51.398,5.397,51.487,5.55];(nwr["shop"][
 const file=process.argv[2]||'.cache/venues.json';
 if (!fs.existsSync(file)) {
   fs.mkdirSync('.cache',{recursive:true});
-  execFileSync('curl',['-fSsG','https://overpass-api.de/api/interpreter','-H','User-Agent: Lichtstad/1.0 (github.com/gleviosaa/lichtstad)','--data-urlencode','data='+query,'-o',file]);
+  execFileSync('curl',['-fSsG','https://overpass-api.de/api/interpreter','-H','User-Agent: geodata-fetch/1.0','--data-urlencode','data='+query,'-o',file]);
 }
 const data=JSON.parse(fs.readFileSync(file));
 if(data.remark || data.elements.length<1000) throw Error(data.remark||'Incomplete snapshot');

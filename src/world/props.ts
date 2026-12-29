@@ -5,7 +5,7 @@ import { Geo, archMat } from './geo';
 import { Field } from './field';
 import { WAVE_GLSL } from '../render/glsl';
 import { printMat } from './prints';
-import { CARMIX, CARS, carLods } from './cars';
+import { CARS, carLods, kindOf } from './cars';
 import { streetModels, type Part } from './street';
 export { CARCOL } from './cars';
 
@@ -54,7 +54,7 @@ export function furniture() {
   play.forEach((f, v) => mk(P.play, [{ g: model(f), d: 130 }], [40], (q) => (q & 3) === v));
   mk(P.art, [{ g: model((g) => { g.use('ashlar', 0xb5b0a4); g.box(0, 0, 0, 1.0, 0.9, 1.0, { bevel: 0.03 }); g.use('brass', 0x6f8f7c); g.lathe([[0.30, 0.9], [0.18, 1.2], [0.34, 1.7], [0.22, 2.2], [0.30, 2.45], [0.16, 2.75], [0.001, 2.85]], 16); g.sphere(0.12, 2.05, 0.2, 0.18, 10); }), d: 160 }], [40], (v) => (v & 1) === 0); mk(P.art, [{ g: model((g) => { g.use('concrete', 0xc9c5ba); g.box(0, 0, 0, 1.3, 0.3, 1.3); g.use('metal', 0xb0402c); g.tube(Array.from({ length: 40 }, (_, i) => { const a = (i / 39) * 6.283; return V(Math.sin(a) * 1.0, 1.7 + Math.sin(2 * a) * 0.8, Math.cos(a) * 0.45); }), 0.11, 7); g.strut([0, 0.3, 0.2], [0, 1.7, 0.4], 0.07, 6); }), d: 160 }], [40], (v) => (v & 1) === 1);
   const pyl = (H: number) => model((g) => { g.use('metal', 0x9aa1a4); const wA = (y: number) => 3.2 * (1 - y / H) + 0.45; for (let i = 0; i < 12; i++) { const y0 = (i / 12) * H, y1 = ((i + 1) / 12) * H, a = wA(y0), b = wA(y1); const c = [[1, 1], [1, -1], [-1, -1], [-1, 1]]; c.forEach(([x, z], k) => { const [x2, z2] = c[(k + 1) % 4]; g.strut([x * a, y0, z * a], [x * b, y1, z * b], 0.11, 3); g.strut([x * a, y0, z * a], [x2 * b, y1, z2 * b], 0.06, 3); g.strut([x * b, y1, z * b], [x2 * b, y1, z2 * b], 0.05, 3); }); } for (const [y, w] of [[H * 0.68, 8], [H * 0.82, 6], [H * 0.95, 4.5]]) { for (const s of [-1, 1]) { g.strut([s * 0.6, y + 1.1, 0], [s * w, y, 0], 0.08, 3); g.strut([s * 0.6, y - 0.4, 0], [s * w, y, 0], 0.08, 3); g.use('plaster', 0x5b4038); g.cyl(s * w, y - 2, 0, 0.09, 0.09, 2, 5); g.use('metal', 0x9aa1a4); } } }); mk(P.pylon, [{ g: pyl(38), d: 1800, mc: 3 }], [60]);
-  for (let k = 0; k < CARS.length; k++) out.push({ t: P.car, v: (v) => CARMIX[v & 15] === k, f: new Field(carLods(k), [48, 260, 900]) });
+  for (let k = 0; k < CARS.length; k++) out.push({ t: P.car, v: (v) => kindOf(v) === k, f: new Field(carLods(k), [48, 260, 900]) });
   return out;
 }
 

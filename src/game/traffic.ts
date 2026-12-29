@@ -5,7 +5,7 @@ import type { Lod } from '../world/scatter';
 import { Roads, BUS, CAR as ROAD, CYCLE, FOOT, RAIL, type Edge } from '../world/roads';
 import { ID } from '../world/heightfield';
 import { Geo } from '../world/geo';
-import { CARCOL, CARMIX, CARS, carLods, glassMode, LAMP, PARCEL, PLATES, rndAt, TAXI, cabinOf } from '../world/cars';
+import { CARCOL, CARS, carLods, glassMode, kindOf, LAMP, PARCEL, PLATES, rndAt, TAXI, cabinOf } from '../world/cars';
 import { highOf, midOf, partsOf, Rig, type NearCar } from '../world/rig';
 import { P as PROP } from '../world/props';
 import { HX, HZ, NX, TILE } from '../render/globals';
@@ -117,7 +117,7 @@ export class Traffic {
     const cg = g.colliderGeometry(), o = g.build(); o.children.slice().forEach((c) => { const m = c as THREE.Mesh; const i = new THREE.InstancedMesh(m.geometry, m.material, at.length); at.forEach((q, k) => i.setMatrixAt(k, q)); i.castShadow = m.castShadow; i.frustumCulled = false; (i as any).maxCascade = 2; i.name = 'shelters'; this.group.add(i); }); at.forEach((q, k) => { const c = cg.clone(); c.applyMatrix4(q); this.g.ph.addStatic(c, 'shelter' + k); });
   }
   private make(kind: Kind, e: Edge, dir: number, lane: number, s: number): Agent {
-    const net = kind === 'bike' ? (q: Edge) => q.k === CYCLE : kind === 'bus' ? (q: Edge) => q.k === BUS || (q.k === ROAD && (q.uni ? q.wid > 3.2 : q.wid > 5.6)) : (q: Edge) => q.k === ROAD; const path = new Path(this.roads, this.g, net, kind === 'bus' ? 1.2 : kind === 'bike' ? 2.0 : 2.3, kind === 'bus' ? 2.2 : 1.4).start(e, dir, lane); const r = this.rnd; const model = kind === 'car' ? (r() < 0.07 ? TAXI : CARMIX[Math.floor(r() * 16)]) : 0; const K = CARS[model]; const L = kind === 'car' ? K.L : kind === 'bus' ? BUS_L[0] : 1.8; const ax = kind === 'car' ? K.ax : kind === 'bike' ? [-0.6, 0.56] : BUS_AX[0];
+    const net = kind === 'bike' ? (q: Edge) => q.k === CYCLE : kind === 'bus' ? (q: Edge) => q.k === BUS || (q.k === ROAD && (q.uni ? q.wid > 3.2 : q.wid > 5.6)) : (q: Edge) => q.k === ROAD; const path = new Path(this.roads, this.g, net, kind === 'bus' ? 1.2 : kind === 'bike' ? 2.0 : 2.3, kind === 'bus' ? 2.2 : 1.4).start(e, dir, lane); const r = this.rnd; const model = kind === 'car' ? (r() < 0.07 ? TAXI : kindOf(Math.floor(r() * 256))) : 0; const K = CARS[model]; const L = kind === 'car' ? K.L : kind === 'bus' ? BUS_L[0] : 1.8; const ax = kind === 'car' ? K.ax : kind === 'bike' ? [-0.6, 0.56] : BUS_AX[0];
     return { id: ++this.ids, kind, v: e.sp * 0.7, s, path, len: L, wid: kind === 'car' ? K.W : kind === 'bus' ? 2.55 : 0.6, f: -ax[0], r: ax[1], model, col: CARCOL[Math.floor(r() * 16)], rnd: r(), roll: 0, steer: 0, brake: 0, stuck: 0, p: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), h: 0, m: new THREE.Matrix4(), max: 0.82 + r() * 0.3, acc: kind === 'bus' ? 1.1 : kind === 'bike' ? 1.0 : 2.0, data: { fu: new Float32Array(NF * 4), lim: 99 }, cars: 1 };
   }
   private spawn(kind: Kind, rMin: number, rMax: number) {
