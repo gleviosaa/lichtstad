@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { btn, card, el, Sheet } from './sheet';
 import { lang, tx } from './text';
@@ -14,8 +15,9 @@ import { MAX_CARS, modelOf, MODELS, PAINTS, plateText, REPAINT, REPLATE } from '
 
 /** what the phone hands over to the rest of the interface */
 export interface Actions { map(): void; jobs(): void; taxi(p: Place): void; home(id: string): void; camera(): void; settings(): void; /** nickname and room code */ room(): void }
-type App = 'home' | 'taxi' | 'cars' | 'album' | 'music' | 'notes' | 'friends';
+type App = 'home' | 'taxi' | 'cars' | 'album' | 'music' | 'notes' | 'friends' | 'games';
 const ICON: Record<string, [string, string]> = {
+  games: ['#8a5a3c', '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.500 9.200h17M3.500 14.800h17M9.200 3.500v17M14.800 3.500v17"/><circle cx="6.400" cy="17.600" r="1"/><circle cx="17.600" cy="6.400" r="1"/>'],
   friends: ['#4a6fa5', '<circle cx="8.5" cy="8" r="3.2"/><path d="M2.5 19c0-3.500 2.600-5.500 6-5.500s6 2 6 5.500"/><circle cx="16.500" cy="9" r="2.600"/><path d="M16.500 13.500c2.900 0 5 1.700 5 4.500"/>'],
   map: ['#3d7a5c', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>'],
   jobs: ['#8a5a2b', '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3M3 13h18"/>'],
@@ -45,15 +47,15 @@ export class Phone extends Sheet {
   private top() { return this.msg ? [el('p', '', this.msg)] : []; }
   private draw() {
     this.purse(); const y = this.body.scrollTop; this.body.replaceChildren(); this.tabs([], '', () => {}); this.foot.replaceChildren(...(this.app === 'home' ? [] : [btn(tx('‹ Geri', '‹ Back'), () => this.back())]));
-    this.title({ home: tx('Telefon', 'Phone'), taxi: tx('Taksi', 'Taxi'), cars: tx('Araçlarım', 'My vehicles'), album: tx('Galeri', 'Gallery'), music: tx('Müzik', 'Music'), notes: tx('Notlar', 'Notes'), friends: tx('Arkadaşlar', 'Friends') }[this.app]);
-    ({ home: () => this.home(), taxi: () => this.taxi(), cars: () => this.cars(), album: () => this.album(), music: () => this.music(), notes: () => this.notes(), friends: () => this.friends() })[this.app](); this.body.scrollTop = y;
+    this.title({ home: tx('Telefon', 'Phone'), taxi: tx('Taksi', 'Taxi'), cars: tx('Araçlarım', 'My vehicles'), album: tx('Galeri', 'Gallery'), music: tx('Müzik', 'Music'), games: tx('Oyunlar', 'Games'), notes: tx('Notlar', 'Notes'), friends: tx('Arkadaşlar', 'Friends') }[this.app]);
+    ({ home: () => this.home(), taxi: () => this.taxi(), cars: () => this.cars(), album: () => this.album(), music: () => this.music(), notes: () => this.notes(), friends: () => this.friends(), games: () => this.games() })[this.app](); this.body.scrollTop = y;
   }
   // ---- first screen
   private clock() { const h = this.g.atmo.hours; return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`; }
   private home() {
     const T = this.g.life, ap = el('div', 'ap'), A = (id: string, n: string, f: () => void) => { const b = btn('', f, ''), s = el('span'); s.style.background = ICON[id][0]; s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id][1]}</svg>`; b.append(s, el('em', '', n)); (b.lastChild as HTMLElement).style.fontStyle = 'normal'; ap.append(b); };
     A('map', tx('Harita', 'Map'), () => this.out(this.act.map)); A('jobs', tx('İşler', 'Jobs'), () => this.out(this.act.jobs)); A('taxi', tx('Taksi', 'Taxi'), () => this.go('taxi')); A('cars', tx('Araçlarım', 'Vehicles'), () => this.go('cars'));
-    A('camera', tx('Kamera', 'Camera'), () => this.out(this.act.camera)); A('album', tx('Galeri', 'Gallery'), () => this.go('album')); A('music', tx('Müzik', 'Music'), () => this.go('music')); A('notes', tx('Notlar', 'Notes'), () => this.go('notes')); A('friends', tx('Arkadaşlar', 'Friends'), () => this.go('friends')); A('settings', tx('Ayarlar', 'Settings'), () => this.out(this.act.settings));
+    A('camera', tx('Kamera', 'Camera'), () => this.out(this.act.camera)); A('album', tx('Galeri', 'Gallery'), () => this.go('album')); A('music', tx('Müzik', 'Music'), () => this.go('music')); A('notes', tx('Notlar', 'Notes'), () => this.go('notes')); A('friends', tx('Arkadaşlar', 'Friends'), () => this.go('friends')); A('games', tx('Oyunlar', 'Games'), () => this.go('games')); A('settings', tx('Ayarlar', 'Settings'), () => this.out(this.act.settings));
     this.body.append(el('div', 'ck', this.clock()), el('div', 'dt', L(KIND_NAMES[this.g.atmo.weather.kind]) + ' · Eindhoven'), ap);
     if (!T.off) { const gg = el('div', 'gg'); for (const [n, v, d] of [[tx('Tokluk', 'Food'), T.food, tx('süzülürken daha uzun havada kalırsın', 'you glide for longer')], [tx('Enerji', 'Energy'), T.rest, tx('daha hızlı koşarsın', 'you run faster')], [tx('Keyif', 'Mood'), T.joy, tx('biraz daha çok bahşiş', 'slightly better tips')]] as const) { const b = el('div'), i = el('i'); i.style.width = Math.round(v * 100) + '%'; b.append(i); b.title = d; b.setAttribute('role', 'meter'); b.setAttribute('aria-valuenow', String(Math.round(v * 100))); b.setAttribute('aria-label', n); gg.append(el('span', '', n), b); } this.body.append(gg, el('p', '', this.boon())); }
   }
@@ -82,6 +84,15 @@ export class Phone extends Sheet {
     const h = g.homes.cur, own = !!h && g.homes.owns(h) && !g.homes.guest(h);
     A(tx('Eve çağır', 'Invite home'), own ? homeName(h!.def.id) : tx('Önce kendi evine gir', 'Go into your own home first'), () => this.out(() => C.invite(f, 'home', h!.def.id)), !own);
     A(F.quiet(f) ? tx('Sesini aç', 'Unmute') : tx('Sustur', 'Mute'), F.quiet(f) ? tx('Mesajlarını yeniden gör', 'See their messages again') : tx('Mesajları ve davetleri görünmez', 'Their messages and invitations stay hidden'), () => { F.mute(f, !F.quiet(f)); this.draw(); });
+  }
+  // ---- games
+  private games() {
+    const g = this.g, ls = el('div', 'ls'), H = g.hunt, t = g.tables.nearest(), h = g.hoops.nearest(), to = (x: number, z: number) => { const d = Math.hypot(x - g.hpos.x, z - g.hpos.z); return d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'; };
+    const go = (p: THREE.Vector3, yaw: number, n: string) => this.out(() => g.company.on.go?.(p, yaw, n));
+    this.body.append(el('p', '', tx('Tek başına, mahalleden biriyle ya da odandaki arkadaşlarınla.', 'On your own, with somebody from the neighbourhood or with the friends in your room.')), ls);
+    ls.append(card(tx('Işık avı', 'Light hunt'), H.on ? H.line || tx('Şu an sürüyor · 18 Septemberplein', 'Going on now · 18 Septemberplein') : tx('18 Septemberplein çevresinde 20 ışık, 5 dakika', '20 lights round 18 Septemberplein, 5 minutes'), () => this.out(() => { const [x, z] = H.door, far = Math.hypot(x - g.hpos.x, z - g.hpos.z) > 60 || g.rooms.inside; if (far) g.company.on.go?.(new THREE.Vector3(x, g.hf.at(x, z) + 0.1, z), 0.5, '18 Septemberplein'); H.begin(); })));
+    if (t) ls.append(card(tx('Satranç ve dama', 'Chess and draughts'), tx('En yakın masa ', 'Nearest table ') + to(t.x, t.z) + tx(' uzakta', ' away'), () => { const s = g.tables.approach(t); go(s, t.yaw, tx('Oyun masası', 'Game table')); }));
+    if (h) ls.append(card(tx('Basket', 'Basketball'), tx('En yakın pota ', 'Nearest hoop ') + to(h.x, h.z) + tx(' uzakta', ' away'), () => go(g.hoops.line(h), h.yaw, tx('Pota', 'Basketball hoop'))));
   }
   // ---- taxi
   private taxi() {

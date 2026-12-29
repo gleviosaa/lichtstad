@@ -307,6 +307,14 @@ Use Node.js with the project's npm dependencies installed. On one computer run `
 
 **On the phone (`O`) under Friends** you see who is in the room and how far away they are. *Go to them* puts you beside them, *Show the way* lets the route follow them, *Invite home* works while you are in a home of your own (they see your furniture, never your photos), and *Mute* hides their messages. Friends are also on the minimap and the map as a dot with their first letter. `E` beside a friend's car that stands still gets you in, `C` looks out of the window or from outside. An invitation is answered with `Y` or `⌫`.
 
+**Games** work alone and in a room, and are listed on the phone (`O`) under Games:
+
+- *Chess and draughts* at the concrete tables near seven landmarks, or at the chess table you can buy for your home. Sit down with `E`, choose a game, then play Sanne, Joris or Hans (three strengths) or ask a friend in the room. Draughts follows the Dutch rules: 10 × 10, taking is compulsory and the way that takes most goes first. Both sides check every move. `node_modules/.bin/tsx tools/check-boards.ts` compares the move generators with published counts.
+- *Basketball* at four hoops: sixty seconds, `E` raises the ball, `E` again lets go. The room sees your score.
+- *Light hunt*: twenty lights round 18 Septemberplein, five minutes, the same places for everybody. The last minute shows the rest on the map.
+
+The tables and hoops are additions of the game, not real street furniture.
+
 Everything goes over one WebSocket (`tools/rooms.mjs`, `tools/socket.mjs`, no extra packages). The server checks every message, limits their size and number, and forgets a player whose connection has been silent for 12 seconds. When the connection breaks the game goes on alone and joins the room again by itself. Test the endpoint with `node tools/check-friends.mjs http://localhost:5272`.
 
 For a two-player browser check, run `npm run build` then `node tools/check-multiplayer.mjs`. Open the printed test URL in a WebGL2 browser and keep it in front until PASS or FAIL appears. The check runs two game frames on port 5274, joins a test room, checks both avatars and scarves, walks one player and leaves the room.

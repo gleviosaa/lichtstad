@@ -207,6 +207,14 @@ export class People {
     w.mode='npc';w.y=w.data.y=p.y;w.data.home=0;w.data.rest='idle';w.data.hold='';w.data.umb=false;
     return w;
   }
+  /** somebody who sits down across the game table until dismiss(); in a room they are drawn by serve() */
+  partner(p:THREE.Vector3,h:number,seat:number,type:number,room:boolean){
+    const w=this.walker('stroll',p.x,p.z,0,Math.min(type,this.folk.length-1)),n=this.walk.length;
+    this.sit(w,{x:p.x,y:p.y+seat,z:p.z,h});w.y=p.y;w.data.stay=1e9;w.data.rest=w.clip=w.from='sit';w.data.hold='';
+    if(room){this.walk.length=n;w.data.y=p.y;}
+    return w;
+  }
+  dismiss(w:Walker){const i=this.walk.indexOf(w);if(i>=0)this.walk.splice(i,1);}
   serve(w:Walker,dt:number){
     const g=this.g;w.data.talk=g.input.enabled?0:1; this.step(w,dt);
     g.ph.folk.length=0;g.ph.folk.push({x:w.x,y:w.y,z:w.z,r:.29,h:1.75});

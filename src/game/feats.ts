@@ -5,7 +5,7 @@ import { STEPS } from './story';
 
 type Pair = [string, string];
 /** running totals, kept with the save */
-export type Tally = Partial<Record<'walk' | 'ride' | 'drive' | 'glide' | 'far' | 'hang' | 'wall' | 'rope' | 'lamp' | 'clean' | 'hard' | 'cars' | 'wreck' | 'high' | 'storm' | 'late' | 'pass' | 'photo' | 'train' | 'bus' | 'all' | 'one' | 'bail' | 'poles' | 'smile' | 'slip', number>>;
+export type Tally = Partial<Record<'walk' | 'ride' | 'drive' | 'glide' | 'far' | 'hang' | 'wall' | 'rope' | 'lamp' | 'clean' | 'hard' | 'cars' | 'wreck' | 'high' | 'storm' | 'late' | 'pass' | 'photo' | 'train' | 'bus' | 'all' | 'one' | 'bail' | 'poles' | 'smile' | 'slip' | 'board' | 'hoop' | 'hunt', number>>;
 export interface Feat { id: string; group: 0 | 1 | 2 | 3; name: Pair; how: Pair; goal: number; /** km and so on, for the counter */ unit?: string; val: (g: Game, t: Tally) => number }
 const bits = (n: number) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
 const done = (g: Game, f: (p: Game['quest']['list'][number]) => boolean) => g.quest.list.filter((p) => f(p) && p.done).length;
@@ -28,6 +28,9 @@ export const FEATS: Feat[] = [
   { id: 'train', group: 1, name: ['Spoorzoeker', 'Spoorzoeker'], how: ['Trenle bir istasyondan ötekine git', 'Take the train from one station to the other'], goal: 1, val: (_g, t) => t.train ?? 0 },
   { id: 'bus', group: 1, name: ['Volgende halte', 'Volgende halte'], how: ['Şehir otobüsüyle beş kez durak değiştir', 'Ride a city bus to another stop five times'], goal: 5, val: (_g, t) => t.bus ?? 0 },
   { id: 'pass', group: 1, name: ['Mahalle maçı', 'Street football'], how: ['Top oynayan bir grupla on kez paslaş', 'Swap ten passes with people playing football'], goal: 10, val: (_g, t) => t.pass ?? 0 },
+  { id: 'board', group: 1, name: ['Damkampioen', 'Damkampioen'], how: ['Üç kez satranç ya da dama kazan', 'Win three games of chess or draughts'], goal: 3, val: (_g, t) => t.board ?? 0 },
+  { id: 'hoop', group: 1, name: ['Buzzer beater', 'Buzzer beater'], how: ['Bir dakikada basketten 20 sayı at', 'Score 20 at the basket in one minute'], goal: 20, val: (_g, t) => t.hoop ?? 0 },
+  { id: 'hunt', group: 1, name: ['Lichtjesjacht', 'Lichtjesjacht'], how: ['Işık avında toplam 30 ışık bul', 'Find 30 lights in light hunts'], goal: 30, val: (_g, t) => t.hunt ?? 0 },
   { id: 'hang', group: 2, name: ['Parmak uçları', 'Fingertips'], how: ['25 kez kenara tutun', 'Catch an edge 25 times'], goal: 25, val: (_g, t) => t.hang ?? 0 },
   { id: 'wall', group: 2, name: ['Duvardan duvara', 'Wall to wall'], how: ['20 kez duvardan sıçra', 'Jump off a wall 20 times'], goal: 20, val: (_g, t) => t.wall ?? 0 },
   { id: 'rope', group: 2, name: ['Işığın ucunda', 'On a thread of light'], how: ['Işık ipiyle 10 düşüşten dön', 'Come back from 10 falls on the rope of light'], goal: 10, val: (_g, t) => t.rope ?? 0 },

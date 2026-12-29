@@ -17,6 +17,8 @@ export function arrow(c: CanvasRenderingContext2D, x: number, y: number, r: numb
 
 /** the flag of a destination of your own */
 export function flag(c: CanvasRenderingContext2D, x: number, y: number) { c.save(); c.translate(x, y); c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = '#14181d'; c.fillStyle = '#ff7a4a'; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -20); c.lineTo(14, -15); c.lineTo(1.5, -10); c.lineTo(1.5, 0); c.closePath(); c.stroke(); c.fill(); c.restore(); }
+/** the last lights of a hunt */
+function lights(c: CanvasRenderingContext2D, g: Game, X: (x: number) => number, Y: (z: number) => number) { for (const p of g.hunt.hints) { c.beginPath(); c.arc(X(p.x), Y(p.z), 4, 0, 7); c.fillStyle = '#ffd46b'; c.fill(); c.lineWidth = 1.6; c.strokeStyle = '#14181d'; c.stroke(); } }
 /** where the friends are: a dot with their first letter */
 const HUES = ['#7fd0ff', '#ffb0d9', '#b9f08a', '#ffd46b', '#d3b2ff'];
 function mates(c: CanvasRenderingContext2D, g: Game, X: (x: number) => number, Y: (z: number) => number, r: number, rim?: number) {
@@ -49,6 +51,7 @@ export class Minimap {
     this.hits = []; const list = PLACES.map((p) => ({ p, dx: p.x - P.x, dz: p.z - P.z, D: Math.hypot(p.x - P.x, p.z - P.z) })).sort((a, b) => b.D - a.D); const rim = list.filter((l) => l.D * k > R - 12); const far = new Set(rim.slice(0, Math.max(0, rim.length - 7)).map((l) => l.p));
     const used: number[] = []; for (const l of [...list].reverse()) { const out = l.D * k > R - 12; if (!out || far.has(l.p)) continue; const a = Math.atan2(l.dz, l.dx); if (used.some((u) => Math.abs(Math.atan2(Math.sin(u - a), Math.cos(u - a))) < 0.17)) { far.add(l.p); continue; } used.push(a); }
     for (const l of list) { if (far.has(l.p)) continue; const out = l.D * k > R - 12; const f = out ? (R - 1) / l.D : k; const x = S / 2 + l.dx * f, y = S / 2 + l.dz * f; const r = out ? 8 : 12; badge(c, x, y, r, l.p, this.state(l.p), out ? 0.92 : 1); this.hits.push({ p: l.p, x, y, r }); }
+    lights(c, g, (x) => S / 2 + (x - P.x) * k, (z) => S / 2 + (z - P.z) * k);
     mates(c, g, (x) => S / 2 + (x - P.x) * k, (z) => S / 2 + (z - P.z) * k, 7.5, R - 4);
     arrow(c, S / 2, S / 2, 8.5, g.player.yaw + Math.PI); c.font = '600 11px ui-sans-serif, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffc46b'; c.strokeStyle = '#101317'; c.lineWidth = 3; c.strokeText('N', S / 2, 17); c.fillText('N', S / 2, 17);
     const h = this.hover; if (h) { const D = Math.hypot(h.x - P.x, h.z - P.z); const s = `${h.name}  ${D < 1000 ? Math.round(D) + ' m' : (D / 1000).toFixed(1) + ' km'}`; c.font = '600 12px ui-sans-serif, system-ui'; const w = c.measureText(s).width + 18; c.fillStyle = 'rgba(14,17,21,.92)'; c.beginPath(); c.roundRect(S / 2 - w / 2, S - 48, w, 24, 6); c.fill(); c.fillStyle = '#f4efe4'; c.fillText(s, S / 2, S - 35.5); }
@@ -165,6 +168,6 @@ export class WorldMap {
       if(!spot)continue;
       taken.push(box(spot[0],spot[1]));c.strokeStyle='#10171c';c.lineWidth=4;c.strokeText(s.name,spot[0],spot[1]);c.fillStyle='#ffe3b8';c.fillText(s.name,spot[0],spot[1]);
     }
-    const P = this.g.hpos; mates(c, this.g, X, Y, 9); arrow(c, X(P.x), Y(P.z), 13, this.g.player.yaw + Math.PI); const m = [50, 100, 200, 500, 1000, 2000].find((q) => q * k > 90) || 2000; c.strokeStyle = '#f4efe4'; c.lineWidth = 2; c.beginPath(); c.moveTo(w - 40 - m * k, h - 40); c.lineTo(w - 40, h - 40); c.stroke(); c.fillStyle = '#f4efe4'; c.font = '600 12px ui-sans-serif, system-ui'; c.textAlign = 'right'; c.fillText(m < 1000 ? m + ' m' : m / 1000 + ' km', w - 40, h - 54);
+    const P = this.g.hpos; lights(c, this.g, X, Y); mates(c, this.g, X, Y, 9); arrow(c, X(P.x), Y(P.z), 13, this.g.player.yaw + Math.PI); const m = [50, 100, 200, 500, 1000, 2000].find((q) => q * k > 90) || 2000; c.strokeStyle = '#f4efe4'; c.lineWidth = 2; c.beginPath(); c.moveTo(w - 40 - m * k, h - 40); c.lineTo(w - 40, h - 40); c.stroke(); c.fillStyle = '#f4efe4'; c.font = '600 12px ui-sans-serif, system-ui'; c.textAlign = 'right'; c.fillText(m < 1000 ? m + ' m' : m / 1000 + ' km', w - 40, h - 54);
   }
 }

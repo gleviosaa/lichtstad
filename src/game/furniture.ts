@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Geo } from '../world/geo';
+import { gameTable } from '../world/boardset';
 
 /** where a piece may stand: on the floor, flat on the floor under everything else, on a wall, or on a table top */
 export type Spot = 'floor' | 'rug' | 'wall' | 'top';
@@ -9,7 +10,7 @@ export interface Piece {
   /** footprint and height in metres; a wall piece hangs with its middle at `at` */ w: number; d: number; h: number; spot: Spot; at?: number;
   /** height of a surface that small things can stand on */ top?: number;
   /** places to sit: x, height of the seat, z */ sit?: [number, number, number][];
-  use?: 'bed' | 'wardrobe' | 'music';
+  use?: 'bed' | 'wardrobe' | 'music' | 'game';
   /** light: height, colour, reach, strength */ lamp?: [number, number, number, number];
   build: (g: Geo) => void;
 }
@@ -49,6 +50,7 @@ export const PIECES: Piece[] = [
   { id: 'chair', n: ['Ahşap sandalye', 'Wooden chair'], price: 8, w: 0.46, d: 0.5, h: 0.84, spot: 'floor', sit: [[0, 0.46, 0.02]], build: (g) => { g.use('wood', OAK); g.box(0, 0.42, 0.02, 0.44, 0.035, 0.42, { bevel: 0.012 }); for (const x of [-0.18, 0.18]) { g.strut([x * 1.12, 0, 0.21], [x, 0.43, 0.18], 0.016, 10); g.strut([x * 1.12, 0, -0.23], [x, 0.43, -0.16], 0.016, 10); g.strut([x, 0.43, -0.16], [x * 1.05, 0.84, -0.225], 0.014, 10); } g.box(0, 0.7, -0.215, 0.42, 0.13, 0.02, { bevel: 0.008 }); g.strut([-0.18, 0.22, 0.19], [0.18, 0.22, 0.19], 0.009, 8); } },
   { id: 'dining', n: ['Yemek masası', 'Dining table'], price: 28, w: 1.6, d: 0.85, h: 0.75, spot: 'floor', top: 0.75, build: (g) => { g.use('wood', OAK); g.box(0, 0.715, 0, 1.6, 0.036, 0.85, { bevel: 0.012 }); g.use('metal', BLACK); for (const x of [-0.62, 0.62]) { g.strut([x, 0.01, -0.36], [x, 0.71, -0.24], 0.018, 4, { square: true }); g.strut([x, 0.01, 0.36], [x, 0.71, 0.24], 0.018, 4, { square: true }); g.box(x, 0, 0, 0.036, 0.02, 0.76); g.box(x, 0.69, 0, 0.036, 0.026, 0.52); } } },
   { id: 'coffee', n: ['Sehpa', 'Coffee table'], price: 14, w: 0.9, d: 0.9, h: 0.38, spot: 'floor', top: 0.38, build: (g) => { g.use('wood', WALNUT); g.cyl(0, 0.35, 0, 0.45, 0.45, 0.03, 40); g.cyl(0, 0.15, 0, 0.36, 0.36, 0.02, 32); for (let i = 0; i < 3; i++) { const a = i * 2.094; g.strut([Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4], [Math.sin(a) * 0.34, 0.35, Math.cos(a) * 0.34], 0.017, 10); } g.use('plaster', 0xd8cdb9); g.box(0.05, 0.17, 0.05, 0.26, 0.025, 0.2); g.use('plaster', 0x9c4030); g.box(0.04, 0.195, 0.04, 0.24, 0.02, 0.18); } },
+  { id: 'gametable', n: ['Satranç masası', 'Chess table'], price: 36, w: 0.8, d: 1.82, h: 0.75, spot: 'floor', use: 'game', sit: [[0, 0.47, 0.74], [0, 0.47, -0.74]], build: (g) => gameTable(g, true) },
   { id: 'desk', n: ['Çalışma masası', 'Desk'], price: 22, w: 1.2, d: 0.6, h: 0.74, spot: 'floor', top: 0.74, build: (g) => { g.use('wood', OAK); g.box(0, 0.71, 0, 1.2, 0.03, 0.6, { bevel: 0.01 }); g.box(0.38, 0.5, -0.02, 0.38, 0.2, 0.52, { bevel: 0.01 }); g.use('brass', 0xcda35a); g.box(0.38, 0.6, 0.246, 0.12, 0.012, 0.016); g.use('metal', BLACK); legs(g, 1.08, 0.48, 0.71, 0.014, 0.02); } },
   { id: 'bed', n: ['Tek kişilik yatak', 'Single bed'], price: 26, w: 0.98, d: 2.12, h: 0.95, spot: 'floor', use: 'bed', sit: [[0, 0.5, 0.5]], build: (g) => bed(g, 0.96, 0x7f8f96, OAK) },
   { id: 'double', n: ['Çift kişilik yatak', 'Double bed'], price: 48, w: 1.66, d: 2.12, h: 0.95, spot: 'floor', use: 'bed', sit: [[0, 0.5, 0.5]], build: (g) => bed(g, 1.62, 0x3f5560, WALNUT) },

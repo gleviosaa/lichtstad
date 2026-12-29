@@ -69,7 +69,7 @@ export class Friends {
   }
   private hear(m:Msg){
     const f=typeof m.id==='string'?this.peers.get(m.id):undefined;
-    if(m.t==='you'){this.me=m.id;this.last=this.dressed='';this.clear();for(const c of m.others)this.peers.set(c.id,new Friend(this.g,c));this.roster();}
+    if(m.t==='you'){this.me=m.id;this.last=this.dressed='';this.clear();for(const c of m.others)this.peers.set(c.id,new Friend(this.g,c));this.roster();this.g.hunt.clear();if(m.hunt)this.g.hunt.start(m.hunt.seed,m.hunt.left/1000,m.hunt.got);}
     else if(m.t==='in'){this.peers.get(m.p.id)?.remove();this.peers.set(m.p.id,new Friend(this.g,m.p));this.roster();this.on.info?.(tx(`${m.p.name} odaya girdi`,`${m.p.name} came in`));}
     else if(m.t==='out'){if(f){f.remove();this.peers.delete(f.id);this.roster();this.on.info?.(tx(`${f.name} odadan çıktı`,`${f.name} left`));}}
     else if(m.t==='at')for(const [id,at] of m.l)this.peers.get(id)?.move(at);
@@ -77,6 +77,12 @@ export class Friends {
     else if(m.t==='say'){if(f&&!this.quiet(f)){f.say(String(m.s));this.on.say?.(f,String(m.s));}}
     else if(m.t==='sign'){if(f&&!this.quiet(f))gesture(f.hero,m.e);}
     else if(m.t==='to'){if(f&&m.m)this.g.company.hear(f,m.m);}
+    else if(m.t==='hunt'){
+      if(m.end)this.g.hunt.end(m.won);
+      else{this.g.hunt.start(m.seed,m.left/1000,m.got);this.on.info?.(m.by===this.me?tx('Işık avı başlıyor','The light hunt begins'):tx(`${this.peers.get(m.by)?.name??'…'} bir ışık avı başlattı · 18 Septemberplein`,`${this.peers.get(m.by)?.name??'…'} has started a light hunt · 18 Septemberplein`));}
+    }
+    else if(m.t==='found')this.g.hunt.found(m.i,m.id);
+    else if(m.t==='shot'){if(f&&!this.quiet(f))this.g.hoops.hear(f,m.n);}
     else if(m.t==='slow')this.on.info?.(tx('Biraz yavaş: bu mesaj gönderilmedi.','Slow down a little: this message was not sent.'));
   }
   private roster(){this.status.textContent=this.room+'  ·  '+[this.look.name,...this.list.map(p=>p.name)].join(' + ');}
