@@ -6,7 +6,7 @@ import type { Heightfield } from './heightfield';
 import type { LampMap } from './props';
 import { LIGHTS, RUNWAY, STANDS, WINDSOCK } from './airfield-data';
 import { Geo } from './geo';
-import { LIVERIES, plane } from './plane';
+import { LIVERIES, plane, wheels } from './plane';
 import { Glass } from './square';
 import { airpark } from './airpark';
 
@@ -102,7 +102,7 @@ const FONT = '"Helvetica Neue", Arial, sans-serif';
 const FLIGHTS = [['06:25', 'Málaga'], ['06:40', 'Budapest'], ['07:05', 'İstanbul'], ['07:30', 'Lisboa'], ['08:10', 'Milano'], ['09:15', 'Kraków'], ['10:20', 'Dublin'], ['11:45', 'Alicante'], ['12:30', 'Sofia'], ['13:55', 'Porto']];
 
 export class Airport {
-  group = new THREE.Group(); private near = new THREE.Group(); private field = new THREE.Group(); private sky = new THREE.Group(); private sock: THREE.Object3D | null = null; private lights: THREE.InstancedMesh | null = null; private t = 20; private mode = 0;
+  group = new THREE.Group(); private near = new THREE.Group(); private field = new THREE.Group(); private sky = new THREE.Group(); private sock: THREE.Object3D | null = null; private legs: THREE.Object3D | null = null; private lights: THREE.InstancedMesh | null = null; private t = 20; private mode = 0;
   steps: (() => void)[] = [];
   constructor(private hf: Heightfield, ph: Physics, lm: LampMap) {
     const { x, z, yaw } = AIR, y = Math.max(...[[-80, -18], [-30, -18], [-56, 0], [-80, 14], [-30, 14], [-56, -10]].map(([u, v]) => hf.at(x + u * 0.572 + v * 0.82, z - u * 0.82 + v * 0.572))) - 0.02, M = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z), w = (u: number, v: number) => V(u, 0, v).applyMatrix4(M), h = (u: number, v: number) => { const p = w(u, v); return hf.at(p.x, p.z) - y; }; const c = new THREE.Color();
@@ -123,7 +123,7 @@ export class Airport {
   /** parked aircraft: three liveries, merged per livery; half of the stands are taken */
   private stands(ph: Physics) {
     const take = [0, 2, 3, 5, 7, 8, 11, 13]; for (const k of [0, 1, 2]) { const g = new Geo(); for (const [i, s] of take.entries()) { if (i % 3 !== k) continue; const [x, z, t] = STANDS[s]; g.push().at(x + 5800, this.hf.at(x, z), z + 1700, -t); plane(g, LIVERIES[k]); this.stairs(g); g.pop(); } const o = g.build(); o.position.set(-5800, 0, -1700); o.name = 'aircraft' + k; o.updateMatrixWorld(true); this.near.add(o); const q = g.colliderGeometry(); q.translate(-5800, 0, -1700); ph.addStatic(q, 'air-planes' + k); }
-    const g = new Geo(); plane(g, LIVERIES[0], false); const o = g.build(); this.sky.add(o); this.sky.name = 'flight'; this.sky.visible = false;
+    const g = new Geo(); plane(g, LIVERIES[0], false); const o = g.build(); this.sky.add(o); const w = new Geo(); wheels(w); this.legs = w.build(); this.sky.add(this.legs); this.sky.name = 'flight'; this.sky.visible = false;
   }
   /** steps on wheels at the front door, and cones round the wing tips */
   private stairs(g: Geo) {
@@ -143,6 +143,6 @@ export class Airport {
     this.t += dt; const S = this.sky; if (!S.children.length) return; const A = RUNWAY['03'], B = RUNWAY['21'], L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L; const D = this.mode ? 62 : 58; if (this.t > D + 55) { this.t = 0; this.mode ^= 1; } const t = this.t; S.visible = t < D; if (!S.visible) return; let s: number, h: number, up: number;
     if (!this.mode) { /* take-off from 03: 2.1 m/s2 to 76 m/s, then climbing at 8 m/s */ const r = 36.2, v = Math.max(0, t - 4) * 2.1; s = t < r + 4 ? 40 + v * v / 4.2 : 40 + 76 * 76 / 4.2 + (t - r - 4) * 82; const a = Math.max(0, t - r - 3.5); h = a < 6 ? a * a * 0.72 : 25.9 + (a - 6) * 10; up = Math.min(0.24, Math.max(0, t - r - 2) * 0.06); }
     else { /* landing on 03: 3 degrees at 70 m/s, touching down 380 m in */ const q = 30, a = t - q; if (a < 0) { s = 380 + a * 70; h = Math.max(0, -a * 3.6 - 1.5 * Math.exp(a / 2.2) * 0); if (-a < 4) h = a * a * 0.9 * 1; up = 0.05; } else { const k = Math.min(a, 26); s = 380 + 70 * k - 1.25 * k * k; h = 0; up = Math.max(0, 0.05 - a * 0.02); } }
-    const x = A[0] + ux * s, z = A[1] + uz * s; S.position.set(x, this.hf.at(x, z) + h + (h > 0 ? 0 : 0), z); S.rotation.set(0, Math.atan2(-uz, ux), up, 'YXZ');
+    const x = A[0] + ux * s, z = A[1] + uz * s; S.position.set(x, this.hf.at(x, z) + h + (h > 0 ? 0 : 0), z); S.rotation.set(0, Math.atan2(-uz, ux), up, 'YXZ'); if (this.legs) this.legs.visible = this.mode ? h < 260 : h < 45;
   }
 }
