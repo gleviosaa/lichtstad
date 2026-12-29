@@ -217,3 +217,11 @@ node tools/geo/decks.mjs
 Diğer modeller, dokular ve sesler kodla üretilir. Yazılım paketleri dahil tam liste: [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md).
 
 *Durum: 2026-12-29 | 13 adımlık hikâye, 5 usta parkuru, 5 gizli yer, iki son, sürülebilen arabalar, 2 yan iş ve iki istasyon arasında tren*
+
+## Night Shift and neighbourhood stories
+
+Start **Night Shift** from the title, or open **M** and select a shop in the Night shift tab. Use **Route** for guidance or **Travel nearby** to go straight to the street. On foot, press **E** to enter, walk to the counter and talk, then try the recorder on your right. Use the numbered choices or click. **Esc** leaves a conversation. Return through the double doors or choose your next stop on the map. Visit the six shops in any order. Your recordings and ending are saved separately from the main quest in the same browser save.
+
+Talk to passers-by or open **J** to take an errand. **E** collects and delivers each item on foot at street level. Try approaching the ginger cat at 18 Septemberplein or calling to birds. The journal keeps your field notes. Outside, **Esc → Find a parked car** locates a nearby parked vehicle when one is available. Use **E** to get in, **C** to change views and **Space** to brake.
+
+The searchable city directory uses a local OpenStreetMap snapshot. See [data credits and limitations](docs/ATTRIBUTION.md).

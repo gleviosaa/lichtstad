@@ -212,6 +212,30 @@ export class Traffic {
   private field(kind: number) { return this.g.city.props.filter((p) => p.t === PROP.car)[kind].f; }
   private info(kind: number, tint: number, rnd: number, x: number, y: number, z: number, h: number, v: number, parked: boolean, crew: boolean, id: string, dist: number): NearCar { const K = CARS[kind], m = midOf(kind); if (!PLATES.length) carLods(kind); return { kind, tint, plate: PLATES[Math.floor(rnd * 16)] ?? '', x: x - Math.sin(h) * m, y, z: z - Math.cos(h) * m, yaw: h, v, parked, crew, L: K.L, W: K.W, H: highOf(kind), wheelbase: K.ax[1] - K.ax[0], track: K.W - 0.22, wheelR: K.wr, id, rnd, dist }; }
   /** the nearest car whose bodywork is within r metres: parked, waiting, driving or left behind */
+  /** Access a parked car already streamed in the district. No vehicle is spawned. */
+  parkingSpot(){
+    const P=this.g.hpos,H=this.g.hf;
+    let best=Infinity,spot:{x:number,z:number,yaw:number}|undefined;
+    let kind=0;
+    for(const prop of this.g.city.props){
+      if(prop.t!==PROP.car)continue;
+      const K=CARS[kind++];
+      for(const a of prop.f.tiles.values())for(let j=0;j<a.length;j+=ST){
+        const x=a[j],z=a[j+2],h=a[j+3]+Math.PI,d=Math.hypot(x-P.x,z-P.z);
+        if(d>best||d<5||Math.abs(a[j+1]-H.at(x,z))>1.3)continue;
+        for(const s of [-1,1]){
+          const r=s*(K.W/2+.83),px=x+Math.cos(h)*r+Math.sin(h)*.56,pz=z-Math.sin(h)*r+Math.cos(h)*.56;
+          const ground=H.id(px,pz);
+          if(ground===ID.building||ground===ID.water||Math.abs(H.at(px,pz)-a[j+1])>.32)continue;
+          const yaw=Math.atan2(px-x,pz-z)+s*.39;
+          if([1,2,3].some(t=>H.id(px+Math.sin(yaw)*t,pz+Math.cos(yaw)*t)===ID.building))continue;
+          const score=d+(ground===ID.tiles||ground===ID.klinker?0:30);
+          if(score<best){best=score;spot={x:px,z:pz,yaw};}
+        }
+      }
+    }
+    return spot;
+  }
   private find(x: number, z: number, r: number): NearCar | null {
     let b: NearCar | null = null, bd = r; const H = this.g.hpos.y; const away = (kind: number, cx: number, cz: number, h: number) => { const dx = x - cx, dz = z - cz, s = Math.sin(h), c = Math.cos(h), K = CARS[kind]; return Math.hypot(Math.max(0, Math.abs(dx * s + dz * c) - K.L / 2), Math.max(0, Math.abs(dx * c - dz * s) - K.W / 2)); };
     for (const a of this.list) { if (a.kind !== 'car' || (a.data.me && !a.data.left) || Math.abs(a.p.y - H) > 2.5 || Math.abs(a.p.x - x) + Math.abs(a.p.z - z) > r + 9) continue; const d = away(a.model, a.p.x, a.p.z, a.h); if (d < bd) { bd = d; b = this.info(a.model, a.col, a.data.left ? a.rnd : 0.001 + a.rnd * 0.998, a.p.x, a.p.y, a.p.z, a.h, a.v, !!a.data.left, !a.data.left, (a.data.left ? 'l' : 't') + a.id, d); this.from.set(b, { a }); } }

@@ -81,8 +81,10 @@ export class Pipeline {
       void main(){ vec2 uv=vUv; vec2 ctr=uv-.5; if(uWarp>0.) uv-=ctr*dot(ctr,ctr)*uWarp*.12; vec3 c=g(uv);
         vec3 n=g(uv+vec2(0.,uPx.y)),s=g(uv-vec2(0.,uPx.y)),e=g(uv+vec2(uPx.x,0.)),w=g(uv-vec2(uPx.x,0.)); float K=max(texture(uEx,vec2(.5)).r*2.,1e-4); c*=K; n*=K; s*=K; e*=K; w*=K; vec3 t0=c/(1.+c),tn=n/(1.+n),ts=s/(1.+s),te=e/(1.+e),tw=w/(1.+w); vec3 mn=min(t0,min(min(tn,ts),min(te,tw))),mx=max(t0,max(max(tn,ts),max(te,tw))); vec3 am=sqrt(clamp(min(mn,1.-mx)/max(mx,1e-3),0.,1.)); vec3 k=-am*uSharp; vec3 r=clamp((t0+(tn+ts+te+tw)*k)/(1.+4.*k),mn,mx); c=r/max(1.-r,vec3(.002))/K;
         if(uFocus.w>0.){ float z=lin(texture(uDepth,uv).r); float coc=clamp((abs(z-uFocus.x)/z-.10)*1.2,0.,1.)*uFocus.w; if(coc>.02){ vec3 a=c; float tw2=1.; for(int i=1;i<36;i++){ float fi=float(i)+hs(gl_FragCoord.xy)*.7; float ang=fi*2.3999632; vec2 q=uv+vec2(cos(ang),sin(ang))*sqrt(fi/36.)*coc*vec2(uPx.x/uPx.y,1.)*.014; float zq=lin(texture(uDepth,q).r); float cq=clamp((abs(zq-uFocus.x)/zq-.10)*1.2,0.,1.); float k2=max(step(z,zq+1.),cq); a+=min(g(q),vec3(40.))*k2; tw2+=k2; } c=a/tw2; } }
-        vec3 b=texture(uBl,uv).rgb; float ex=texture(uEx,vec2(.5)).r*uGrade.x; c=mix(c,b,(.045+.02*uNight)*uGrade.z); c*=ex; c*=1.-dot(ctr,ctr)*.26*uGrade.w;
-        c=film(c*mix(2.5,2.25,uNight)); c=mix(c,vec3(.55,.04,.02),uHurt*dot(ctr,ctr)*1.6);
+        vec3 b=texture(uBl,uv).rgb; float ex=texture(uEx,vec2(.5)).r*uGrade.x; c=mix(c,b,(.019+.042*uNight)*uGrade.z); c*=ex; c*=1.-dot(ctr,ctr)*.26*uGrade.w;
+        c=film(c*mix(2.13,2.25,uNight));
+        // Keep deep shade neutral and open. Recover midtone separation under a bright sky.
+        c=mix(c,c*c*(3.-2.*c),.19*(1.-uNight)); c=mix(c,vec3(.55,.04,.02),uHurt*dot(ctr,ctr)*1.6);
         float l=dot(c,vec3(.2126,.7152,.0722)); vec2 gp=gl_FragCoord.xy+fract(uTime*7.13)*vec2(311.,173.); float g1=fract(sin(dot(gp,vec2(12.9898,78.233)))*43758.5453),g2=fract(sin(dot(gp+17.,vec2(39.346,11.135)))*24634.6345); c+=(g1+g2-1.)*(1./255.+.012*uGrade.w*(1.-l)*sqrt(l+.02)); c*=1.-uFade; o=vec4(c,1.); }`,
       { uCol: t(), uBl: t(), uEx: t(), uDepth: t(), uPx: { value: new THREE.Vector2() }, uGrade: this.grade, uTime: G.uTime, uFade: this.fade, uNight: G.uNight, uNF: nf, uFocus: this.uFocus, uHurt: this.hurt, uWarp: this.warp, uSharp: { value: 0.12 } });
   }

@@ -190,6 +190,18 @@ export class People {
     const s = Math.sin(yaw), c = Math.cos(yaw); for (const w of [...this.walk, ...this.npc]) { const dx = w.x - x, dz = w.z - z; if (Math.abs(dx) + Math.abs(dz) > hl + hw + 2) continue; const al = dx * s + dz * c, la = dx * c - dz * s; if (Math.abs(al) > hl || Math.abs(la) > hw) continue; const k = Math.sign(la) || 1, m = Math.min(hw - Math.abs(la) + 0.02, 7 * dt); w.x += c * k * m; w.z -= s * k * m; if (w.mode === 'walk') { const own = Math.cos(w.h - yaw) > 0 ? 1 : -1, cr = Math.abs(Math.cos(w.h - yaw)); if (cr > 0.35) { w.off = clamp(w.off + k * own * m, -4.5, 4.5); w.data.toff = w.off; w.data.dt = 3; } else w.s += Math.sign(Math.sin(w.h - yaw)) * k * m; } w.data.look = this.g.clock; }
   }
   /** a passer-by answers */
+  clerk(p:THREE.Vector3,type:number) {
+    const w=this.walker('stroll',p.x,p.z,0,type);
+    w.mode='npc';w.y=w.data.y=p.y;w.data.home=0;w.data.rest='idle';w.data.hold='';w.data.umb=false;
+    return w;
+  }
+  serve(w:Walker,dt:number){
+    const g=this.g;w.data.talk=g.input.enabled?0:1; this.step(w,dt);
+    g.ph.folk.length=0;g.ph.folk.push({x:w.x,y:w.y,z:w.z,r:.29,h:1.75});
+    this.draw(w,g.cam.position);this.bikes.forEach(b=>b.visible=false);
+    for(const f of this.folk)if(f.im.length)f.end();
+    this.gear.end();this.dogs.end();
+  }
   greet(w: Walker) { w.data.hi = w.mode === 'walk' && this.rnd() < 0.5; w.data.talk = 3.2; this.g.quest.on.greet?.(hello(w.role, this.g.atmo.hours, G.uRain.value, w.rnd), w); }
   /** the person the player could speak to */
   nearest(r = 2.2, R = r) { const H = this.g.hpos; let b: Walker | null = null, bd = r; for (const w of [...this.npc, ...this.walk]) { const e = Math.hypot(w.x - H.x, w.z - H.z), d = w.mode === 'npc' ? e * 0.35 : e; /* the story goes before passers-by */ if (e < (w.mode === 'npc' ? R : r) && d < bd && Math.abs(w.y - H.y) < 1.6) { bd = d; b = w; } } return b; }

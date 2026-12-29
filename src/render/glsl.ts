@@ -95,7 +95,7 @@ float fogAmount(vec3 ro,vec3 dir,float d){
 vec3 skyInscatter(vec3 dir){ vec3 q=normalize(vec3(dir.x,max(dir.y,.015)*.8+.02,dir.z)); return textureLod(uSkyLUT,skyUV(q),0.).rgb; }
 vec3 applyAtmos(vec3 col,vec3 wp,vec3 ro){
   vec3 v=wp-ro; float d=length(v); vec3 dir=v/max(d,1e-4);
-  float T=exp(-fogAmount(ro,dir,d));
+  float T=exp(-fogAmount(ro,dir,d)*mix(.58,1.,smoothstep(45.,410.,d)));
   return col*T+skyInscatter(dir)*uFogTint*(1.-T);
 }
 `;

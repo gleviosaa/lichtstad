@@ -6,7 +6,7 @@ interface Snap { e: Edge; s: number; x: number; z: number; d: number }
 const V: Record<Way, number> = { car: 14, bike: 6 };
 /** The way there over the real street network: shortest time, one-way streets respected in a car. */
 export class Route {
-  /** x, z, x, z … from the driver to the goal */ line: number[] = []; /** metres still to go */ left = 0; pin: { x: number; z: number } | null = null; /** where the job at hand leads */ job: { x: number; z: number } | null = null; /** metres on foot at the end of the last way found */ gap = 0; private f = -1; way: Way | null = null;
+  /** x, z, x, z … from the driver to the goal */ line: number[] = []; /** metres still to go */ left = 0; pin: { x: number; z: number; venue?:string } | null = null; /** where the job at hand leads */ job: { x: number; z: number } | null = null; /** metres on foot at the end of the last way found */ gap = 0; private f = -1; way: Way | null = null;
   private D: number[] = []; private gx = 1e9; private gz = 1e9; private k = 0; private t = 0; private cost!: Float64Array; private from!: Int32Array; private via!: Int32Array;
   constructor(private g: Game, private r: Roads) {}
   private ok(e: Edge, w: Way) { return w === 'car' ? e.k === CAR : e.k === CAR || e.k === CYCLE || e.k === FOOT; }
@@ -35,7 +35,7 @@ export class Route {
   }
   /** called every frame; a new way is looked for only when the goal changes or the driver leaves the line */
   update(dt: number, goal: { x: number; z: number } | null) {
-    const g = this.g, w: Way | null = g.drive.driving ? 'car' : g.player.biking || this.pin ? 'bike' : null, P = g.hpos; const to = this.job ?? this.pin ?? goal; if (this.pin && Math.hypot(P.x - this.pin.x, P.z - this.pin.z) < 18) this.pin = null; if (!w || !to) { this.way = null; this.line.length = 0; this.left = 0; return; } this.t -= dt; const moved = Math.hypot(to.x - this.gx, to.z - this.gz) > 12;
+    const g = this.g, w: Way | null = g.drive.driving ? 'car' : g.player.biking || this.pin ? 'bike' : null, P = g.hpos; const to = this.job ?? this.pin ?? goal; if (!this.job && this.pin && !g.rooms.inside && Math.hypot(P.x - this.pin.x, P.z - this.pin.z) < (this.pin.venue ? 3 : 18)) this.pin = null; if (!w || !to) { this.way = null; this.line.length = 0; this.left = 0; return; } this.t -= dt; const moved = Math.hypot(to.x - this.gx, to.z - this.gz) > (this.pin ? .5 : 12);
     if (moved || w !== this.way || (this.off(P.x, P.z) > 32 && this.t < 0)) { this.t = 2.5; this.way = w; this.gx = to.x; this.gz = to.z; this.k = 0; this.line = this.find(P.x, P.z, to.x, to.z, w); this.foot = this.f; const L = this.line; this.D = [0]; for (let i = 2; i < L.length; i += 2) this.D.push(this.D[this.D.length - 1] + Math.hypot(L[i] - L[i - 2], L[i + 1] - L[i - 1])); this.off(P.x, P.z); }
   }
   /** distance to the line; what lies behind is forgotten */

@@ -28,6 +28,14 @@ export class Sound {
   // ---- events ------------------------------------------------------------
   private ok() { return this.c && this.c.state === 'running' ? this.c.currentTime + 0.005 : 0; }
   /** what the shoe meets: the ground map, or the stuff a climbing course is made of */
+  tape(room:number,key:number) {
+    const t=this.ok();if(!t)return;
+    this.hiss(t,2200,.65,.038,.045);
+    if(room===2){this.tone(t,152,.17,key?.44:.102,{type:'triangle',to:69});return;}
+    if(room===4&&key===0){this.hiss(t,3400,1.3,.09,.38);return;}
+    if(room===0&&key===2){this.tone(t,685,.06,.36,{to:1100,a:.054});return;}
+    this.strike(t,[392,523.25,659.26][key],.075,.68,'glass');
+  }
   foot(k = 1) {
     const t = this.ok(); if (!t) return; const P = this.g.player, hf = this.g.hf; const high = !!P.mover || P.pos.y - hf.at(P.pos.x, P.pos.z) > 0.8; const id = hf.id(P.pos.x, P.pos.z), pz = this.g.quest.active?.id ?? ''; const v = 0.10 * k * (0.85 + Math.random() * 0.3), j = 0.9 + Math.random() * 0.2, wet = this.under > 0.5 ? 0 : G.uWet.value;
     const kind = this.under > 0.5 ? (high ? 'metal' : 'stone') : high ? (/starry|mill|mirror|crane/.test(pz) ? (pz === 'h_crane' ? 'metal' : 'wood') : pz === 'church' ? 'stone' : 'metal') : id === ID.grass || id === ID.meadow || id === ID.forest || id === ID.shrub || id === ID.flower || id === ID.reed || id === ID.heath || id === ID.crop ? 'grass' : id === ID.gravel || id === ID.rail ? 'gravel' : id === ID.dirt || id === ID.sand ? 'soil' : id === ID.asphalt || id === ID.cycle ? 'asphalt' : 'stone';

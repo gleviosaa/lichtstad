@@ -45,3 +45,9 @@ CC BY 4.0 and ODbL 1.0 require the names above to stay visible. The game shows t
 Paid assets: none. Services with running costs: none.
 
 *Checked: 2026-12-29, against `package.json`, `tools/src-assets/` and `tools/geo/`*
+
+## Eindhoven directory and signs
+
+Place names, categories, addresses and positions in `src/world/venues.json` are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived directory and its façade associations are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The file includes the Overpass snapshot timestamp and OSM object identifiers (n, w and r denote nodes, ways and relations). Run `node tools/geo/venues.mjs` to refresh it or pass a cached Overpass JSON file as the first argument. Run the content checks after changing the snapshot.
+
+The game estimates street access from the nearest suitable façade and walkable terrain. These signs, window displays and doorways are visual approximations. The people, interiors, events and dialogue are invented for the game. A directory entry does not imply that a business is currently open or that it has an interior in the game.

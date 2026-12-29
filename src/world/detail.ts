@@ -1,6 +1,7 @@
 // Gives streamed buildings their third dimension while a tile is decoded: gutters' downpipes, sills, door canopies and steps, balconies,
 // awnings, dormers, chimney pots, aerials, plant rooms and solar racks. Decoration only: none of it enters the collision mesh.
 // Kinds: 0 wall · 1 pitched roof · 2 flat roof · 4 painted trim · 5 chimney · 6 metal with louvres · 7 solar panel · 8 cloth.
+import { fronts,identity } from './shopfronts';
 export interface Raw { n: number; pos: Int16Array; nrm: Int8Array; col: Uint8Array; uv: Uint16Array; idx: Uint32Array }
 type V3 = [number, number, number];
 // around the puzzles nothing may hang over a route: x, z, radius
@@ -10,7 +11,7 @@ export function lay(st: number, r: number, g: number, b: number, seed: number, W
   let fh = 2.85, bay = 3, ww = 1.7, wh = 1.45, sill = 0.85; const front = !!(fl & 1), shop = !!(fl & 16);
   if (st === 0) { fh = 3.45; bay = 1.95; ww = 1.05; wh = 1.95; sill = 0.72; } else if (st === 1) { fh = 2.95; bay = 2.65; ww = 1.75; } else if (st === 2) { bay = 3.1; ww = 2.2; wh = 1.5; sill = 0.8; } else if (st === 3) { fh = 2.75; ww = 2.35; wh = 1.4; sill = 0.82; }
   else if (st === 4) { bay = 2.7; ww = 1.5; wh = 1.5; sill = 0.8; } else if (st === 5) { fh = 3.05; bay = 2.35; ww = 1.2; wh = 2.25; sill = 0.28; } else if (st === 7) { fh = 3.35; bay = r < 0.5 ? 1.8 : 3.6; ww = bay - 0.42; wh = 2.15; sill = 0.62; } else return null;
-  ww *= 0.92 + 0.16 * g; let nf = Math.max(1, Math.floor(H / fh + 0.35)); if (H < 2.1 || W < 1.5 || fl & 2) nf = 0; const fH = nf ? H / nf : 3; let nb = Math.max(1, Math.floor(W / bay + 0.25)); if (W > 3.6 && W < 6.6 && nb < 2) nb = 2; const bw = W / nb; ww = Math.min(ww, bw - 0.36);
+  ww *= 0.92 + 0.16 * g; let nf = Math.max(1, Math.floor(H / fh + 0.35)); if (H < 2.1 || W < 1.5 || fl & 2) nf = 0; if(shop&&nf) nf=Math.min(nf,Math.max(1,Math.floor(H/2.63))); const fH = nf ? H / nf : 3; let nb = Math.max(1, Math.floor(W / bay + 0.25)); if (W > 3.6 && W < 6.6 && nb < 2) nb = 2; const bw = W / nb; ww = Math.min(ww, bw - 0.36);
   const per = W < 7.5 ? nb : st <= 3 ? 3 : 4, di = seed % 2 < 0.5 ? 0 : per - 1; void b;
   return { nf, fH, nb, bw, ww, wh, sill, front, shop, door: (ci: number) => front && !shop && st < 7 && nb > 1 && ci % per === di };
 }
@@ -29,6 +30,49 @@ export function addDetail(R: Raw, tx: number, tz: number): Raw & { ni: number; n
     if (faces & 4) quad(at(f, u0, v0, e0), at(f, u1, v0, e0), at(f, u1, v0, e1), at(f, u0, v0, e1), [0, -1, 0], kind, st, seed, u1 - u0, e1 - e0, c, fl); if (faces & 8) quad(at(f, u0, v0, e0), at(f, u0, v0, e1), at(f, u0, v1, e1), at(f, u0, v1, e0), neg(f.u), kind, st, seed, e1 - e0, v1 - v0, c, fl);
     if (faces & 16) quad(at(f, u1, v0, e1), at(f, u1, v0, e0), at(f, u1, v1, e0), at(f, u1, v1, e1), f.u, kind, st, seed, e1 - e0, v1 - v0, c, fl); if (faces & 32) quad(at(f, u1, v0, e0), at(f, u0, v0, e0), at(f, u0, v1, e0), at(f, u1, v1, e0), neg(f.n), kind, st, seed, u1 - u0, v1 - v0, c, fl);
   };
+  // Unmapped plaza walls used to receive a random shop. Keep only the real retail
+  // frontages, retaining continuous display windows around the department store.
+  for(let i=0;i<n;i++)if(!(pos[4*i+3]&255)){
+    if ((pos[4*i+3]>>8)!==9) col[4*i+3]&=~16;
+  }
+  const tile=((tx+4096)/256-.5)+'_'+((tz+3072)/256-.5);
+  for (const [start,end,center,half,height,label,type] of fronts[tile]??[]){
+    if(end>n || (pos[4*start+3]&255)!==0)continue;
+    const {rgb,display,hash}=identity(label,type);
+    let lo=start,hi=start;
+    for(let i=start;i<end;i++){
+      if(uv[4*i]<uv[4*lo])lo=i;
+      if(uv[4*i]>uv[4*hi])hi=i;
+      col[4*i+3]|=16;
+      pos[4*i+3]=(pos[4*i+3]&4095)|(display<<12);
+    }
+    const du=(uv[4*hi]-uv[4*lo])*.01;
+    if(du<2.6)continue;
+    const ux=(pos[4*hi]-pos[4*lo])*.01/du,uz=(pos[4*hi+2]-pos[4*lo+2])*.01/du;
+    const u=uv[4*lo]*.01;
+    const f:F={u:[ux,0,uz],n:[-uz,0,ux],o:[pos[4*lo]*.01-ux*u,(pos[4*lo+1]-uv[4*lo+1])*.01+3,pos[4*lo+2]*.01-uz*u]};
+    const left=center-half,right=center+half,top=height-.035,bottom=height-.68;
+    const trim=[30,33,34],brass=[178,149,91];
+    fine=false;
+    box(f,left,right,bottom,top,.005,.185,4,0,0,rgb,30);
+    box(f,left,right,bottom,top,.01,.185,9,label>>7,label&127,rgb,1);
+    // Glazing bars, threshold and two brushed metal door pulls. Stay out of the collision mesh.
+    fine=true;
+    for(const x of [left+.04,right-.04])box(f,x-.04,x+.04,0,bottom,.01,.11,4,0,0,trim);
+    box(f,left,right,.015,.095,0,.14,4,0,0,trim);
+    for(const d of [-1,1]){
+      const x=center+d*.088;
+      box(f,x-.018,x+.018,.79,1.43,.04,.12,4,0,0,hash%2?brass:[178,181,185]);
+    }
+    // A projecting double-sided blade helps identify a shop while walking along its street.
+    if(half>1.8 && height>3.1 && hash%3!==0){
+      const x=left+.22,y=height-.16;
+      box(f,x-.025,x+.025,y+.06,y+.12,.01,1.02,4,0,0,trim);
+      box(f,x-.048,x+.048,y-.45,y+.06,.16,.99,4,0,0,rgb,7);
+      box(f,x-.048,x+.048,y-.45,y+.06,.16,.99,9,label>>7,label&127,rgb,24);
+    }
+    fine=false;
+  }
   // walls and roofs were written polygon by polygon: gather the pieces of one plane again
   interface Pl { k: number; st: number; s: number; W: number; H: number; f: F; vv: V3; t: number[]; a: number; b: number; fl: number; c: number[]; ch: number }
   const pls: Pl[] = []; const gid = new Int32Array(n).fill(-1); let cur: Pl | null = null; const chim: number[] = [];
@@ -61,7 +105,7 @@ export function addDetail(R: Raw, tx: number, tz: number): Raw & { ni: number; n
           box(f, a - 0.02, b + 0.02, v + 1.02, v + 1.07, dp - 0.09, dp + 0.01, 4, st, s, [60, 64, 68], 31); } p.ch |= 32; }
       // awnings and hanging signs over shops
       if (ok && L.shop && L.nf >= 1) for (let k = 0; k * 3 < L.nb; k++) { const u0 = k * 3 * L.bw + 0.06, u1 = Math.min(k * 3 + 3, L.nb) * L.bw - 0.06, r = rnd(); if (!rectIn(p, u0, u1, 0.6, L.fH - 0.1)) continue; const c = [[150, 40, 36], [30, 74, 62], [38, 52, 92], [206, 196, 172], [58, 58, 60], [176, 120, 44]][Math.floor(rnd() * 6)];
-        if (r < 0.34 && u1 - u0 > 2) { const v = L.fH - 0.66, d = 1.05, h = 0.42; const A = at(f, u0, v, 0.03), B = at(f, u1, v, 0.03), D = at(f, u1, v - h, d), E = at(f, u0, v - h, d); if (v - h - 0.22 > 2.05) { const ny = d / Math.hypot(d, h), nh = h / Math.hypot(d, h); quad(E, D, B, A, [f.n[0] * nh, ny, f.n[2] * nh], 8, 0, s, u1 - u0, 1.1, c); quad(A, B, D, E, [-f.n[0] * nh, -ny, -f.n[2] * nh], 8, 0, s, u1 - u0, 1.1, c); const E2 = at(f, u0, v - h - 0.2, d), D2 = at(f, u1, v - h - 0.2, d); quad(E2, D2, D, E, f.n, 8, 1, s, u1 - u0, 0.2, c); quad(D2, E2, E, D, neg(f.n), 8, 1, s, u1 - u0, 0.2, c); } }
+        if (r < 0.34 && u1 - u0 > 2) { const v = L.fH - 0.70, d = 1.05, h = 0.42; const A = at(f, u0, v, 0.03), B = at(f, u1, v, 0.03), D = at(f, u1, v - h, d), E = at(f, u0, v - h, d); if (v - h - 0.22 > 2.05) { const ny = d / Math.hypot(d, h), nh = h / Math.hypot(d, h); quad(E, D, B, A, [f.n[0] * nh, ny, f.n[2] * nh], 8, 0, s, u1 - u0, 1.1, c); quad(A, B, D, E, [-f.n[0] * nh, -ny, -f.n[2] * nh], 8, 0, s, u1 - u0, 1.1, c); const E2 = at(f, u0, v - h - 0.2, d), D2 = at(f, u1, v - h - 0.2, d); quad(E2, D2, D, E, f.n, 8, 1, s, u1 - u0, 0.2, c); quad(D2, E2, E, D, neg(f.n), 8, 1, s, u1 - u0, 0.2, c); } }
         else if (r < 0.62 && L.fH > 2.9) { const u = u0 + 0.25, v = Math.min(H - 0.8, L.fH + 0.15); if (v > 2.6 && H > v + 0.7) { box(f, u, u + 0.09, v, v + 0.6, 0.16, 0.76, 4, st, s, c, 31); box(f, u + 0.03, u + 0.06, v + 0.5, v + 0.54, 0, 0.16, 4, st, s, [40, 42, 44], 14); } } }
     } else if (p.k === 1) { // pitched roofs
       if (W < 3.4 || H < 3.2 || !free(X(t[0], 0) + tx, X(t[0], 2) + tz)) continue; const [i, j, k] = t; let e1: V3 = [X(j, 0) - X(i, 0), X(j, 1) - X(i, 1), X(j, 2) - X(i, 2)], e2: V3 = [X(k, 0) - X(i, 0), X(k, 1) - X(i, 1), X(k, 2) - X(i, 2)]; let nn: V3 = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l0 = Math.hypot(...nn) || 1; nn = [nn[0] / l0, nn[1] / l0, nn[2] / l0]; if (nn[1] < 0) nn = neg(nn); const l = Math.hypot(nn[0], nn[2]); if (l < 0.42 || l > 0.88) continue;

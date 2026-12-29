@@ -1,3 +1,5 @@
+import { tint } from './directory';
+import { stores,type Venue } from '../game/venues';
 import type { Game } from '../game/game';
 import { ID } from '../world/heightfield';
 import { HX, HZ } from '../render/globals';
@@ -42,12 +44,21 @@ export class Minimap {
 }
 /** Full-screen map of the whole 8 x 6 km world. */
 export class WorldMap {
+  selection?:Venue;filtered:Venue[]=stores;choose?:(v:Venue)=>void;onFlag?:()=>void;
+  private points:{x:number;z:number;v:Venue}[]=[];
+  centerOn(v:Venue){
+    this.selection=v;this.k=Math.min(3,Math.max(1.42,this.k));
+    this.x=v.x-Math.min(185,innerWidth*.22)/this.k;this.z=v.z;this.draw();
+  }
+  private poi(e:MouseEvent){
+    return this.points.find(p=>(p.x-e.clientX)**2+(p.z-e.clientY)**2<145)?.v;
+  }
   el = document.createElement('canvas'); private c = this.el.getContext('2d')!; private img = new Image(); open = false; private x = 0; private z = 0; private k = 0.25; private drag: { x: number; y: number; m: number } | null = null; private hover: Place | null = null; onPick: (p: Place) => void = () => {};
   constructor(private g: Game, base: string, private state: (p: Place) => 'new' | 'seen' | 'done') {
     this.img.src = base + 'world/map.jpg'; this.el.className = 'wm'; const pick = (e: MouseEvent) => { const r = this.scr(); return PLACES.map((p) => ({ p, d: Math.hypot(r.w / 2 + (p.x - this.x) * this.k - e.clientX, r.h / 2 + (p.z - this.z) * this.k - e.clientY) })).filter((q) => q.d < 24).sort((a, b) => a.d - b.d)[0]?.p || null; };
-    this.el.addEventListener('contextmenu', (e) => { e.preventDefault(); const r = this.scr(), x = (e.clientX - r.w / 2) / this.k + this.x, z = (e.clientY - r.h / 2) / this.k + this.z, R = this.g.route, q = R.pin; R.pin = q && Math.hypot(q.x - x, q.z - z) * this.k < 26 ? null : { x, z }; if (R.pin) R.update(9, null); this.draw(); });
-    this.el.addEventListener('mousedown', (e) => { if (e.button === 0) this.drag = { x: e.clientX, y: e.clientY, m: 0 }; }); addEventListener('mousemove', (e) => { if (!this.open) return; if (this.drag) { const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; this.drag.m += Math.abs(dx) + Math.abs(dy); this.drag.x = e.clientX; this.drag.y = e.clientY; this.x -= dx / this.k; this.z -= dy / this.k; } this.hover = pick(e); this.el.style.cursor = this.hover ? 'pointer' : this.drag ? 'grabbing' : 'grab'; this.draw(); });
-    addEventListener('mouseup', (e) => { const d = this.drag; this.drag = null; if (this.open && d && d.m < 6) { const p = pick(e); if (p) this.onPick(p); } }); this.el.addEventListener('wheel', (e) => { e.preventDefault(); const r = this.scr(); const f = Math.exp(-e.deltaY * 0.0016), k2 = Math.max(0.12, Math.min(3, this.k * f)); const mx = (e.clientX - r.w / 2) / this.k + this.x, mz = (e.clientY - r.h / 2) / this.k + this.z; this.k = k2; this.x = mx - (e.clientX - r.w / 2) / k2; this.z = mz - (e.clientY - r.h / 2) / k2; this.draw(); }, { passive: false });
+    this.el.addEventListener('contextmenu', (e) => { e.preventDefault(); const r = this.scr(), x = (e.clientX - r.w / 2) / this.k + this.x, z = (e.clientY - r.h / 2) / this.k + this.z, R = this.g.route, q = R.pin; R.pin = q && Math.hypot(q.x - x, q.z - z) * this.k < 26 ? null : { x, z }; this.selection=undefined;this.onFlag?.();R.update(9, null); this.draw(); });
+    this.el.addEventListener('mousedown', (e) => { if (e.button === 0) this.drag = { x: e.clientX, y: e.clientY, m: 0 }; }); addEventListener('mousemove', (e) => { if (!this.open) return; if (this.drag) { const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; this.drag.m += Math.abs(dx) + Math.abs(dy); this.drag.x = e.clientX; this.drag.y = e.clientY; this.x -= dx / this.k; this.z -= dy / this.k; } this.hover = pick(e); this.el.style.cursor = this.hover||this.poi(e) ? 'pointer' : this.drag ? 'grabbing' : 'grab'; this.draw(); });
+    addEventListener('mouseup', (e) => { const d = this.drag; this.drag = null; if (this.open && d && d.m < 6) { const v=this.poi(e);if(v){this.choose?.(v);return} const p = pick(e); if (p) this.onPick(p); } }); this.el.addEventListener('wheel', (e) => { e.preventDefault(); const r = this.scr(); const f = Math.exp(-e.deltaY * 0.0016), k2 = Math.max(0.12, Math.min(3, this.k * f)); const mx = (e.clientX - r.w / 2) / this.k + this.x, mz = (e.clientY - r.h / 2) / this.k + this.z; this.k = k2; this.x = mx - (e.clientX - r.w / 2) / k2; this.z = mz - (e.clientY - r.h / 2) / k2; this.draw(); }, { passive: false });
   }
   private scr() { return { w: innerWidth, h: innerHeight }; }
   show() { this.open = true; this.x = this.g.hpos.x; this.z = this.g.hpos.z; this.k = Math.max(innerWidth / 8192, innerHeight / 6144) * 1.5; this.x *= 0.6; this.z *= 0.6; if (this.img.complete) this.draw(); else this.img.onload = () => this.draw(); }
@@ -55,6 +66,28 @@ export class WorldMap {
     const { w, h } = this.scr(), d = Math.min(2, devicePixelRatio || 1); if (this.el.width !== w * d || this.el.height !== h * d) { this.el.width = w * d; this.el.height = h * d; } const c = this.c, k = this.k; c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#11151a'; c.fillRect(0, 0, w, h); const X = (x: number) => w / 2 + (x - this.x) * k, Y = (z: number) => h / 2 + (z - this.z) * k; c.imageSmoothingQuality = 'high'; if (this.img.complete) { c.filter = 'brightness(1.35) saturate(1.05)'; c.drawImage(this.img, X(-HX), Y(-HZ), HX * 2 * k, HZ * 2 * k); c.filter = 'none'; }
     this.g.route.draw(c, X, Y, 4.5); if (this.g.route.pin) flag(c, X(this.g.route.pin.x), Y(this.g.route.pin.z));
     c.textAlign = 'center'; c.textBaseline = 'middle'; const boxes: [number, number, number, number][] = []; for (const p of PLACES) badge(c, X(p.x), Y(p.z), p === this.hover ? 19 : 15, p, this.state(p)); for (const p of [...PLACES].sort((a, b) => (b === this.hover ? 1 : 0) - (a === this.hover ? 1 : 0))) { const x = X(p.x); c.font = `600 ${p === this.hover ? 15 : 13}px ui-sans-serif, system-ui`; const tw = c.measureText(p.name).width; for (const s of [1, -1]) { const y = Y(p.z) + 28 * s; const b: [number, number, number, number] = [x - tw / 2 - 4, y - 9, x + tw / 2 + 4, y + 9]; if (p !== this.hover && boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue; boxes.push(b); c.lineWidth = 4; c.strokeStyle = 'rgba(12,15,19,.9)'; c.lineJoin = 'round'; c.strokeText(p.name, x, y); c.fillStyle = p === this.hover ? '#ffd08a' : '#f6f1e6'; c.fillText(p.name, x, y); break; } }
+    this.points=[];
+    const sel=this.selection;
+    const candidates=sel?[sel,...this.filtered]:this.filtered;
+    const occupied=PLACES.map(p=>[X(p.x),Y(p.z)]);
+    for(const v of candidates){
+      const x=X(v.x),z=Y(v.z),act=v===sel, story=stores.indexOf(v);
+      if(x<0||x>w||z<0||z>h||(!act && k<.6 && story<0))continue;
+      if(!act && occupied.some(([a,b])=>(x-a)**2+(z-b)**2<625))continue;
+      if(act && this.points.length)continue;
+      occupied.push([x,z]);this.points.push({x,z,v});
+      c.fillStyle='#13202a';c.beginPath();c.arc(x,z,act?13:story>=0?10:5,0,Math.PI*2);c.fill();
+      c.strokeStyle=tint(v);c.lineWidth=act?3:2;c.stroke();
+      c.textBaseline='middle';c.textAlign='center';c.fillStyle=tint(v);c.font='700 11px system-ui';
+      if(story>=0)c.fillText(String(story+1),x,z);else if(act)c.fillText('•',x,z);
+      if(act||k>1.3){
+        c.font=act?'700 15px system-ui':'600 12px system-ui';
+        const r=c.measureText(v.name).width*.5+4;
+        const b:[number,number,number,number]=[x-r,z-34,x+r,z-13];
+        if(!act && boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;
+        boxes.push(b);c.strokeStyle='#10171c';c.lineWidth=4;c.strokeText(v.name,x,z-24);c.fillText(v.name,x,z-24);
+      }
+    }
     const P = this.g.hpos; arrow(c, X(P.x), Y(P.z), 13, this.g.player.yaw + Math.PI); const m = [50, 100, 200, 500, 1000, 2000].find((q) => q * k > 90) || 2000; c.strokeStyle = '#f4efe4'; c.lineWidth = 2; c.beginPath(); c.moveTo(w - 40 - m * k, h - 40); c.lineTo(w - 40, h - 40); c.stroke(); c.fillStyle = '#f4efe4'; c.font = '600 12px ui-sans-serif, system-ui'; c.textAlign = 'right'; c.fillText(m < 1000 ? m + ' m' : m / 1000 + ' km', w - 40, h - 54);
   }
 }
