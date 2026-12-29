@@ -84,7 +84,7 @@ Hikâyeden bağımsız dört iş var. Hiçbiri zorunlu değil; kazandığın eur
 
 ## Araba
 
-Şehirdeki her arabaya binebilirsin, park etmiş ya da yolda duran. Minimap ve büyük harita, hikâyedeki hedefe giden yolu çizer; büyük haritada sağ tıklayınca kendi hedefini koyarsın. İki yan iş var:
+Şehirdeki her arabaya binebilirsin, park etmiş ya da yolda duran. Sokakta on üç gövde dolaşır: eski hatchback'ten station'a, lüks sedandan spor coupé'ye. Hepsi oyun için çizildi, gerçek markaların adını veya logosunu taşımaz. `C` ile içeriden, ön camdan bakarsın. Minimap ve büyük harita, hikâyedeki hedefe giden yolu çizer; büyük haritada sağ tıklayınca kendi hedefini koyarsın. İki yan iş var:
 
 - **Posta turu**: `brabantpost` kamyonetinde `X`. Beş paket, süreli; çarpmak paketlere zarar verir.
 - **Yolcu taşıma**: başka herhangi bir arabada `X`. Üç yolcu; ücret süreye ve sürüşünün rahatlığına bağlıdır.
@@ -99,6 +99,14 @@ El freniyle kaydırmak, hızla giderken başka arabaların dibinden geçmek ve h
 - **Atlamak**: 25 km/sa üstünde `E` arabayı durdurmaz; fenerci yuvarlanarak iner, araba kendi başına yoluna devam eder.
 - **Hız kameraları**: ana yollarda 46 koyu renkli sütun durur. Sınırı 4 km/sa aşınca flaş patlar ve arabanın siyah beyaz fotoğrafı ekrana gelir.
 - **Polis**: kısa sürede üç kural çiğnersen (kamera, devrilen direk, yırtılan çit) mavi ışıklı bir devriye peşine düşer. Çok uzaklaşarak ya da gözden kaybolarak atlatırsın. Yanında durursan araba sahibine döner, sen yürürsün; ilerleme kaybolmaz. Rahat seviyede dört, Usta'da iki kural yeter. Bulmaca sırasında polis gelmez.
+
+## Evler ve mobilya
+
+Strijp-S'teki stüdyo baştan senindir. Bergen'deki daireyi ve Lichttoren'in çatı katını gezebilir, kazandığın euroyla boş veya eşyalı alabilirsin. Stadhuisplein yakınındaki mobilya dükkânından aldıkların koliyle eve gelir.
+
+- **Evi düzenle**: evin içinde `E`. Eşyayı tıkla ve sürükle, `Q` ve `R` döndürür, `C` köşeyi değiştirir, `X` kaldırır.
+- **Otur, dinlen**: sandalye, koltuk, yatak, gardırop ve pikap `E` ile kullanılır.
+- **Fotoğraflar ve buluntular**: fotoğraf modunda çektiklerin ve şehirde bulduğun eşyalar evde sergilenebilir. Fotoğraflar yalnızca bu tarayıcıda saklanır.
 
 ## Tren
 
