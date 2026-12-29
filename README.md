@@ -66,6 +66,22 @@ Açılış ekranında ve menüde seçilir, oyun sırasında değiştirilebilir.
 | Normal | Yalnız en dar olanlarda tahta var | Eller kenarı kendiliğinden yakalar, iki fener arasında üç ip | Asansörler ve süreler biraz rahat |
 | Usta | Tahta yok | Kendin tutunursun, ip yok | Rüzgâr sert, asılıyken yorulursun |
 
+## İşler ve cüzdan
+
+Hikâyeden bağımsız dört iş var. Hiçbiri zorunlu değil; kazandığın euroyla Gardırop'tan giysi alırsın. Oyunda gerçek parayla alışveriş yoktur.
+
+| İş | Yer | Ne yaparsın |
+|---|---|---|
+| Barista | The Happiness Café | Çekirdeği öğüt, kahveyi demle, sütü köpürt ve dök |
+| Frietkot ustası | 18 Septemberplein, kırmızı beyaz tente | Patatesi iki kez kızart, tuzla, sosunu ekle |
+| Bisiklet tamircisi | 18 Septemberplein, mavi tezgâh | Lastik, zincir, fren ve vites onar |
+| Bisikletli kurye | 18 Septemberplein, turuncu raf | Üç paketi gerçek adreslere zamanında ve sarsmadan götür |
+
+- **Vardiya**: üç müşteri. İş yerinde `E` ile başlar, `Esc` ile istediğin an biter; hizmet ettiğin müşterinin parası sende kalır. Özen, hızdan daha çok kazandırır.
+- **Seviyeler**: her işte Çırak, Kalfa (15 yıldız) ve Usta (45 yıldız). Seviye yeni siparişler ve biraz daha yüksek ücret açar. Unvanını iş panosundan veya günlükten seçersin; arkadaşların adının altında görür.
+- **İş panosu**: 18 Septemberplein'de ve haritanın `I` ile açılan "İşler" sekmesinde ücretler, seviyeler ve yol tarifi.
+- **Sıradaki kartı**: ne yapabileceğini tek satırda önerir. `Y` yolu gösterir, `O` kapatır; günlükten tamamen kapanır.
+
 ## Araba
 
 Şehirdeki her arabaya binebilirsin, park etmiş ya da yolda duran. Minimap ve büyük harita, hikâyedeki hedefe giden yolu çizer; büyük haritada sağ tıklayınca kendi hedefini koyarsın. İki yan iş var:
@@ -131,6 +147,9 @@ Aynı liste oyunda da var: `Esc`, sonra **Hareketler ve tuşlar**.
 | `C`, `R` | Yuvarlan, kenardan sark veya bırak; son fenere dön |
 | `J`, `Enter` | Günlük ve çanta, konuşmayı geç. Çantadaki eşyaya tıkla: eline al, döndür |
 | `M`, `Z` | Büyük harita, minimap yakınlığı |
+| `I` | Haritada işler |
+| `Y`, `O` | Sıradaki öneriyi göster, kapat |
+| `Boşluk`, `A D`, `1`–`4`, `Esc` | Vardiyada: işi yap, ayarla, seç, bırak. Kurye turunu `X` bırakır |
 | `K` | Bir tırmanışta dört kez düşünce çıkan kolaylaştırma önerisini kabul et |
 | `P` | Fotoğraf modu: dünya durur, kamera serbest kalır. `Space` 4K resmi İndirilenler klasörüne kaydeder |
 | `H`, `Tab` | Arayüz: tam, sade, kapalı. Sade görünümde `Tab` her şeyi kısaca gösterir |
@@ -164,6 +183,7 @@ Test sürümü kısayolları:
 - **`tools/perf.mjs`**: hazır ayarların gerçek kare sürelerini ölçer, örneğin `node tools/perf.mjs low,high plein 6 1600 900`.
 - **`tools/check-courses.mjs`**: tırmanışları her seviyede kendi kendine oynayan deneme oyuncusu, örneğin `node tools/check-courses.mjs klok,mill easy,normal,hard`.
 - **`tools/check-story.mjs`**: hikâye sırasını, eşyaları, kaydı ve iki sonu gerçek sayfada denetler; bulmacaları çözmez, çözülmüş sayar. `PORT=5180 END=all node tools/check-story.mjs`
+- **`tools/check-work.mjs`**: cüzdanı ve vardiyaları tarayıcısız dener: eski kayıt bir kez taşınır, hiçbir ödül iki kez ödenmez, her sipariş bitirilebilir. `node tools/check-work.mjs`
 - **`tools/check-roads.mjs`**: trafiğin kullandığı bütün şeritleri oyuncunun arabası boyutunda sürer; takılan, düşen ya da trafikten farklı yükseklikte kalan yerleri listeler. Geliştirme sunucusu açık olmalı. Bütün şehir iki yarıya bölünüp yan yana çalıştırılabilir: `SHARD=0/2 OUT=/tmp/a PARTS=40 node tools/check-roads.mjs` ve `SHARD=1/2 OUT=/tmp/b PARTS=40 node tools/check-roads.mjs`
 
 ```text

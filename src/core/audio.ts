@@ -99,6 +99,15 @@ export class Sound {
   tuner(beat: number, v: number) { const c = this.c; if (!c || !this.osc.length) return; const t = c.currentTime, on = beat >= 0; this.osc.forEach((q, i) => { q.g.gain.setTargetAtTime(on ? 0.05 * v : 0, t, 0.06); if (on && i) q.o.frequency.setTargetAtTime(220 + beat * 1.4, t, 0.04); }); if (this.L.crackle && on) { this.crk = 0.10 + 0.5 * sat(beat / 12); this.crkT = 0.2; } }
   note(f: number, v = 0.1, d = 0.8) { const t = this.ok(); if (t) this.strike(t, f, v, d, 'glass'); }
   bellNote(f: number, v: number, far: boolean) { const t = this.ok(); if (t) this.strike(t, f, v, far ? 3.4 : 2.0, 'bell'); }
+  /** short pieces of the sounds of a trade; called again and again while the work goes on, v = how far it is */
+  craft(kind: 'fry' | 'steam' | 'drip' | 'grind' | 'pump', v: number) {
+    const t = this.ok(); if (!t) return;
+    if (kind === 'fry') { this.hiss(t, 3200 + v * 1800, 0.6, 0.035 + v * 0.03, 0.2, 'highpass'); for (let i = 0; i < 3; i++) this.tone(t + Math.random() * 0.16, 500 + Math.random() * 900, 0.018, 0.02, { to: 1500 }); }
+    else if (kind === 'steam') { this.hiss(t, 2600 + v * 2600, 1.1, 0.05, 0.22, 'bandpass', 0.05); this.tone(t, 260 + v * 420, 0.012, 0.18, { type: 'triangle', a: 0.05 }); }
+    else if (kind === 'drip') this.tone(t, 620 + v * 520 + Math.random() * 60, 0.03, 0.06, { to: 900 + v * 500 });
+    else if (kind === 'grind') { this.hiss(t, 900, 1.4, 0.07, 0.17, 'bandpass', 0.02); this.tone(t, 96 + v * 14, 0.05, 0.17, { type: 'sawtooth', a: 0.02 }); }
+    else this.hiss(t, 480 + v * 700, 1.2, 0.09, 0.14, 'bandpass', 0.05, 900 + v * 900);
+  }
   thud() { const t = this.ok(); if (t) { this.tone(t, 150, 0.22, 0.22, { to: 60 }); this.hiss(t, 500, 0.8, 0.10, 0.10, 'lowpass'); } }
   pour() { const t = this.ok(); if (t) for (let i = 0; i < 16; i++) { this.tone(t + i * 0.045, 420 + i * 26 + Math.random() * 180, 0.045, 0.06, { to: 700 + i * 40 }); if (i % 4 === 0) this.hiss(t + i * 0.045, 1400, 0.7, 0.09, 0.2); } }
   blip(w: string) { const t = this.ok(); if (!t) return; if (w === 'dusk') this.tone(t, 98 + Math.random() * 26, 0.05, 0.16, { type: 'triangle', wet: 0.8 }); else this.tone(t, (w === 'nel' ? 270 : w === 'old' ? 190 : 230) + Math.random() * 60, 0.022, 0.05, { type: 'triangle' }); }

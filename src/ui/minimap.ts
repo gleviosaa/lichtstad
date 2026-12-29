@@ -45,11 +45,17 @@ export class Minimap {
 /** Full-screen map of the whole 8 x 6 km world. */
 export class WorldMap {
   selection?:Venue;filtered:Venue[]=stores;choose?:(v:Venue)=>void;onFlag?:()=>void;
+  /** workplaces, drawn while the jobs are listed */ spots:{id:string;x:number;z:number;name:string}[]=[];spot='';chooseSpot?:(id:string)=>void;
   private points:{x:number;z:number;v:Venue}[]=[];
   centerOn(v:Venue){
     this.selection=v;this.k=Math.min(3,Math.max(1.42,this.k));
     this.x=v.x-Math.min(185,innerWidth*.22)/this.k;this.z=v.z;this.draw();
   }
+  private job(e:MouseEvent){
+    const {w,h}=this.scr();
+    return this.spots.map(s=>({s,d:Math.hypot(w/2+(s.x-this.x)*this.k-e.clientX,h/2+(s.z-this.z)*this.k-e.clientY)})).filter(a=>a.d<16).sort((a,b)=>a.d-b.d)[0]?.s;
+  }
+  focusOn(x:number,z:number,k=3){this.k=Math.max(k,this.k);this.x=x-Math.min(185,innerWidth*.22)/this.k;this.z=z;this.draw();}
   private poi(e:MouseEvent){
     return this.points.find(p=>(p.x-e.clientX)**2+(p.z-e.clientY)**2<145)?.v;
   }
@@ -92,13 +98,15 @@ export class WorldMap {
         }
       }
       this.hover=pick(e);
-      this.el.style.cursor=this.hover||this.poi(e)?'pointer':this.drag?'grabbing':'grab';
+      this.el.style.cursor=this.hover||this.job(e)||this.poi(e)?'pointer':this.drag?'grabbing':'grab';
       this.draw();
     };
     this.el.onpointerup=this.el.onpointercancel=this.el.onlostpointercapture=e=>{
       if(!pointers.delete(e.pointerId)||pointers.size)return;
       this.drag=null;
       if(e.type!=='pointerup'||!this.open||moved)return;
+      const s=this.job(e);
+      if(s){this.chooseSpot?.(s.id);return;}
       const v=this.poi(e);
       if(v){this.choose?.(v);return;}
       const p=pick(e);if(p)this.onPick(p);
@@ -133,6 +141,17 @@ export class WorldMap {
         if(!act && boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;
         boxes.push(b);c.strokeStyle='#10171c';c.lineWidth=4;c.strokeText(v.name,x,z-24);c.fillText(v.name,x,z-24);
       }
+    }
+    const taken:number[][]=[],dots=this.spots.map(s=>({id:s.id,box:[X(s.x)-9,Y(s.z)-9,X(s.x)+9,Y(s.z)+9]}));
+    for(const s of [...this.spots].sort((a,b)=>+(b.id===this.spot)-+(a.id===this.spot))){
+      const x=X(s.x),z=Y(s.z),act=s.id===this.spot;
+      c.fillStyle=act?'#ffcf88':'#13202a';c.beginPath();c.arc(x,z,act?11:8,0,7);c.fill();c.strokeStyle='#ffcf88';c.lineWidth=2.5;c.stroke();
+      c.font=act?'700 15px system-ui':'600 13px system-ui';c.textAlign='left';c.textBaseline='middle';
+      // the stands on the square are close together: the name goes to the first side that is still free
+      const w=c.measureText(s.name).width,box=(a:number,b:number)=>[a-3,b-9,a+w+3,b+9],hit=(p:number[],q:number[])=>p[0]<q[2]&&q[0]<p[2]&&p[1]<q[3]&&q[1]<p[3];
+      const spot=[[x+16,z],[x-16-w,z],[x-w/2,z-20],[x-w/2,z+20]].find(([a,b])=>![...taken,...dots.filter(d=>d.id!==s.id).map(d=>d.box)].some(t=>hit(t,box(a,b))));
+      if(!spot)continue;
+      taken.push(box(spot[0],spot[1]));c.strokeStyle='#10171c';c.lineWidth=4;c.strokeText(s.name,spot[0],spot[1]);c.fillStyle='#ffe3b8';c.fillText(s.name,spot[0],spot[1]);
     }
     const P = this.g.hpos; arrow(c, X(P.x), Y(P.z), 13, this.g.player.yaw + Math.PI); const m = [50, 100, 200, 500, 1000, 2000].find((q) => q * k > 90) || 2000; c.strokeStyle = '#f4efe4'; c.lineWidth = 2; c.beginPath(); c.moveTo(w - 40 - m * k, h - 40); c.lineTo(w - 40, h - 40); c.stroke(); c.fillStyle = '#f4efe4'; c.font = '600 12px ui-sans-serif, system-ui'; c.textAlign = 'right'; c.fillText(m < 1000 ? m + ' m' : m / 1000 + ' km', w - 40, h - 54);
   }

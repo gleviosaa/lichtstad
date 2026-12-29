@@ -113,6 +113,25 @@ export function shopRoom(game:Game,i:number) {
     }
     box(0x42494c,-2.19,1.05,-1.99,.78,.54,.49,.045);
     for(const a of [-2.41,-2.15])cup(a,1.59,-1.99,0xf8eee0);
+    if(i===4){
+      // the espresso machine is worked from behind: steel shell, two groups, steam wand, gauges, and a grinder beside it
+      f.sleek=true;
+      f.use('metal',0xc9cdce);f.box(-2.19,1.56,-1.99,.8,.03,.51,{bevel:.01});f.box(-2.19,1.05,-1.99,.8,.05,.52,{bevel:.012});
+      for(const s of [-1,1])f.box(-2.19+s*.394,1.1,-1.99,.014,.46,.46,{bevel:.005});
+      f.use('metal',accent);f.box(-2.19,1.3,-1.738,.62,.035,.012);f.box(-2.19,1.2,-1.738,.62,.012,.012);
+      f.use('metal',0xd3d6d7);f.strut([-2.55,1.62,-2.2],[-1.83,1.62,-2.2],.007,6);f.strut([-2.55,1.62,-1.78],[-1.83,1.62,-1.78],.007,6);
+      for(const s of [-1,1]){
+        f.use('metal',0xb9bfc1);f.cyl(-2.19+s*.17,1.33,-2.3,.045,.05,.09,16);
+        f.use('wood',0x2a1c14);f.strut([-2.19+s*.17,1.34,-2.34],[-2.19+s*.17,1.32,-2.52],.014,8);
+        f.use('plaster',0xf4f1e6);f.with(-1.784,1.42,-1.99+s*.1,0,()=>f.cyl(0,0,0,.034,.034,.012,18),0,-Math.PI/2);
+        f.use('plaster',0xc0392b);f.with(-1.77,1.42,-1.99+s*.1,0,()=>f.box(0,0,0,.002,.026,.004),s*.6);
+      }
+      f.use('metal',0xd3d6d7);f.tube([kLocal(-1.8,1.5,-2.2),kLocal(-1.72,1.47,-2.24),kLocal(-1.71,1.3,-2.27),kLocal(-1.7,1.13,-2.3)],.008,7);
+      f.use('metal',0x2b2f31);f.box(-1.55,1.05,-2.02,.17,.3,.22,{bevel:.018});f.use('metal',accent);f.box(-1.55,1.16,-1.905,.1,.03,.008);
+      f.use('plaster',0x3a2417);f.cyl(-1.55,1.37,-2.02,.08,.045,.09,18);f.use('metal',0x9fb0b3);f.cyl(-1.55,1.46,-2.02,.092,.082,.1,18);f.use('metal',0x2b2f31);f.cyl(-1.55,1.56,-2.02,.094,.094,.018,18);
+      f.use('metal',0xc9cdce);f.cyl(-1.33,1.05,-1.9,.05,.043,.13,16);
+      f.sleek=false;
+    }
   } else {
     g.use('wood',wood);g.box(-2.56,0,1.2,1.19,.764,2.4,{bevel:.03});
     f.with(-2.56,.764,1.2,Math.PI/2,()=>stock(3,0));

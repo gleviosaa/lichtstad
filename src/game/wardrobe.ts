@@ -16,21 +16,7 @@ export class Wardrobe {
   get flags(){return this.night.flags;}
   owned(i:number){return i===0||this.flags.has('owned:'+i);}
   get wearing(){return Math.max(0,clothes().findIndex((_,i)=>this.owned(i)&&this.flags.has('wear:'+i)));}
-  get balance(){
-    // Derive earnings from permanent progress. Loading a save or replaying a
-    // conversation cannot pay out a second time.
-    const jobs=this.g.jobs.tally;
-    let n=12*(jobs.post.n+jobs.taxi.n);
-    for(const f of this.flags){
-      if(f.startsWith('tape:'))n+=8;
-      if(f.startsWith('delivered:'))n+=12;
-      if(f.startsWith('repair:'))n+=3;
-      if(f.startsWith('animal:'))n+=2;
-      if(f.startsWith('done:'))n+=5;
-    }
-    clothes().forEach((a,i)=>{if(this.owned(i))n-=a.price;});
-    return n;
-  }
+  get balance(){return this.g.wallet.balance;}
   restore(){this.g.hero.coat.value=this.wearing;}
   label(){return tx('Gardırop','Wardrobe')+'   ·   €'+this.balance;}
   open(shop=-1){
@@ -44,7 +30,7 @@ export class Wardrobe {
     });
     list.push([tx('Kapat','Close'),n.close]);
     n.talk(this.label(),shop===-1?
-      tx('Kıyafetlerini burada değiştir. HEMA ve De Bijenkorf’ta yenilerini dene. Kaset başına €8, teslimat başına €12 kazan.','Change outfits here. Try new ones at HEMA and De Bijenkorf. Earn €8 per recording and €12 per delivery.'):
+      tx('Kıyafetlerini burada değiştir. HEMA ve De Bijenkorf’ta yenilerini dene. İş panosundaki vardiyalar, kasetler ve teslimatlar para kazandırır.','Change outfits here. Try new ones at HEMA and De Bijenkorf. Shifts from the job board, recordings and deliveries earn euros.'):
       tx('Ücretsiz dene. Yalnızca satın alırsan ödeme yaparsın.','Try on any coat. Only buying it spends your in-game euros.'),list);
   }
   private fit(i:number,shop:number){

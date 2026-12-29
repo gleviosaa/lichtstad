@@ -104,7 +104,7 @@ export class TouchControls {
   }
   update(mode:string,busy:boolean){
     const g=this.g,car=g.drive.in,ride=g.trip.riding,cycle=g.player.biking;
-    const state=[mode,busy,car,ride,cycle,lang,!!g.quest.focus?.keys?.includes('KeyR')].join();
+    const state=[mode,busy,car,ride,cycle,lang,!!g.quest.focus?.keys?.includes('KeyR'),g.work.run.active].join();
     if(state===this.state)return;
     this.state=state;
     for(const end of [...this.active.values()])end();
@@ -132,6 +132,8 @@ export class TouchControls {
     tray.onclick=()=>{tray.hidden=true;more.setAttribute('aria-expanded','false');};
     this.button(tray,tx('Meydana git','Meet at square'),'Digit1');
     this.button(tray,tx('Yerler','Landmarks'),'KeyL');
+    this.button(tray,tx('İşler','Jobs'),'KeyI');
+    if(g.work.run.active)this.button(tray,tx('Turu bırak','Leave round'),'KeyX');
     this.button(tray,car?tx('Radyo','Radio'):tx('Son fener','Last lantern'),'KeyR');
     this.button(tray,tx('Fotoğraf','Photo'),'KeyP');
     this.button(tray,tx('Göstergeler','HUD'),'KeyH');

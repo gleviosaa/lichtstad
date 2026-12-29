@@ -38,7 +38,7 @@ export class Quest {
       else if (c.p.distanceTo(h) < 2.6 && P.grounded) { if (!p.solved) prompt ??= '!' + tx('Sandık kilitli. Önce bulmacayı çöz', 'Locked. Solve the riddle first'); else if (p.free || this.allLit(p)) { prompt = tx('Sandığı aç', 'Open the chest'); if (this.g.input.hit('KeyE')) { P.interactT = 0.9; this.complete(p); prompt = null; } } else prompt = '!' + p.lanterns.filter((l) => !l.lit).length + ' ' + tx('fener hâlâ sönük', 'lanterns still dark'); }
       p.tick?.(t, dt); }
     if(!prompt&&!this.focus&&!this.talking&&!P.biking&&!P.driving&&!this.g.rooms.busy&&!this.g.trip.riding)
-      prompt=this.g.night?.prompt()??null;
+      prompt=this.g.work?.prompt()??this.g.night?.prompt()??null;
     const near0 = () => { const w = this.g.people.nearest(1.5); return !!w && w.mode === 'npc'; };
     if (!prompt && !this.focus && !P.biking && !P.driving && !this.g.rooms.busy) for (const d of this.g.rooms.doors) if (d.inside === !!inn && d.p.distanceTo(h) < d.r) { const lb = d.label(); if (!lb) continue; prompt = lb; if (lb[0] !== '!' && this.g.input.enabled && this.g.input.hit('KeyE')) { prompt = null; this.g.rooms.through(d); } break; }
     if (!inn && !prompt && !this.focus && !this.talking) { const b = this.g.touch.shot; if (b) { prompt = b; if (this.g.input.enabled && this.g.input.hit('KeyE')) this.g.touch.shoot(); } }

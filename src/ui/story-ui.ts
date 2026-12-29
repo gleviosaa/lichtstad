@@ -127,11 +127,11 @@ export class StoryUI {
     if (this.itT > 0) { this.itT -= dt; if (this.itT < 0.5) this.it.classList.add('off'); } else if (this.items.length && playing && !this.h.titles()) { const i = this.items.shift()!; this.it.innerHTML = `<img alt="" src="${this.pics[i] || ''}"><div><div class="a">${tx('Yeni eşya', 'New item')}</div><div class="b serif">${L2(ITEMS[i].n)}</div><div class="c">${L2(ITEMS[i].d)}</div></div>`; this.it.classList.remove('off'); this.itT = 4.2; }
     if (this.tsT > 0 && (this.tsT -= dt) <= 0) this.ts.classList.add('off');
     // the goal and where it is
-    const side=g.night.current>=0, pin=g.route.pin?.venue&&!g.route.job?g.route.pin:null;
+    const side=g.night.current>=0, pin=(g.route.pin?.venue||g.route.pin?.label)&&!g.route.job?g.route.pin:null;
     const s = S.step, T = pin?new THREE.Vector3(pin.x,g.hf.at(pin.x,pin.z)+1.4,pin.z):S.target(); const D = T ? Math.hypot(T.x - P.x, T.z - P.z) : 0; const need = s?.need; const pl = s ? PLACES.find((q) => q.id === s.place)! : null; const txt = !s ? (S.flags.has('hello') ? '' : tx('Meydanda bekleyen kadınla konuş', 'Talk to the woman waiting on the square')) : L2(s.goal); const ds = !txt ? '' : `${pl ? `<b>${pl.name}</b>` : ''}${T && pl ? ' · ' : ''}${!T ? '' : D < 1000 ? Math.round(D / 5) * 5 + ' m' : (D / 1000).toFixed(1) + ' km'}`; let ob = txt ? `<div class="ac">${s ? `${L2(ACTS[s.act])} · ${this.filaments} / 12 ${tx('filament', 'filaments')}` : tx('Başlangıç', 'Beginning')}</div><div class="go">${txt}</div><div class="ds">${ds}</div>` : ''; if(side||pin){
-      const label=side?g.rooms.cur!.place:byId.get(pin!.venue!)?.name??'';
+      const label=side?g.rooms.cur!.place:pin!.label??byId.get(pin!.venue!)?.name??'';
       const safe=label.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-      ob='<div class="ac">'+(side?shift()+'  ·  '+g.night.count+' / 6':tx('Hedef','Destination'))+'</div><div class="go">'+safe+'</div><div class="ds">'+(side?g.night.hint:Math.round(D)+' m')+'</div>';
+      ob='<div class="ac">'+(side?shift()+'  ·  '+g.night.count+' / 6':pin!.job?tx('Paketi götür','Deliver the parcel'):tx('Hedef','Destination'))+'</div><div class="go">'+safe+'</div><div class="ds">'+(side?g.night.hint:Math.round(D)+' m')+'</div>';
     }
     if (ob !== this.lastOb) { this.lastOb = ob; if (ob) this.ob.innerHTML = ob; } this.ob.classList.toggle('off', !ob);
     const bag = [...S.items].filter((i) => i !== 'spark').map((i) => i + (S.used(i) ? '-' : i === need && !S.flags.has('in:' + s!.pz) ? '+' : '')).join() + lang; if (bag !== this.lastBag) { this.lastBag = bag; this.bag.innerHTML = [...S.items].filter((i) => i !== 'spark').map((i) => `<span class="${S.used(i) ? 'used' : i === need && !S.flags.has('in:' + s!.pz) ? 'need' : ''}"><img alt="${L2(ITEMS[i].n)}" src="${this.pics[i] || ''}"></span>`).join(''); }

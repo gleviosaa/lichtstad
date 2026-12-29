@@ -16,6 +16,7 @@ import type { Game } from './game';
 import { clamp, damp, smooth } from '../core/noise';
 import type { Source } from '../core/voices';
 
+import { keepClear } from '../world/stands';
 export const FOLK = ['nel', 'joris', 'sanne', 'kwame', 'mei', 'hans', 'amara', 'daan', 'fleur', 'omar', 'lotte', 'piet', 'priya', 'wei', 'ingrid', 'ruud', 'bram'] as const;
 type Mode = 'walk' | 'idle' | 'sit' | 'dance' | 'npc';
 interface Group { m: Walker[]; sp: number; t: number }
@@ -55,7 +56,7 @@ export class People {
 
   // ---- where people may stand ------------------------------------------------
   /** puzzles, their steps, chests and doors: nobody stops there */
-  taboo(x: number, z: number, add = 0) { if (!this.keep) { const K: { x: number; z: number; r: number }[] = (this.keep = []); for (const p of this.g.quest.list) { if (p.room) continue; for (const l of p.lanterns) K.push({ x: l.p.x, z: l.p.z, r: 3.2 }); for (const n of p.nodes) if (n.p) { const q = p.w(...(n.p as [number, number, number])); K.push({ x: q.x, z: q.z, r: 2.4 }); } if (p.chest) K.push({ x: p.chest.p.x, z: p.chest.p.z, r: 3.4 }); } for (const d of this.g.rooms.doors) if (!d.inside) K.push({ x: d.p.x, z: d.p.z, r: 3.4 }); } for (const n of this.npc) if (Math.hypot(n.x - x, n.z - z) < 4.5 + add) return true; /* room round the people of the story */ for (const k of this.keep) if (Math.abs(k.x - x) < k.r + add && Math.abs(k.z - z) < k.r + add && Math.hypot(k.x - x, k.z - z) < k.r + add) return true; return false; }
+  taboo(x: number, z: number, add = 0) { if (!this.keep) { const K: { x: number; z: number; r: number }[] = (this.keep = []); for (const p of this.g.quest.list) { if (p.room) continue; for (const l of p.lanterns) K.push({ x: l.p.x, z: l.p.z, r: 3.2 }); for (const n of p.nodes) if (n.p) { const q = p.w(...(n.p as [number, number, number])); K.push({ x: q.x, z: q.z, r: 2.4 }); } if (p.chest) K.push({ x: p.chest.p.x, z: p.chest.p.z, r: 3.4 }); } for (const d of this.g.rooms.doors) if (!d.inside) K.push({ x: d.p.x, z: d.p.z, r: 3.4 }); K.push(...keepClear()); } for (const n of this.npc) if (Math.hypot(n.x - x, n.z - z) < 4.5 + add) return true; /* room round the people of the story */ for (const k of this.keep) if (Math.abs(k.x - x) < k.r + add && Math.abs(k.z - z) < k.r + add && Math.hypot(k.x - x, k.z - z) < k.r + add) return true; return false; }
   private open(x: number, z: number) { const v = this.g.hf.id(x, z); return v === ID.plaza || v === ID.tiles; }
   free(x: number, z: number, r = 0.45) { const y = this.g.hf.at(x, z); return !this.g.ph.overlaps(V.set(x, y + 0.25, z), r, 1.5) && !this.g.ph.raycast(new THREE.Vector3(x, y + 1.9, z), UP, 2, { movers: false }); }
   /** would the player see somebody appear here? */
@@ -198,7 +199,7 @@ export class People {
   serve(w:Walker,dt:number){
     const g=this.g;w.data.talk=g.input.enabled?0:1; this.step(w,dt);
     g.ph.folk.length=0;g.ph.folk.push({x:w.x,y:w.y,z:w.z,r:.29,h:1.75});
-    this.draw(w,g.cam.position);this.bikes.forEach(b=>b.visible=false);
+    this.draw(w,g.cam.position);this.drawGuests(g.cam.position);this.bikes.forEach(b=>b.visible=false);
     for(const f of this.folk)if(f.im.length)f.end();
     this.gear.end();this.dogs.end();
   }

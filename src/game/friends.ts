@@ -4,9 +4,10 @@ import {clothes} from './wardrobe';
 import {Hero,type HeroState} from './hero';
 import type {Game} from './game';
 import {tx} from '../ui/text';
+import {titleText} from './work';
 
 type Look={name:string;hair:number;dye:number;eyes:number};
-type Peer=Look&{id:string;x:number;y:number;z:number;yaw:number;speed:number;coat:number;scarf:number;inside:string};
+type Peer=Look&{title?:string;id:string;x:number;y:number;z:number;yaw:number;speed:number;coat:number;scarf:number;inside:string};
 const hairColors=[0x291e1a,0x854031,0xc69b53,0x16141c,0xaaa79d],eyeColors=[0x744323,0x328c70,0x488bca,0x6a6279,0xc18933];
 const url='/lichtstad-presence';
 const defaults:Look={name:'',hair:0,dye:0,eyes:0};
@@ -45,13 +46,13 @@ function style(hero:Hero,p:Look){
 class Friend {
   hero=new Hero();label=document.createElement('span');ready=false;key='';goal=new T.Vector3();
   constructor(private g:Game,public p:Peer){
-    this.label.style.cssText='position:fixed;pointer-events:none;color:white;background:#101921da;border:1px solid #fff4;border-radius:20px;padding:4px 11px;font:600 14px system-ui;transform:translate(-50%,-100%);z-index:3;display:none';
+    this.label.style.cssText='position:fixed;pointer-events:none;color:white;background:#101921da;border:1px solid #fff4;border-radius:20px;padding:4px 11px;font:600 14px system-ui;transform:translate(-50%,-100%);z-index:3;display:none;white-space:pre;text-align:center';
     document.body.append(this.label);
     this.hero.root.position.set(p.x,p.y,p.z);
     this.hero.load(import.meta.env.BASE_URL).then(()=>{if(!this.label.isConnected)return;this.ready=true;g.scene.add(this.hero.root,this.hero.scarf.mesh);this.apply(this.p);}).catch(()=>this.remove());
   }
   apply(p:Peer){
-    this.p=p;this.goal.set(p.x,p.y,p.z);this.label.textContent=p.name;
+    this.p=p;this.goal.set(p.x,p.y,p.z);{const t=typeof p.title==='string'?titleText(p.title):'',s=p.name+(t?'\n'+t:'');if(this.label.textContent!==s)this.label.textContent=s;}
     if(!this.ready)return;
     const k=[p.hair,p.dye,p.eyes,p.scarf].join();
     if(k!==this.key){style(this.hero,p);this.g.friends.scarf(this.hero,p.scarf);this.key=k;}
@@ -95,7 +96,7 @@ export class Friends {
     const g=this.g,rev=this.revision;this.busy=true;
     try{
       const p=g.hpos;
-      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(4500),body:JSON.stringify({...this.look,token:this.token,room:this.room,x:p.x,y:p.y,z:p.z,yaw:g.player.yaw,speed:g.player.speed(),coat:g.night.wardrobe.wearing,scarf:this.scarfIndex,inside:g.rooms.cur?.id??''})});
+      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(4500),body:JSON.stringify({...this.look,token:this.token,room:this.room,x:p.x,y:p.y,z:p.z,yaw:g.player.yaw,speed:g.player.speed(),coat:g.night.wardrobe.wearing,scarf:this.scarfIndex,inside:g.rooms.cur?.id??'',title:g.work.title})});
       if(rev!==this.revision)return;
       if(!res.ok||!res.headers.get('content-type')?.includes('application/json')){
         this.status.textContent=res.status===409?tx('Bu takma ad kullanımda','Name taken'):res.status===429?tx('Oda dolu','Room full'):tx('Ortak sunucuya bağlanılamadı','Room server unavailable');
