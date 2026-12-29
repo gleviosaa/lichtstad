@@ -1,3 +1,5 @@
+import {StreetLife} from './street-life';
+import {Wardrobe} from './wardrobe';
 import {errands} from './errands';
 import type { Game } from './game';
 import { tx } from '../ui/text';
@@ -9,13 +11,16 @@ import { shopRoom } from './shop-rooms';
 
 export class Night {
   talk!:Talk;
+  readonly wardrobe:Wardrobe;
+  readonly street:StreetLife;
   close!:()=>void;
   private visitor?:Walker;
   private staff:Walker[]=[];
   constructor(private g:Game){
+    this.wardrobe=new Wardrobe(g,this);this.street=new StreetLife(g,this);
     stores.forEach((v,i)=>{
       const room=shopRoom(g,i);
-      this.staff.push(g.people.clerk(room.w(-.62,0,-2.93),i+1));
+      this.staff.push(g.people.clerk(room.w(.04,0,-2.93),i+1));
     });
   }
   get flags(){return this.g.story.flags;}
@@ -24,7 +29,7 @@ export class Night {
   get next(){return stores.find(s=>!this.flags.has('tape:'+s.id));}
   get count(){return stores.filter(s=>this.flags.has('tape:'+s.id)).length;}
   get ending(){return this.flags.has('air')?'air':this.flags.has('library')?'library':'';}
-  release(){if(this.visitor)this.visitor.data.talk=1.5; this.visitor=undefined;}
+  release(){this.g.rig.view=null;this.wardrobe.restore();if(this.visitor)this.visitor.data.talk=1.5; this.visitor=undefined;}
   inside(dt:number){
     const w=this.staff[this.current];if(w)this.g.people.serve(w,dt);
   }
@@ -44,7 +49,7 @@ export class Night {
         if(collected){
           this.flags.delete('errand:'+i);this.mark('delivered:'+i);
           if(g.route.pin?.venue===a.to.id)g.route.pin=null;
-          g.snd?.found();this.talk(a.title,a.end,[this.back()]);
+          g.snd?.found();this.talk(a.title+'   ·   +€12',a.end,[this.back()]);
         }else{
           this.mark('picked:'+i);this.guide(i);
           this.talk(a.title,a.drop+' · '+a.to.name,[this.back()]);
@@ -53,10 +58,12 @@ export class Night {
       return collected?a.drop:a.pickup;
     }
     const [x,z]=v.door!,dx=p.x-x,dz=p.z-z;
-    const desk=Math.hypot(dx+.62,dz+2.55),reel=Math.hypot(dx-2.84,dz-.78);
+    const desk=Math.hypot(dx-.04,dz+2.55),reel=Math.hypot(dx-2.84,dz-.78);
     const press=g.input.enabled&&g.input.hit('KeyE');
     if(reel<2.1){
       if(press){
+        const room=g.rooms.cur!;
+        g.rig.view={cam:room.w(2.26,1.91,2.77),look:room.w(2.84,1.12,.92),fov:48};
         g.player.yaw=Math.atan2(2.84-dx,.78-dz);
         if(this.flags.has('tape:'+v.id))this.listen(i);
         else if(this.flags.has('heard:'+v.id))this.deck(i);
@@ -65,8 +72,15 @@ export class Night {
       return tx('Kayıt cihazını kullan','Use tape deck');
     }
     if(desk<2.96){
-      if(press){g.player.yaw=Math.atan2(-.62-dx,-2.93-dz);this.witness(i);}
-      return tx('Konuş · ','Talk · ')+tapes()[i].name;
+      if(press){
+        g.player.yaw=Math.atan2(.04-dx,-2.93-dz);
+        const room=g.rooms.cur!;
+        const visit=()=>{g.rig.view={cam:room.w(-.76,1.72,-1.34),look:room.w(.04,1.29,-2.93),fov:48};this.witness(i);};
+        if(i<2)this.talk(v.name+'   ·   €'+this.wardrobe.balance,tx('Sana nasıl yardımcı olabilirim?','What can I help you with?'),[
+          [shift()+' · '+tapes()[i].name,visit],[tx('Kıyafetleri dene','Try on coats'),()=>this.wardrobe.open(i)],this.back()
+        ]);else visit();
+      }
+      return tx('Konuş · ','Talk · ')+tapes()[i].name+(i<2?tx(' / Alışveriş',' / Shop'):'');
     }
     return null;
   }
@@ -90,19 +104,19 @@ export class Night {
       this.g.snd?.tape(i,j);
       if(j!==a.order[n])return this.deck(i,0,true);
       if(n+1<a.order.length)return this.deck(i,n+1);
-      this.mark('tape:'+stores[i].id);this.g.snd?.found();this.listen(i);
+      this.mark('tape:'+stores[i].id);this.g.snd?.found();this.listen(i,true);
     }]);
     this.talk(shift()+'   /   '+a.time+'   •   '+a.order.map((_,j)=>j<n?'●':'○').join(' '),
       (miss?tx('Parazit. Baştan deneyelim. ','Static. Try again from the start. '):'')+a.task+
       (n?'   '+a.order.slice(0,n).map(j=>a.keys[j]).join(' → '):''),[...keys,[tx('İpucunu hatırla','Recall clue'),()=>this.talk(a.name,a.clue,[[tx('Dene','Try it'),()=>this.deck(i,n)]])]]);
   }
-  private listen(i:number){
+  private listen(i:number,fresh=false){
     const a=tapes()[i],options:Reply[]=[];
     if(this.next)options.push(this.route(stores.indexOf(this.next)));
     else if(!this.ending)options.push([tx('Parçaları birleştir','Join the six recordings'),()=>this.final()]);
     else options.push([tx('Sonsöz','Epilogue'),()=>this.epilogue()]);
     options.push([tx('Kayıt defteri','Tape archive'),()=>this.archive()],this.back());
-    this.talk(shift()+'   /   '+a.time+'   •   '+this.count+' / 6',a.fragment,options);
+    this.talk(shift()+'   /   '+a.time+'   •   '+this.count+' / 6'+(fresh?'   ·   +€8':''),a.fragment,options);
   }
   archive(){
     const list=tapes().map((a,i)=>({...a,i})).filter(a=>this.flags.has('tape:'+stores[a.i].id)).sort((a,b)=>(parseFloat(a.time)+4)%24-(parseFloat(b.time)+4)%24);
@@ -153,7 +167,7 @@ export class Night {
       if(fresh){this.mark('animal:'+kind);g.snd?.found();}
       const n=this.observations.length;
       const reaction=cat?tx('Elini koklamak için yaklaşıyor.','The cat leans in to sniff your hand.'):dog?tx('Köpek seni selamlıyor.','The dog barks a greeting.'):tx('Sesine döndü.','It turns towards your call.');
-      g.quest.on.toast?.(name+' · '+reaction+'  '+(fresh?'J  +1  ·  '+n:''));
+      g.quest.on.toast?.(name+' · '+reaction+'  '+(fresh?'J  +1  ·  '+n+'  ·  +€2':''));
       if(n>=5&&!this.flags.has('watcher')){this.mark('watcher');g.snd?.bank(true);}
     }
     return cat?tx('Elini uzat · Kedi','Offer your hand · Cat'):dog?tx('Köpeği selamla','Greet dog'):tx('Seslen · ','Call softly · ')+name;

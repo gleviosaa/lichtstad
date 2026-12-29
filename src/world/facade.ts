@@ -97,6 +97,33 @@ else if(kind==6){ float w=fwidth(vUV.y)+1e-4; float s=fract(vUV.y*11.); float lv
 else if(kind==7){ float w=max(fwidth(vUV.x),fwidth(vUV.y))+1e-4; if(st==0){ vec2 q=vec2(vUV.x/1.72,vUV.y/1.08); vec2 f=(fract(q)-.5)*vec2(1.72,1.08); float fr2=1.-bx(f,vec2(.838,.52),w); vec2 g=abs(fract(fract(q)*vec2(10.,6.))-.5); float gl=max(ln(g.x-.5,.02,w*6.),ln(g.y-.5,.03,w*6.))*smoothstep(.05,.01,w); diffuseColor.rgb=mix(mix(vec3(.006,.010,.028),vec3(.12),gl*.4),vec3(.30,.31,.33),fr2*smoothstep(.6,.1,w)); gRough=mix(.12,.4,fr2); }
   else if(st==1){ float gl=bx(vUV-vS*.5,vS*.5-.07,w); diffuseColor.rgb=mix(vC.rgb*vC.rgb,vec3(.012,.014,.016),gl); gRough=mix(.5,.05,gl); gGlass=gl; gEmi=vec3(1.,.68,.36)*gl*step(.7,h11(vI.z*127.+floor(vWPos.x*.5)))*uNight*uPower*.8; }
   else { float br=ln(vUV.x,.03,w)+ln(vUV.x-vS.x,.03,w)+ln(vUV.x-vS.x*.5,.02,w); diffuseColor.rgb=mix(vec3(.115,.150,.150),vec3(.40),clamp(br,0.,1.)); gRough=.08; gGlass=.55*(1.-clamp(br,0.,1.)); gRf=.20; } }
+else if(kind==10){
+  vec2 q=vUV/vS;
+  float printSeed=floor(vI.z*127.+.5);
+  vec3 c=vec3(.026,.036,.048);
+  if(st==2){
+    float bulb=1.-smoothstep(.19,.28,length(vec2(fract(vUV.x*5.)-.5,(q.y-.5)*.51)));
+    c=mix(c,vec3(1.,.72,.3),bulb);
+    gEmi=c*bulb*(.82+2.*uNight);
+  }else{
+    // Original abstract city posters, printed onto recessed backlit panels.
+    vec3 paper=mix(vec3(.87,.285,.081),vec3(.042,.463,.59),h11(printSeed));
+    c=mix(paper,vec3(.012,.026,.067),q.y);
+    vec2 sun=(q-vec2(.29+.39*h11(printSeed+3.),.63))*vec2(.53,1.);
+    c=mix(c,vec3(.99,.78,.43),1.-smoothstep(.114,.119,length(sun)));
+    float tower=floor(q.x*13.);
+    float height=.22+.27*h11(tower+printSeed);
+    if(q.y<height){
+      c=vec3(.013,.023,.042);
+      c+=vec3(.97,.41,.13)*step(.64,h12(floor(q*vec2(39.,63.))))*
+         step(.44,fract(q.x*39.))*step(.47,fract(q.y*63.));
+    }
+    if(q.y<.19)c=paper*.15;
+    if(q.y<.13&&q.y>.06)c+=vec3(.82,.76,.62)*step(.16,fract(q.y*65.))*step(abs(q.x-.5),.31+.1*h11(floor(q.y*65.)));
+    gEmi=c*(.48+.85*uNight);
+  }
+  diffuseColor.rgb=c;gRough=.25;gGlass=.14;gRf=.07;
+}
 else if(kind==9){
   vec3 enamel=vC.rgb*vC.rgb;
   vec2 m=vUV-vS*.5;
@@ -199,7 +226,9 @@ else {
             if(t==t3.y&&d.y>0.){ rcq=vec3(.72); vec2 cs=fract(h.xz/vec2(1.3,1.5))-.5; spot=vec3(1.,.90,.74)*smoothstep(.10,.05,length(cs*vec2(1.3,1.5)))*3.; }
             if(t==t3.z){ vec4 c4=showPic(vec2(mod(fy,4.)*.25,(10.+floor(fy/4.))/12.),vec2(.25,1./12.),vec2(h.x*mir+sd2*9.,h.y),px,py,1.+R.z*kz); rcq=mix(rcq,c4.rgb,c4.a); }
             float zm=2.5; vec2 pm=pr.xy+dz*zm; if(h.z>zm&&pm.x>.1&&pm.x<R.x-.1){ vec4 c4=showPic(vec2(mod(fy,4.)*.25,(8.+floor(fy/4.))/12.),vec2(.25,1./12.),vec2(pm.x*mir+sd2*5.+1.,pm.y),px,py,1.+zm*kz); rcq=rcq*(1.-c4.a)+c4.rgb; lf=mix(lf,zm,c4.a); fur=c4.a*.7; spot*=1.-c4.a; }
-            float zf=ty==5?.05:.55; vec2 pf=pr.xy+dz*zf; if(h.z>zf&&abs(pf.x-1.5*bw)>.5*bw&&pf.x>.05&&pf.x<R.x-.05){ vec4 c4=showPic(vec2(mod(fy,2.)*.5,floor(fy*.5)/6.),vec2(.5,1./6.),vec2(pf.x*mir+sd2*3.,pf.y),px,py,1.+zf*kz); rcq=rcq*(1.-c4.a)+c4.rgb; lf=mix(lf,.4,c4.a); fur=max(fur,c4.a); spot*=1.-c4.a; } }
+            float zf=ty==5?.05:.55; vec2 pf=pr.xy+dz*zf; if(h.z>zf&&abs(pf.x-1.5*bw)>.5*bw&&pf.x>.05&&pf.x<R.x-.05){ vec4 c4=showPic(vec2(mod(fy,2.)*.5,floor(fy*.5)/6.),vec2(.5,1./6.),vec2(pf.x*mir+sd2*3.,pf.y),px,py,1.+zf*kz);
+            if(ty==0){float variant=h12(vec2(seed,floor(ci)));c4.rgb=mix(c4.rgb,c4.bgr,.68*variant);c4.rgb*=mix(vec3(.83,.91,1.),vec3(1.,.9,.83),sd2);}
+            rcq=rcq*(1.-c4.a)+c4.rgb; lf=mix(lf,.4,c4.a); fur=max(fur,c4.a); spot*=1.-c4.a; } }
           vec2 fl=vec2(floor((ci+floor(seed*3.))*.5),cj); vec3 hk=h33(vec3(fl*3.7+1.3,seed+W)); bool home=!shp&&door<.5&&st!=10&&st!=7&&st!=6&&st!=9; float lamp=0.,lglow=0.,tvs=0.; // two bays belong to one flat
           if(home&&uNight>.02){ vec2 dz=d.xy/d.z; if(hk.x<.36){ float zl=1.7; vec2 q2=pr.xy+dz*zl-vec2(R.x*.5,R.y-.78); if(h.z>zl){ float sy=q2.y/.13; lamp=bx(q2,vec2(.20-.07*sy,.13),w*1.3); rcq=mix(rcq,vec3(.05),ln(q2.x,.006,w)*step(.13,q2.y)*(1.-lamp)); } lglow=exp(-dot(h-vec3(R.x*.5,R.y-.8,zl),h-vec3(R.x*.5,R.y-.8,zl))*.50); }
             else if(hk.x<.74){ float zl=2.6,lx=R.x*(fract(hk.x*37.)<.5?.22:.78); vec2 q2=pr.xy+dz*zl-vec2(lx,1.55); if(h.z>zl){ lamp=bx(q2,vec2(.21-.35*q2.y,.14),w*1.3); rcq=mix(rcq,vec3(.10,.09,.08),max(ln(q2.x,.014,w)*step(-1.5,q2.y)*step(q2.y,-.14),bx(q2+vec2(0.,1.52),vec2(.14,.025),w))); } vec3 dq=h-vec3(lx,1.6,zl); lglow=exp(-dot(dq,dq)*.75)*1.5; } }

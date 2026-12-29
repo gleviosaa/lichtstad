@@ -38,7 +38,7 @@ export function addDetail(R: Raw, tx: number, tz: number): Raw & { ni: number; n
   const tile=((tx+4096)/256-.5)+'_'+((tz+3072)/256-.5);
   for (const [start,end,center,half,height,label,type] of fronts[tile]??[]){
     if(end>n || (pos[4*start+3]&255)!==0)continue;
-    const {rgb,display,hash}=identity(label,type);
+    const {rgb,display,hash,theatre}=identity(label,type);
     let lo=start,hi=start;
     for(let i=start;i<end;i++){
       if(uv[4*i]<uv[4*lo])lo=i;
@@ -60,9 +60,40 @@ export function addDetail(R: Raw, tx: number, tz: number): Raw & { ni: number; n
     fine=true;
     for(const x of [left+.04,right-.04])box(f,x-.04,x+.04,0,bottom,.01,.11,4,0,0,trim);
     box(f,left,right,.015,.095,0,.14,4,0,0,trim);
+    const opening=Math.min(1.03,half-.16),lintel=Math.min(2.59,bottom-.04);
+    // Door leaves with a visible meeting rail and contrasting kickplates.
     for(const d of [-1,1]){
+      const jamb=center+d*opening;
+      box(f,jamb-.043,jamb+.043,.035,lintel,.02,.165,4,0,0,trim);
       const x=center+d*.088;
       box(f,x-.018,x+.018,.79,1.43,.04,.12,4,0,0,hash%2?brass:[178,181,185]);
+    }
+    box(f,center-opening,center+opening,lintel-.08,lintel,.01,.183,4,0,0,trim);
+    box(f,center-.026,center+.026,.07,lintel,.01,.118,4,0,0,trim);
+    box(f,center-opening,center+opening,.095,.173,.01,.128,4,0,0,[80,82,83]);
+    box(f,center-.114,center+.114,lintel-.088,lintel-.032,.178,.232,4,0,0,[19,22,25]);
+    for(const d of [-1,1]){
+      const x=center+d*.09;
+      box(f,x-.022,x+.022,.799,1.43,.152,.19,4,0,0,hash%2?brass:[198,201,204]);
+      for(const y of [.82,1.39])box(f,x-.021,x+.021,y,y+.03,.02,.153,4,0,0,trim);
+    }
+    if(theatre){
+      // Poster cases and marquee lamps along the cinema foyer.
+      box(f,left,right,bottom-.15,bottom-.01,.01,.84,4,0,0,trim,31);
+      box(f,left,right,bottom-.129,bottom-.035,.835,.855,10,2,0,rgb,1);
+      const n=Math.max(0,Math.floor((half-opening-.15)/1.12));
+      for(const d of [-1,1])for(let j=0;j<n;j++){
+        const cx=center+d*(opening+.13+(half-opening-.16)*(j+.5)/n);
+        const top=Math.min(bottom-.22,2.38);
+        box(f,cx-.514,cx+.514,.15,top,.01,.176,4,0,0,trim,31);
+        box(f,cx-.475,cx+.475,.37,top-.052,.17,.19,10,j%2,(hash+j+(d===1?2:0))%127,rgb,1);
+      }
+    }else if(display===6&&half>2&&bottom>2.76){
+      // A sloping fabric awning, scalloped valance and folding supports.
+      const y=bottom-.43;
+      quad(at(f,left,y,.93),at(f,right,y,.93),at(f,right,bottom,.04),at(f,left,bottom,.04),[f.n[0]*.44,.898,f.n[2]*.44],8,0,hash%127,right-left,1,rgb);
+      box(f,left,right,y-.14,y,.89,.93,8,0,hash%127,rgb);
+      for(const u of [left+.11,right-.11])box(f,u-.021,u+.021,y-.03,y+.016,0,.91,4,0,0,trim);
     }
     // A projecting double-sided blade helps identify a shop while walking along its street.
     if(half>1.8 && height>3.1 && hash%3!==0){

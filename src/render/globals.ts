@@ -20,6 +20,8 @@ export const WORLD_GLSL = `vec2 hUV(vec2 xz){return (xz*.5+vec2(${WX / 4}.5,${WZ
 const u = <T>(value: T) => ({ value });
 export const G = {
   uTime: u(0),
+  uStrides:u(Array.from({length:6},()=>new THREE.Vector4(0,0,-100,0))),
+  uSoles:u([new THREE.Vector4(0,0,0,0),new THREE.Vector4(0,0,0,0)]),
   /** weather, all 0..1: how wet surfaces are, how much stands in puddles, how hard it rains, snowless winter to full summer leaf */ uPuddle: u(0), uRain: u(0), uLeaf: u(1),
   uWind: u(new THREE.Vector4(0.8, 0.6, 1, 0)),
   uShadowMap: u<any>(null),

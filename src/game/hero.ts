@@ -88,6 +88,7 @@ function veiled<T extends THREE.Material>(m: T): T {
   const o = m.onBeforeCompile, k = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { o.call(m, s, r); s.uniforms.uVeil = VEIL; s.uniforms.uVeilF = G.uFrame; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uVeil,uVeilF;\nvoid main() {\n if(uVeil>.004&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+mod(uVeilF,64.)*.61803399)<uVeil) discard;'); }; m.customProgramCacheKey = () => k.call(m) + '-veil'; return m;
 }
 export class Hero {
+  readonly coat={value:0};
   /** the colour of the lantern's light, also of the rope */ tone = new THREE.Color(0xffbf85); dye(d: { cloth: number[]; tip: number[]; light: number }) { this.tone.set(d.light); this.lantern.color.set(d.light); this.scarf.dye(d.cloth, d.tip); }
   root = new THREE.Group(); body = new THREE.Group(); mesh!: THREE.SkinnedMesh; an = new Animator(); lantern = new THREE.PointLight(0xffbf85, 0, 14, 1.7); lanternPos = new THREE.Vector3(); private phase = 0; private w: Record<string, number> = {}; private lean = 0; private pitch = 0; private lastAnim: Anim = 'ground'; private animT = 0; private idleT = 0; glider!: THREE.Group; private gl = 0; scarf!: Scarf; private look = 0; footCb: ((side: number) => void) | null = null; private lastFoot = 0; squash = 0; hipDrop = 0; /** where the saddle, pedals and grips are, in the hero's own space */ seat: { m: THREE.Matrix4; hip: THREE.Vector3; feet: THREE.Vector3[]; hands: THREE.Vector3[]; /** 1 = leaning back in a car seat */ back?: number } | null = null;
   async load(base = '') {
@@ -95,7 +96,35 @@ export class Hero {
     h.meta.joints.forEach((j: any, i: number) => { const b = new THREE.Bone(); b.name = j.name; b.position.fromArray(j.t); b.quaternion.fromArray(j.r); an.bones.push(b); an.idx[j.name] = i; if (j.parent >= 0) an.bones[j.parent].add(b); });
     an.clips = a.meta.clips; an.Q = a.arrays.q; an.T = a.arrays.t; an.cur = new Float32Array(an.nj * 4); (an as any).acc = new Float32Array(an.nj * 4); h.meta.joints.forEach((j: any, i: number) => an.cur.set(j.r, i * 4)); an.rest = an.cur.slice(); an.hips.copy(an.bones[1].position);
     const g = toGeometry(h.arrays); drape(g); this.unpack(g); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2);
-    const mat = veiled(organicMat('hero', { bump: 0.8, extraSurface: 'if(L==19&&vMat.z<.5) diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+.012,smoothstep(.5,1.,a.a)*.35);', final: FUZZ }));
+    const mat = veiled(organicMat('hero', { bump: 0.8, uniforms:{uCoat:this.coat},pars:'uniform float uCoat;',extraSurface:`
+      if(L==19&&vMat.z<.5) diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+.012,smoothstep(.5,1.,a.a)*.35);
+      if(vMat.z>.5&&vMat.w>.5&&vMat.w<3.5){
+        vec3 p=vRest;float hem=abs(p.y-.806);
+        float thread=1.-smoothstep(.002,.006,abs(hem-.016));
+        float folds=clamp(dot(diffuseColor.rgb,vec3(.22,.7,.08))/max(.004,dot(tint,vec3(.22,.7,.08))),.2,1.35);
+        if(uCoat>.5){
+          vec3 dye=uCoat<1.5?vec3(.021,.235,.20):uCoat<2.5?vec3(.97,.46,.022):uCoat<3.5?vec3(.415,.036,.053):vec3(.023,.042,.137);
+          if(vMat.w>2.5)dye=uCoat<1.5?vec3(.105,.066,.04):vec3(.026,.034,.052);
+          else if(uCoat<1.5){
+            if(p.y>1.31)dye*=vec3(.4,.55,.57);
+            dye=mix(dye,vec3(.68,.42,.16),thread);
+          }else if(uCoat<2.5){
+            float band=1.-smoothstep(.014,.019,abs(p.y-1.255));
+            dye=mix(dye,vec3(.83,.88,.84),band);gRough=.41;gEmi+=vec3(.1)*band;
+          }else if(uCoat<3.5){
+            vec2 grid=abs(fract(vec2(p.x+p.z,p.y)*9.)-.5);
+            dye*=.48+.52*smoothstep(.095,.12,min(grid.x,grid.y));
+            dye+=vec3(.21,.12,.064)*(1.-smoothstep(.009,.032,abs(max(grid.x,grid.y)-.35)));
+          }else{
+            float trim=1.-smoothstep(.005,.01,abs(hem-.021));
+            float crest=abs(abs(p.x)+abs(p.y-1.30)-.117);
+            dye=mix(dye,vec3(.93,.51,.087),max(trim,1.-smoothstep(.004,.01,crest)));
+          }
+          diffuseColor.rgb=dye*folds;
+        }else if(vMat.w>1.5&&vMat.w<2.5){
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.63,.285,.063)*folds,thread*.92);
+        }
+      }`, final: FUZZ }));
     this.mesh = new THREE.SkinnedMesh(g, mat); this.mesh.frustumCulled = false; this.body.add(an.bones[0], this.mesh); const inv = []; for (let i = 0; i < an.nj; i++) inv.push(new THREE.Matrix4().fromArray(h.meta.ibm, i * 16)); this.mesh.bind(new THREE.Skeleton(an.bones, inv), new THREE.Matrix4());
     { /* a light twin throws the shadow */ const a = thin(g, 0.022, undefined, 0, this.bare), b = thin(g, 0.022, undefined, this.bare), sg = relist(g, [...a, ...b]); sg.boundingSphere = g.boundingSphere; const s = (this.shade = new THREE.SkinnedMesh(sg, mat)); s.name = 'hero-shade'; s.castShadow = true; (s as any).maxCascade = 2; s.frustumCulled = false; s.layers.set(L_SHADOW); s.bind(this.mesh.skeleton, new THREE.Matrix4()); this.mesh.add(s); this.shadeBare = a.length; }
     this.root.add(this.body); this.lanternPos.fromArray(h.meta.lantern); this.lantern.layers.enableAll(); this.scarf = new Scarf(); this.makeGlider();

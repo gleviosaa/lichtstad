@@ -61,17 +61,26 @@ export class Touch {
     const P = this.g.player, h = this.g.hpos, s = (this.side = -this.side), i = this.at; this.at = (i + 1) % this.info.count; const n = this.g.hf.normal(h.x, h.z), r = 0.11 * s; const x = h.x + Math.cos(P.yaw) * r + Math.sin(P.yaw) * 0.1, z = h.z - Math.sin(P.yaw) * r + Math.cos(P.yaw) * 0.1; const y = this.g.hf.at(x, z); if (Math.abs(y - h.y) > 0.25) return;
     this.q.setFromUnitVectors(UP, n).multiply(new THREE.Quaternion().setFromAxisAngle(UP, P.yaw + Math.PI + s * 0.12)); this.m4.compose(this.a.set(x, y + 0.022, z), this.q, this.b.set(0.056 * s, 1, 0.15)); this.prints.setMatrixAt(i, this.m4); this.prints.instanceMatrix.needsUpdate = true; this.info.setXYZ(i, G.uTime.value, life, k); this.info.needsUpdate = true;
   }
-  private foot() {
+  private nextRipple=0;
+  private foot(side:number) {
     const g = this.g, P = g.player, h = g.hpos; if (g.rooms.inside || !P.grounded || P.biking) return; const y = g.hf.at(h.x, h.z); if (P.mover || h.y - y > 0.3) return; const id = g.hf.id(h.x, h.z), sp = P.speed(), rain = G.uWet.value;
     if (this.soak > 0.03 && HARD.has(id) && rain < 0.5) this.stamp(0.66 * sat(this.soak * 1.6), 16 + 10 * this.soak); else if (SOFT.has(id)) this.stamp(0.42, 70);
-    if (rain > 0.35 && G.uPuddle.value > 0.15 && HARD.has(id)) this.splash(h.x, y, h.z, 3 + Math.round(sp), 0.5 + sp * 0.16);
+    if (rain>.08&&HARD.has(id)&&!P.driving){
+      const x=h.x+Math.cos(P.yaw)*side*.118+Math.sin(P.yaw)*.16;
+      const z=h.z-Math.sin(P.yaw)*side*.118+Math.cos(P.yaw)*.16;
+      this.stamp(.46,5.5);
+      if(G.uPuddle.value>.025){
+        G.uStrides.value[this.nextRipple++%6].set(x,z,G.uTime.value,Math.min(1,.48+sp*.085));
+        this.splash(x,g.hf.at(x,z),z,4+Math.round(sp*1.6),.54+sp*.196,P.vel.x*.09,P.vel.z*.09);
+      }
+    }
     if ((id === ID.forest || id === ID.shrub) && sp > 2.5) for (let i = 0; i < 2; i++) g.fx.add({ x: h.x + (Math.random() - 0.5) * 0.4, y: y + 0.06, z: h.z + (Math.random() - 0.5) * 0.4, vx: P.vel.x * 0.25 + (Math.random() - 0.5), vy: 0.7 + Math.random() * 0.7, vz: P.vel.z * 0.25 + (Math.random() - 0.5), life: 1.3, s0: 0.035, s1: 0.03, col: Math.random() < 0.5 ? 0x7a5a2c : 0x8d7a3a, i: 0.8, kind: K.leaf, grav: 2.2, drag: 2.4 });
   }
   /** a few drops thrown up from a wet surface */
   private splash(x: number, y: number, z: number, n: number, v: number, dx = 0, dz = 0) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; this.g.fx.add({ x: x + Math.cos(a) * 0.07, y: y + 0.03, z: z + Math.sin(a) * 0.07, vx: Math.cos(a) * v * 0.6 + dx, vy: v * (0.6 + Math.random() * 0.7), vz: Math.sin(a) * v * 0.6 + dz, life: 0.32 + Math.random() * 0.2, s0: 0.011, s1: 0.006, col: 0xaebfd0, i: 0.55 * (1 - G.uNight.value * 0.8), kind: K.streak, grav: 9.8, drag: 0.3 }); } }
   update(dt: number) {
     const g = this.g, P = g.player, h = g.hpos; if (!this.ready) { if (!g.quest?.list.length) return; this.place(); } this.group.visible = !g.rooms.inside; if (g.rooms.inside) return;
-    if (g.hero.footCb !== this.wrapped) { const old = g.hero.footCb; this.wrapped = g.hero.footCb = (...a: unknown[]) => { (old as ((...a: unknown[]) => void) | undefined)?.(...a); this.foot(); }; }
+    if (g.hero.footCb !== this.wrapped) { const old = g.hero.footCb; this.wrapped = g.hero.footCb = (...a: unknown[]) => { (old as ((...a: unknown[]) => void) | undefined)?.(...a); this.foot(Number(a[0])||1); }; }
     const wy = g.hf.water(h.x, h.z), inWater = P.swim || (P.grounded && wy > h.y + 0.06 && !P.mover); this.soak = inWater ? 1 : Math.max(0, this.soak - dt / 15);
     if (this.soak > 0.25 && !inWater && (this.drip += dt * 9 * this.soak) > 1) { this.drip = 0; g.fx.add({ x: h.x + (Math.random() - 0.5) * 0.4, y: h.y + 0.5 + Math.random() * 0.5, z: h.z + (Math.random() - 0.5) * 0.3, vy: -0.4, life: 0.36, s0: 0.010, s1: 0.008, col: 0xaebfd0, i: 0.5 * (1 - G.uNight.value * 0.8), kind: K.streak, grav: 9.8 }); }
     if (P.biking && P.grounded && G.uWet.value > 0.35 && G.uPuddle.value > 0.15) { const sp = P.speed(); if (sp > 3 && HARD.has(g.hf.id(h.x, h.z)) && (this.spray += dt * sp * 3.2) > 1) { const n = Math.floor(this.spray); this.spray -= n; const s = Math.sin(P.yaw), c = Math.cos(P.yaw); this.splash(h.x - s * 0.62, h.y + 0.05, h.z - c * 0.62, Math.min(4, n), 0.5 + sp * 0.12, -s * sp * 0.22 + P.vel.x * 0.35, -c * sp * 0.22 + P.vel.z * 0.35); } }

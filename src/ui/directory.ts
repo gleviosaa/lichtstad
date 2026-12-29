@@ -87,7 +87,7 @@ export class Directory{
       this.detail.append(make('b',v.name),make('small',v.address||v.type.replaceAll('_',' ')));
       const route=btn(tx('Yol tarifi','Route'),()=>{this.g.route.pin=destination(v);this.g.route.update(9,null);this.close()});route.className='primary';
       if(!this.g.route.job)this.detail.append(route);
-      if(!this.g.drive.in&&!this.g.trip.riding&&!this.g.rooms.inside)this.detail.append(btn(tx('Yakına git','Travel nearby'),()=>this.travel(v)));
+      if(!this.g.drive.in&&!this.g.trip.riding&&(!this.g.rooms.inside||this.g.night.current>=0))this.detail.append(btn(tx('Yakına git','Travel nearby'),()=>this.travel(v)));
     }
     if(this.g.route.pin)this.detail.append(btn(tx('Rotayı sil','Clear route'),()=>{this.g.route.pin=null;this.g.route.update(9,null);this.map.draw();this.footer()}));
     this.detail.hidden=!this.detail.childElementCount;
