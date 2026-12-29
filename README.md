@@ -267,6 +267,8 @@ node tools/geo/airfield.mjs            # src/world/airfield-data.ts
 node tools/geo/buslines.mjs            # otobüs hatları ve durak direkleri; yol numaraları değiştiği için her merge.mjs'ten sonra
 ```
 
+Heykeller ayrı üretilir: `node tools/build-statues.mjs`, oyundaki insan modellerinden Anton Philips, Jan van Hooff ve Frits Philips'in bronz figürlerini çıkarır (`public/world/statues.bin`). Klokgebouw'un kule başı ve saatleri `src/world/klok.ts` içindedir.
+
 `merge.mjs` şehrin dosyalarını ilk çalıştırmada `.cache/geo/city-world/` içine kopyalar ve hep oradan okur. `buslines.mjs`, Overpass'tan alınan otobüs hatlarını (`type=route`, `route=bus` ilişkileri, üyeleri ve durak noktaları) `.cache/geo/osm/bus.json` içinde bekler.
 
 ## Kaynaklar ve lisanslar

@@ -1,3 +1,4 @@
+import { statueAt } from '../world/statues';
 import { P } from '../world/props';
 import { ST } from '../world/field';
 import { NX,HX,HZ,TILE } from '../render/globals';
@@ -57,8 +58,8 @@ export class StreetLife {
     else if(type===P.art){
       const key='art:'+id;
       if(!n.flags.has(key)){n.flags.add(key);g.story.on.change?.();g.snd?.found();}
-      const count=[...n.flags].filter(f=>f.startsWith('art:')).length;
-      n.talk(tx('Açık hava koleksiyonu','Public art')+'  ·  '+count,tx('Eserin konumu günlüğüne işlendi. Işığın gün içinde nasıl değiştiğine bak.','Added to your sculpture count. Watch how the shadows change with the time of day.'),[
+      const count=[...n.flags].filter(f=>f.startsWith('art:')).length,who=statueAt(x,z);
+      n.talk((who?who.name:tx('Açık hava koleksiyonu','Public art'))+'  ·  '+count,who?tx(who.tr,who.en):tx('Eserin konumu günlüğüne işlendi. Işığın gün içinde nasıl değiştiğine bak.','Added to your sculpture count. Watch how the shadows change with the time of day.'),[
         [tx('Akşam ışığında gör','View at dusk'),()=>{this.setTime(19);n.close();}],[tx('Devam et','Continue'),n.close]]);
     }else if(done)g.quest.on.toast?.(tx('Bağlantı sağlam.','Connection stable.'));
     else{
