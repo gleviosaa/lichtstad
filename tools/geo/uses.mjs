@@ -1,0 +1,7 @@
+// What every building is used for, from the national address register (BAG, public domain, through PDOK): number -> [uses, homes and offices in it].
+import fs from 'node:fs'; import { BB } from './rd.mjs'; import { CACHE } from './lib.mjs';
+const N = 1000, W = 512, jobs = [], out = {}; for (let x = BB[0]; x < BB[2]; x += W) for (let y = BB[1]; y < BB[3]; y += W) jobs.push([x, y, 0]);
+const url = ([x, y, s]) => `https://service.pdok.nl/kadaster/bag/wfs/v2_0?service=WFS&version=2.0.0&request=GetFeature&typeNames=bag:pand&propertyName=identificatie,gebruiksdoel,aantal_verblijfsobjecten&outputFormat=application/json&srsName=EPSG:28992&bbox=${x},${y},${x + W},${y + W}&count=${N}&startIndex=${s}`;
+const get = async (j) => { for (let k = 0; ; k++) try { const r = await fetch(url(j)); if (!r.ok) throw Error(r.status); return await r.json(); } catch (e) { if (k > 4) throw e; await new Promise((q) => setTimeout(q, 800 * (k + 1))); } };
+await Promise.all(Array.from({ length: 6 }, async () => { for (let j; (j = jobs.pop()); ) { const r = await get(j); for (const f of r.features) out[f.properties.identificatie] = [f.properties.gebruiksdoel || '', f.properties.aantal_verblijfsobjecten || 0]; if (r.features.length === N) jobs.push([j[0], j[1], j[2] + N]); } }));
+fs.writeFileSync(CACHE + 'uses.json', JSON.stringify(out)); const c = {}; for (const [u] of Object.values(out)) c[u] = (c[u] || 0) + 1; console.log(Object.keys(out).length, Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 14));
