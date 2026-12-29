@@ -3,7 +3,7 @@ import type { Game } from './game';
 import type { NearCar, Rig } from '../world/rig';
 import type { Source } from '../core/voices';
 import { CARS } from '../world/cars';
-import { G, HX, HZ } from '../render/globals';
+import { EX, G, HX, HZ } from '../render/globals';
 import { ID } from '../world/heightfield';
 import { clamp, damp, lerp, sat, smooth } from '../core/noise';
 import { tx } from '../ui/text';
@@ -98,7 +98,7 @@ export class Drive {
     // springs of the body: nose dives, body leans
     const sp2 = (q: number[], t: number, k: number, c: number) => { q[1] += ((t - q[0]) * k - q[1] * c) * h; q[0] += q[1] * h; }; sp2(this.pit, clamp(-ax * 0.0052, -0.05, 0.06), 120, 13); sp2(this.rol, clamp(ay * 0.0062, -0.075, 0.075) * (heavy ? 1.3 : 1), 110, 12);
     this.load = damp(this.load, thr > 0 ? 0.35 + 0.65 * thr : rev && brk ? 0.5 : 0.05, 9, h);
-    this.pos.x += this.vx * h; this.pos.z += this.vz * h; this.solid(h, thr > 0.2 || brk > 0.2); this.shoulder(h); this.ground(h); const L = 14; this.pos.x = clamp(this.pos.x, L - HX, HX - L); this.pos.z = clamp(this.pos.z, L - HZ, HZ - L); this.odo += Math.abs(vf) * h; for (let i = 0; i < 4; i++) this.roll[i] += (hand && i > 1 ? 0 : vf / C.wheelR) * h;
+    this.pos.x += this.vx * h; this.pos.z += this.vz * h; this.solid(h, thr > 0.2 || brk > 0.2); this.shoulder(h); this.ground(h); const L = 14; this.pos.x = clamp(this.pos.x, L - HX, EX - L); this.pos.z = clamp(this.pos.z, L - HZ, HZ - L); this.odo += Math.abs(vf) * h; for (let i = 0; i < 4; i++) this.roll[i] += (hand && i > 1 ? 0 : vf / C.wheelR) * h;
     // gears
     const vv = Math.abs(vf); this.shift -= h; if (K.ev) { this.gear = 1; this.rpm = damp(this.rpm, sat(vv / 46), 12, h); } else { if (this.shift < 0) { if (this.gear < 6 && vv > GEARS[this.gear] * (0.62 + 0.36 * this.load)) { this.gear++; this.shift = 0.28; } else if (this.gear > 1 && vv < GEARS[this.gear - 1] * (0.48 + 0.2 * this.load)) { this.gear--; this.shift = 0.2; } } const t = vv < 1.2 && this.load < 0.2 ? 0.14 : clamp(0.2 + 0.78 * (vv / GEARS[this.gear]), 0.2, 1) + (vv < 4 ? 0.2 * this.load : 0); this.rpm = damp(this.rpm, this.shift > 0.12 ? t * 0.8 : t, 9, h); }
   }

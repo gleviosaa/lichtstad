@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, HX, HZ, L_SHADOW, WX, WZ } from '../render/globals';
+import { EX, G, HX, HZ, L_SHADOW, WX, WZ } from '../render/globals';
 import { GROUND_GLSL } from './ground';
 import { makeMat } from '../render/material';
 import { T, TILE_M } from '../render/textures';
@@ -192,8 +192,8 @@ export class Terrain {
     this.mesh = new THREE.InstancedMesh(g, mat, MAX); this.mesh.frustumCulled = false; this.mesh.name = 'terrain';
     this.shadow = new THREE.InstancedMesh(g, mat, MAX); this.shadow.frustumCulled = false; this.shadow.castShadow = true; this.shadow.layers.set(L_SHADOW); (this.shadow as any).customShadow = (mat as any).depthMat;
     // flat Brabant beyond the edge of the map
-    const fp: number[] = [], fi: number[] = []; const R = [0, 40, 160, 500, 1300, 3000, 6500]; const N = 24; const Q = N * 4; const e = (k: number, r: number): [number, number] => { const s = Math.floor(k / N) % 4, t = ((k % N) / N) * 2 - 1, X = HX - 2 + r, Z = HZ - 2 + r; return s === 0 ? [t * X, -Z] : s === 1 ? [X, t * Z] : s === 2 ? [-t * X, Z] : [-X, -t * Z]; }; const M = 128; const Q2 = M * 4; const ed = (k: number, r: number) => { const s = Math.floor(k / M) % 4, t = ((k % M) / M) * 2 - 1, X = HX - 2 + r, Z = HZ - 2 + r; return s === 0 ? [t * X, -Z] : s === 1 ? [X, t * Z] : s === 2 ? [-t * X, Z] : [-X, -t * Z]; }; void e; void Q;
-    R.forEach((r) => { for (let k = 0; k <= Q2; k++) { const [x, z] = ed(k % Q2, r); const cx = Math.max(-HX + 4, Math.min(HX - 4, x)), cz = Math.max(-HZ + 4, Math.min(HZ - 4, z)); const h0 = hf.at(cx, cz); fp.push(x, r === 0 ? h0 - 0.3 : h0 * Math.exp(-r / 700) + 1.5 * (1 - Math.exp(-r / 700)), z); } });
+    const fp: number[] = [], fi: number[] = []; const R = [0, 40, 160, 500, 1300, 3000, 6500]; const M = 128; const Q2 = M * 4; const ed = (k: number, r: number): [number, number] => { const s = Math.floor(k / M) % 4, t = ((k % M) / M) * 2 - 1, m = (EX - HX) / 2, X = WX / 2 - 2 + r, Z = HZ - 2 + r; return s === 0 ? [m + t * X, -Z] : s === 1 ? [m + X, t * Z] : s === 2 ? [m - t * X, Z] : [m - X, -t * Z]; };
+    R.forEach((r) => { for (let k = 0; k <= Q2; k++) { const [x, z] = ed(k % Q2, r); const cx = Math.max(-HX + 4, Math.min(EX - 4, x)), cz = Math.max(-HZ + 4, Math.min(HZ - 4, z)); const h0 = hf.at(cx, cz); fp.push(x, r === 0 ? h0 - 0.3 : h0 * Math.exp(-r / 700) + 1.5 * (1 - Math.exp(-r / 700)), z); } });
     for (let ri = 0; ri < R.length - 1; ri++) for (let k = 0; k < Q2; k++) { const a = ri * (Q2 + 1) + k, b = a + 1, c = a + Q2 + 1, d = c + 1; fi.push(a, b, c, b, d, c); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setAttribute('normal', new THREE.Float32BufferAttribute(fp.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); fg.setIndex(fi);
     this.far = new THREE.Mesh(fg, makeMat({ name: 'terrain-far', uniforms, defines: { FAR: 1 }, params: { side: THREE.DoubleSide }, fragPars: FRAG, surface: SURF, normal: NORM })); this.far.frustumCulled = false;

@@ -10,11 +10,14 @@ export const L_LATE = 7;     // particles and rain: drawn after the picture has 
 export const L_NOREFLECT = 5; // opaque, main camera only
 
 // The real city at 1:1. x = east, z = south, metres; y = NAP height minus YB.
-export const WX = 8192, WZ = 6144, HX = WX / 2, HZ = WZ / 2;
+// The map runs from x = -HX (behind the airport) to x = EX, and from z = -HZ to z = HZ: the origin is the middle of the city, not of the map.
+export const WX = 12288, WZ = 6144, HX = 8192, EX = WX - HX, HZ = WZ / 2;
 export const TILE = 256, NX = WX / TILE, NZ = WZ / TILE;
+/** columns of tiles west of the city proper. The files of a tile carry its place in the city: -16_0 is the north-west corner */
+export const WEST = (HX - EX) / TILE; export const tileName = (k: number) => `${(k % NX) - WEST}_${Math.floor(k / NX)}`;
 export const YB = 16;
 /** height map uv: samples sit on 2 m grid nodes */
-export const WORLD_GLSL = `vec2 hUV(vec2 xz){return (xz*.5+vec2(${WX / 4}.5,${WZ / 4}.5))/vec2(${WX / 2 + 1}.,${WZ / 2 + 1}.);} vec2 wUV(vec2 xz){return xz/vec2(${WX}.,${WZ}.)+.5;}`;
+export const WORLD_GLSL = `vec2 hUV(vec2 xz){return (xz*.5+vec2(${HX / 2}.5,${HZ / 2}.5))/vec2(${WX / 2 + 1}.,${WZ / 2 + 1}.);} vec2 wUV(vec2 xz){return (xz+vec2(${HX}.,${HZ}.))/vec2(${WX}.,${WZ}.);}`;
 
 // Uniform objects shared by reference across every material in the game.
 const u = <T>(value: T) => ({ value });

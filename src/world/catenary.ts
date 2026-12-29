@@ -3,7 +3,7 @@ import { Geo, archMat } from './geo';
 import { ID, type Heightfield } from './heightfield';
 import { RAIL, type Edge, type Roads } from './roads';
 import { makeMat } from '../render/material';
-import { G } from '../render/globals';
+import { EX, G, HX } from '../render/globals';
 
 /** Overhead line of the railway: portals over the real tracks, a contact wire 5.5 m above the rails, a carrying wire with droppers above it. */
 interface Hold { e: Edge; s: number; x: number; z: number; y: number }
@@ -48,7 +48,7 @@ export class Catenary {
     for (const e of E) for (let i = 0; i < e.D.length - 1; i++) { const x0 = e.P[i * 2], z0 = e.P[i * 2 + 1], x1 = e.P[i * 2 + 2], z1 = e.P[i * 2 + 3], n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 12); const ks = new Set<number>(); for (let q = 0; q <= n; q++) for (const [a, b] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) ks.add(this.key(x0 + ((x1 - x0) * q) / n + a, z0 + ((z1 - z0) * q) / n + b)); for (const k of ks) (this.seg.get(k) || this.seg.set(k, []).get(k)!).push([e, i]); }
     const near = (e: Edge, s: number) => (this.holds.get(e) || []).some((h) => Math.abs(h.s - s) < STEP * 0.62);
     for (const e of E) for (let s0 = Math.min(e.L / 2, STEP / 2); s0 < e.L; s0 += 13.5) {
-      if (near(e, s0) || (e.L < 30 && this.holds.has(e))) continue; const p = this.at(e, s0), nx = -p.tz, nz = p.tx; if (Math.abs(p.x) > 4080 || Math.abs(p.z) > 3050) continue; const X = this.across(p.x, p.z, nx, nz); let c = X.findIndex((q) => q.e === e && Math.abs(q.v) < 0.6); if (c < 0) continue; let lo = c, hi = c; while (lo > 0 && X[lo].v - X[lo - 1].v < 13.5) lo--; while (hi < X.length - 1 && X[hi + 1].v - X[hi].v < 13.5) hi++; const T = X.slice(lo, hi + 1);
+      if (near(e, s0) || (e.L < 30 && this.holds.has(e))) continue; const p = this.at(e, s0), nx = -p.tz, nz = p.tx; if (p.x > EX - 16 || p.x < 16 - HX || Math.abs(p.z) > 3050) continue; const X = this.across(p.x, p.z, nx, nz); let c = X.findIndex((q) => q.e === e && Math.abs(q.v) < 0.6); if (c < 0) continue; let lo = c, hi = c; while (lo > 0 && X[lo].v - X[lo - 1].v < 13.5) lo--; while (hi < X.length - 1 && X[hi + 1].v - X[hi].v < 13.5) hi++; const T = X.slice(lo, hi + 1);
       const bare = this.roof(p.x, p.z), ys = T.map((q) => this.level(q.e, q.s)), g0 = (v: number) => hf.at(p.x + nx * v, p.z + nz * v); const foot = (v: number, d: number, y: number) => { if (y - g0(v) > 1.5) return v + d * 2.9; /* on the edge of the viaduct */ for (const o of [3.2, 2.7, 3.8, 4.6, 5.6]) { const x = p.x + nx * (v + d * o), z = p.z + nz * (v + d * o); if (FOOT_OK.has(hf.id(x, z)) && Math.abs(hf.at(x, z) - hf.at(p.x + nx * v, p.z + nz * v)) < 1.9) return v + d * o; } return null; };
       const a = bare ? T[0].v - 3 : foot(T[0].v, -1, ys[0]), b = bare ? T[T.length - 1].v + 3 : foot(T[T.length - 1].v, 1, ys[ys.length - 1]); if (a === null || b === null) continue; const hiY = Math.max(...ys); if (hiY - Math.min(...ys) > 1.6) continue; if (!bare && solid(p.x, hiY + BEAM, p.z)) continue;
       const H = T.map((q, i) => { const h: Hold = { e: q.e, s: q.s, x: p.x + nx * q.v, z: p.z + nz * q.v, y: ys[i] }; (this.holds.get(q.e) || this.holds.set(q.e, []).get(q.e)!).push(h); return h; });

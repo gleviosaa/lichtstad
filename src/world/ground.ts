@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, HX, HZ, NX, NZ, TILE } from '../render/globals';
+import { G, HX, HZ, NX, NZ, TILE, tileName } from '../render/globals';
 import type { Loader } from './loader';
 
 const S = 1024, L = 27, R = 2;
@@ -13,7 +13,7 @@ export class Ground {
   private d(k: number, x: number, z: number) { return Math.max(Math.abs((k % NX) - x), Math.abs(Math.floor(k / NX) - z)); }
   update(px: number, pz: number) {
     const x = (px + HX) / TILE - 0.5, z = (pz + HZ) / TILE - 0.5; this.cx = x; this.cz = z; const i0 = Math.round(x), j0 = Math.round(z);
-    for (let j = j0 - R; j <= j0 + R; j++) for (let i = i0 - R; i <= i0 + R; i++) { if (i < 0 || j < 0 || i >= NX || j >= NZ) continue; const k = j * NX + i; if (this.at.has(k) || this.loading.has(k)) continue; this.loading.add(k); this.ld.run({ k: 'ground', url: `world/g/${i}_${j}.bin`, i, j }, () => this.d(k, this.cx, this.cz) * 0.5).then((r) => this.put(k, r.o), (e) => { console.warn(e); }).finally(() => this.loading.delete(k)); }
+    for (let j = j0 - R; j <= j0 + R; j++) for (let i = i0 - R; i <= i0 + R; i++) { if (i < 0 || j < 0 || i >= NX || j >= NZ) continue; const k = j * NX + i; if (this.at.has(k) || this.loading.has(k)) continue; this.loading.add(k); this.ld.run({ k: 'ground', url: `world/g/${tileName(k)}.bin`, i, j }, () => this.d(k, this.cx, this.cz) * 0.5).then((r) => this.put(k, r.o), (e) => { console.warn(e); }).finally(() => this.loading.delete(k)); }
   }
   private put(k: number, data: Uint8Array) {
     if (this.d(k, this.cx, this.cz) > R + 1) return; let s = this.slot.indexOf(-1); if (s < 0) { let bd = -1; this.slot.forEach((q, i) => { const d = this.d(q, this.cx, this.cz); if (d > bd) { bd = d; s = i; } }); const old = this.slot[s]; this.at.delete(old); this.ix.image.data![old] = 0; }

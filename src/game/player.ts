@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Physics, Mover } from './physics';
 import type { Input } from '../core/input';
 import type { Anim } from './hero';
-import { HX, HZ } from '../render/globals';
+import { EX, HX, HZ } from '../render/globals';
 import { Moves } from './moves';
 import { EASE } from './ease';
 import { DEEP } from '../world/heightfield';
@@ -74,7 +74,7 @@ export class Player {
     if (ground) { if (!wasG) { const fall = -vy0; const b = this.bounce?.(gm, fall) || 0; if (b > 0) { v.y = b; ground = false; this.jumped = true; this.airTime = 0; this.peakY = p.y; } else { this.on.land?.(fall); if (this.gliding) { this.gliding = false; this.on.glide?.(false); } } } if (ground) { this.jumped = false; this.airTime = 0; this.peakY = p.y; if (gn) this.groundN.copy(gn); this.lastGround.copy(p); } } else { this.airTime += h; if (v.y > 0) this.peakY = Math.max(this.peakY, p.y); }
     if (!ground && this.mover && !this.jumped) { /* walked off a moving platform */ } this.grounded = ground; this.mover = ground ? gm : null; if (gm) { gm.stood = true; gm.onStand?.(h); }
     if (!ground && !this.gliding && !this.biking && v.y < 3.2 && L > 0.3 && (this.airTime > 0.1 || this.swim)) this.tryGrab(wish, wall); if (!ground && !this.biking && !this.climb && !this.swim) M.tryHang(wish, L, this.letGo); if (ground && wasG && low && wall && sprint && L > 0.5 && !this.biking && !this.climb && Math.hypot(vx0, vz0) > 5 && wish.dot(wall) < -0.6 && this.tryGrab(wish, wall)) { this.climb!.dur = 0.34; this.climb!.out = wish.clone().multiplyScalar(PH.RUN); M.on.vault?.(); } if (this.gliding && wall) { const k = Math.hypot(v.x, v.z); if (k < 3) { this.gliding = false; this.on.glide?.(false); } }
-    this.stepOff *= Math.exp(-13 * h); if (this.interactT > 0) this.interactT -= h; p.x = clamp(p.x, 12 - HX, HX - 12); p.z = clamp(p.z, 12 - HZ, HZ - 12);
+    this.stepOff *= Math.exp(-13 * h); if (this.interactT > 0) this.interactT -= h; p.x = clamp(p.x, 12 - HX, EX - 12); p.z = clamp(p.z, 12 - HZ, HZ - 12);
     this.anim = this.biking ? 'ride' : this.climb ? 'climb' : this.swim ? 'swim' : this.gliding ? 'glide' : this.rollT > 0 ? 'roll' : this.interactT > 0 && ground ? 'interact' : ground || this.airTime < 0.07 ? 'ground' : v.y > 0.5 ? 'jump' : 'fall';
   }
   clearBelow(p: THREE.Vector3) { const h = this.ph.raycast(p.clone().add(new THREE.Vector3(0, 0.3, 0)), new THREE.Vector3(0, -1, 0), 6); return h ? h.dist - 0.3 : 6; }

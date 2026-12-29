@@ -2,7 +2,7 @@ import { tint } from './directory';
 import { stores,type Venue } from '../game/venues';
 import type { Game } from '../game/game';
 import { ID } from '../world/heightfield';
-import { HX, HZ } from '../render/globals';
+import { HX, HZ, WX, WZ } from '../render/globals';
 import { PLACES, type Place } from '../game/places';
 import { ICON } from './icons';
 
@@ -117,7 +117,7 @@ export class WorldMap {
   private scr() { return { w: innerWidth, h: innerHeight }; }
   show() { this.open = true; this.x = this.g.hpos.x; this.z = this.g.hpos.z; this.k = Math.max(innerWidth / 8192, innerHeight / 6144) * 1.5; this.x *= 0.6; this.z *= 0.6; if (this.img.complete) this.draw(); else this.img.onload = () => this.draw(); }
   draw() {
-    const { w, h } = this.scr(), d = Math.min(2, devicePixelRatio || 1); if (this.el.width !== w * d || this.el.height !== h * d) { this.el.width = w * d; this.el.height = h * d; } const c = this.c, k = this.k; c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#11151a'; c.fillRect(0, 0, w, h); const X = (x: number) => w / 2 + (x - this.x) * k, Y = (z: number) => h / 2 + (z - this.z) * k; c.imageSmoothingQuality = 'high'; if (this.img.complete) { c.filter = 'brightness(1.35) saturate(1.05)'; c.drawImage(this.img, X(-HX), Y(-HZ), HX * 2 * k, HZ * 2 * k); c.filter = 'none'; }
+    const { w, h } = this.scr(), d = Math.min(2, devicePixelRatio || 1); if (this.el.width !== w * d || this.el.height !== h * d) { this.el.width = w * d; this.el.height = h * d; } const c = this.c, k = this.k; c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#11151a'; c.fillRect(0, 0, w, h); const X = (x: number) => w / 2 + (x - this.x) * k, Y = (z: number) => h / 2 + (z - this.z) * k; c.imageSmoothingQuality = 'high'; if (this.img.complete) { c.filter = 'brightness(1.35) saturate(1.05)'; c.drawImage(this.img, X(-HX), Y(-HZ), WX * k, WZ * k); c.filter = 'none'; }
     this.g.route.draw(c, X, Y, 4.5); if (this.g.route.pin) flag(c, X(this.g.route.pin.x), Y(this.g.route.pin.z));
     c.textAlign = 'center'; c.textBaseline = 'middle'; const boxes: [number, number, number, number][] = []; for (const p of PLACES) badge(c, X(p.x), Y(p.z), p === this.hover ? 19 : 15, p, this.state(p)); for (const p of [...PLACES].sort((a, b) => (b === this.hover ? 1 : 0) - (a === this.hover ? 1 : 0))) { const x = X(p.x); c.font = `600 ${p === this.hover ? 15 : 13}px ui-sans-serif, system-ui`; const tw = c.measureText(p.name).width; for (const s of [1, -1]) { const y = Y(p.z) + 28 * s; const b: [number, number, number, number] = [x - tw / 2 - 4, y - 9, x + tw / 2 + 4, y + 9]; if (p !== this.hover && boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue; boxes.push(b); c.lineWidth = 4; c.strokeStyle = 'rgba(12,15,19,.9)'; c.lineJoin = 'round'; c.strokeText(p.name, x, y); c.fillStyle = p === this.hover ? '#ffd08a' : '#f6f1e6'; c.fillText(p.name, x, y); break; } }
     this.points=[];

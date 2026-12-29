@@ -13,7 +13,7 @@ const member = async (base: string, d: string, i: number, j: number) => {
   packs.delete(url); packs.set(url, p); if (packs.size > 6) packs.delete(packs.keys().next().value!);
   const q = await p, e = q.ix[`${d}/${i}_${j}`]; if (!e) throw new Error(`${url} has no ${d}/${i}_${j}`); return new Response(new Uint8Array(q.b, q.o + e[0], e[1]));
 };
-const gun = async (url: string) => { const m = PACKED && /^(.*)world\/([bfgo])\/(\d+)_(\d+)\.bin$/.exec(url); const r = m ? await member(m[1], m[2], +m[3], +m[4]) : await grab(url); return new Uint8Array(await new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
+const gun = async (url: string) => { const m = PACKED && /^(.*)world\/([bfgo])\/(-?\d+)_(\d+)\.bin$/.exec(url); const r = m ? await member(m[1], m[2], +m[3], +m[4]) : await grab(url); return new Uint8Array(await new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
 const bvh = (pos: Float32Array, idx: Uint32Array) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); const b = new MeshBVH(g, { maxLeafSize: 8 } as any); const s: any = MeshBVH.serialize(b, { cloneBuffers: false }); return { roots: s.roots, index: s.index as Uint32Array, pos }; };
 const J: Record<string, (m: any) => Promise<[any, Transferable[]]>> = {
   async raw(m) { const b = await gun(m.url); return [{ b }, [b.buffer as ArrayBuffer]]; },

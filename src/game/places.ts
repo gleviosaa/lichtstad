@@ -21,6 +21,7 @@ export const PLACES: Place[] = [
   { id: 'pins', name: 'Flying Pins', tr: 'Oldenburg’un dev bowlingi', en: 'Oldenburg’s giant bowling pins', icon: 'pin', x: 494, z: -405, r: 60, start: [515, -385], lookY: 5, view: [20, 34, 12] },
   { id: 'tue', name: 'TU/e Atlas', tr: 'Teknik Üniversite', en: 'University of Technology', icon: 'book', x: 877, z: -695, r: 120, puzzle: 'tue', start: [830, -655], lookY: 20, view: [60, 130, 60] },
   { id: 'abbe', name: 'Van Abbemuseum', tr: 'Dommel kıyısında modern sanat', en: 'Modern art on the Dommel', icon: 'art', x: 612, z: 778, r: 80, start: [572, 850], lookY: 12, view: [52, 100, 46] },
+  { id: 'airport', name: 'Eindhoven Airport', tr: 'Dallanan sütunlu yeni terminal ve 3 km pist', en: 'New terminal on branching columns, 3 km of runway', icon: 'plane', x: -5684, z: -1782, r: 190, start: [-5648, -1738], lookY: 8, view: [36, 80, 14] },
 ];
 const WALK = new Set<number>([ID.plaza, ID.tiles, ID.grass, ID.klinker, ID.gravel, ID.dirt, ID.concrete, ID.meadow, ID.cycle]); const GOOD = new Set<number>([ID.plaza, ID.tiles, ID.grass]);
 /** nearest open spot to stand on */

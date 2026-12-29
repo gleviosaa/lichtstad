@@ -246,6 +246,26 @@ node tools/geo/decks.mjs
 
 `decks.mjs` de her zaman ilk çalıştırmada sakladığı asıl dosyalardan başlar (`.cache/geo/o-before-decks/` ve `.cache/geo/before-decks-*`). Haritayı baştan ürettiysen önce bunları sil; yoksa onarım eski haritaya uygulanır.
 
+### Batı şeridi ve Eindhoven Airport
+
+Harita x −8192…4096 arasındadır; −4096'nın batısındaki 4 km'lik şerit ayrı üretilir ve sonunda şehirle birleştirilir. `MAP=west` şeridi, `MAP=wide` iki parçayı birden seçer; ara dosyalar `.cache/geo-west/` ve `.cache/geo-wide/` içinde durur.
+
+```bash
+MAP=west node tools/geo/ground.mjs     # sonra aynı şekilde patch, buildings, objects, under
+MAP=wide node tools/geo/roads.mjs
+cp .cache/geo-west/out/height.bin .cache/geo-west/height-before-flat.bin
+MAP=west node tools/geo/flat.mjs . .cache/geo-west/out/height.bin
+MAP=west node tools/geo/ledge.mjs
+MAP=west node tools/geo/apron.mjs      # apron ve yeni terminalin zemini
+MAP=wide node tools/geo/roads.mjs      # pist ve taksi yolu çizgileri (airfield.mjs)
+node tools/geo/merge.mjs               # şehir + şerit -> public/world
+LANES=.cache/geo-west/lanes-world.txt node tools/check-roads.mjs   # geliştirme sunucusu açıkken
+MAP=west node tools/geo/decks.mjs && node tools/geo/merge.mjs
+node tools/geo/airfield.mjs            # src/world/airfield-data.ts
+```
+
+`merge.mjs` şehrin dosyalarını ilk çalıştırmada `.cache/geo/city-world/` içine kopyalar ve hep oradan okur.
+
 ## Kaynaklar ve lisanslar
 
 | Kaynak | Kullanım | Lisans |

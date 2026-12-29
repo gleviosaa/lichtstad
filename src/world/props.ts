@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { G, L_DETAIL, L_TRANS, HX, HZ, YB } from '../render/globals';
+import { G, L_DETAIL, L_TRANS, HX, HZ, WX, WZ, YB } from '../render/globals';
 import { makeMat } from '../render/material';
 import { Geo, archMat } from './geo';
 import { Field } from './field';
@@ -59,7 +59,7 @@ export function furniture() {
 }
 
 // ---- lamp light ------------------------------------------------------------
-export const LW = 2048, LH = 1536;
+export const LW = WX / 4, LH = WZ / 4;
 /** world-space light map: 37 212 real lamp posts splatted into 4 m texels, plus coloured landmark floods */
 export class LampMap {
   buf = new Float32Array(LW * LH * 3); tex: THREE.DataTexture; glow!: THREE.Mesh;
@@ -67,7 +67,7 @@ export class LampMap {
   add(x: number, z: number, r: number, i: number, c: THREE.Color) { const R = Math.ceil((r * 2) / 4), u = (x + HX) / 4 - 0.5, v = (z + HZ) / 4 - 0.5, cx = Math.round(u), cy = Math.round(v); for (let y = cy - R; y <= cy + R; y++) for (let q = cx - R; q <= cx + R; q++) { if (q < 0 || y < 0 || q >= LW || y >= LH) continue; const d2 = ((q - u) ** 2 + (y - v) ** 2) * 16; const f = i * Math.exp(-d2 / (r * r)); if (f < 0.004) continue; const k = (y * LW + q) * 3; this.buf[k] += c.r * f; this.buf[k + 1] += c.g * f; this.buf[k + 2] += c.b * f; } }
   lamps(b: Uint8Array) {
     const D = new DataView(b.buffer), n = b.length / 8; const W = new THREE.Color(1.0, 0.70, 0.40), C = new THREE.Color(0.92, 0.86, 0.72); const P0 = new Float32Array(n * 4), hh = [4.4, 8.1, 5.7], arm = [0, 1.8, 0.75];
-    for (let i = 0; i < n; i++) { const x = D.getInt16(i * 8, true) / 8, y = D.getInt16(i * 8 + 2, true) * 0.01 - YB, z = D.getInt16(i * 8 + 4, true) / 8, v = b[i * 8 + 6], a = (b[i * 8 + 7] / 255) * Math.PI * 2; const X = x + Math.sin(a) * arm[v], Z = z + Math.cos(a) * arm[v]; this.add(X, Z, [6.5, 12, 9][v], [0.55, 0.62, 0.60][v], v === 1 ? C : W); P0.set([X, y + hh[v], Z, v], i * 4); }
+    for (let i = 0; i < n; i++) { const x = D.getInt16(i * 8, true) / 5 - 2048, y = D.getInt16(i * 8 + 2, true) * 0.01 - YB, z = D.getInt16(i * 8 + 4, true) / 8, v = b[i * 8 + 6], a = (b[i * 8 + 7] / 255) * Math.PI * 2; const X = x + Math.sin(a) * arm[v], Z = z + Math.cos(a) * arm[v]; this.add(X, Z, [6.5, 12, 9][v], [0.55, 0.62, 0.60][v], v === 1 ? C : W); P0.set([X, y + hh[v], Z, v], i * 4); }
     const g = new THREE.InstancedBufferGeometry(); const q = new THREE.PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('aP', new THREE.InstancedBufferAttribute(P0, 4)); g.instanceCount = n;
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uLampI: G.uLampI, uSkyLUT: G.uSkyLUT, uFog: G.uFog, uResV: G.uResV, uWave: G.uWave }, vertexShader: WAVE_GLSL + ' attribute vec4 aP; varying vec2 vq; varying float vk; varying float vt; uniform float uLampI; uniform vec4 uFog; uniform vec2 uResV; void main(){ vec4 c=viewMatrix*vec4(aP.xyz,1.); float d=-c.z; float px=2.*d/(projectionMatrix[1][1]*uResV.y); float s=max(.55,px*1.25); vk=uLampI*waveK(aP.xz)*(.55*.55)/(s*s)*exp(-d*(uFog.x*.5+uFog.w))*step(.5,d)*smoothstep(6.,40.,d); vq=position.xy; vt=aP.w; c.xy+=position.xy*s; c.z+=.4; gl_Position=uLampI>.01?projectionMatrix*c:vec4(2.,2.,2.,1.); }', fragmentShader: 'varying vec2 vq; varying float vk; varying float vt; void main(){ float r=length(vq); if(r>1.) discard; float g=exp(-r*r*5.)*(1.-r); vec3 c=abs(vt-1.)<.5?vec3(1.,.90,.72):vec3(1.,.66,.33); gl_FragColor=vec4(c*g*vk*14.,1.); }' });
     this.glow = new THREE.Mesh(g, m); this.glow.frustumCulled = false; this.glow.layers.set(L_TRANS); this.glow.name = 'lamp-glow';

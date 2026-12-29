@@ -1,6 +1,6 @@
 import { inStop } from './stop-data';
 import * as THREE from 'three';
-import { G, HX, HZ, L_MIRROR, L_NOREFLECT, L_SHADOW, NX, NZ, TILE } from '../render/globals';
+import { G, HX, HZ, WX, WZ, WEST, L_MIRROR, L_NOREFLECT, L_SHADOW, NX, NZ, TILE } from '../render/globals';
 import { makeMat } from '../render/material';
 import { ATL, blow, buildTrees, cloudLen, crownMat, FINE, KBUSH, nearLeafMat, REACH, share, shorter, STEP, uCanopy, uDetail, uGust, uSeason, VIEWS, woodMat, type Spec, type TreeSet } from './trees';
 import { TreePits } from './pits';
@@ -28,11 +28,12 @@ export class Forest {
     for (let i = 0; i < POOL; i++) { const mat = nearLeafMat(), m = new THREE.Mesh(K[0].near[0], mat); m.matrixAutoUpdate = false; m.visible = false; m.name = 'leaves'; m.layers.set(L_NOREFLECT); const slot = { m, mat, k: 0 }; m.onBeforeRender = () => { const g = m.geometry as THREE.InstancedBufferGeometry, e = m.matrixWorld.elements, c = G.uCam.value; const d = (Math.hypot(e[12] - c.x, (e[13] - c.y) * 0.8, e[14] - c.z) * mat.uKd.value) / uDetail.value; g.instanceCount = Math.ceil(g.userData.n * Math.min(1, 5 / Math.max(d, 1))); }; this.pool.push(slot); this.group.add(m); }
     // which grown tree stands here: the age follows from the measured height, the habit from chance
     const by: number[][] = this.set.names.map((n) => K.map((k, i) => (k.S.sp === n ? i : -1)).filter((i) => i >= 0)); const pick = (sp: number, H: number, q: number) => { let best = 0, bs = 1e9; for (const i of by[sp]) { const c = Math.abs(Math.log(H / K[i].S.h)) + 0.45 * h(q * 1.7 + i * 5.3); if (c < bs) { bs = c; best = i; } } return best; };
-    const nb = [Math.ceil((HX * 2) / B), Math.ceil((HZ * 2) / B)]; const bl: number[][] = Array.from({ length: nb[0] * nb[1] }, () => []); const pits: number[][] = [];
+    const nb = [Math.ceil(WX / B), Math.ceil(WZ / B)]; const bl: number[][] = Array.from({ length: nb[0] * nb[1] }, () => []); const pits: number[][] = [];
+    let city = 0, west = 0; /* what a tree looks like hangs on its number: the city counts on its own */
     for (let k = 0; k < Q; k++) {
       const x0 = (k % NX) * TILE - HX, z0 = Math.floor(k / NX) * TILE - HZ, n = ix[k + 1] - ix[k]; const A = new Float32Array(n * TS), pit: number[] = [];
-      for (let q = ix[k], o = 0; q < ix[k + 1]; q++, o += TS) {
-        let x = x0 + DV.getUint16(q * 6, true) / 200, z = z0 + DV.getUint16(q * 6 + 2, true) / 200; if (Math.abs(x - 423.8) < 0.2 && Math.abs(z - 531) < 0.2) { x += 8.5; z += 5; } /* this one hid the way up the church */ { /* none between the platforms and tracks */ const w = z + 0.2225 * (x - 480); if ((x > 322 && x < 712 && w < -126 && w > -202) || hf.id(x, z) === ID.rail || inStop(x, z)) { A[o + 1] = -900; A[o + 4] = 0.001; continue; } } let sp = DV.getUint8(q * 6 + 4); const H = DV.getUint8(q * 6 + 5) / 7; if (H < 3.2 && sp !== 5) sp = 6; const kd = pick(sp, H, q), S = K[kd].S, s = H / S.h; const a = 0.78 + 0.34 * h(q + 0.3), w = 0.88 + 0.24 * h(q + 0.7); const tint = (Math.round(Math.min(1, a * w) * 255) << 16) | (Math.round(Math.min(1, a) * 255) << 8) | Math.round(Math.min(1, a * (2 - w) * 0.92) * 255);
+      for (let t = ix[k], o = 0; t < ix[k + 1]; t++, o += TS) { const q = k % NX < WEST ? 2e5 + west++ : city++;
+        let x = x0 + DV.getUint16(t * 6, true) / 200, z = z0 + DV.getUint16(t * 6 + 2, true) / 200; if (Math.abs(x - 423.8) < 0.2 && Math.abs(z - 531) < 0.2) { x += 8.5; z += 5; } /* this one hid the way up the church */ { /* none between the platforms and tracks */ const w = z + 0.2225 * (x - 480); if ((x > 322 && x < 712 && w < -126 && w > -202) || hf.id(x, z) === ID.rail || inStop(x, z)) { A[o + 1] = -900; A[o + 4] = 0.001; continue; } } let sp = DV.getUint8(t * 6 + 4); const H = DV.getUint8(t * 6 + 5) / 7; if (H < 3.2 && sp !== 5) sp = 6; const kd = pick(sp, H, q), S = K[kd].S, s = H / S.h; const a = 0.78 + 0.34 * h(q + 0.3), w = 0.88 + 0.24 * h(q + 0.7); const tint = (Math.round(Math.min(1, a * w) * 255) << 16) | (Math.round(Math.min(1, a) * 255) << 8) | Math.round(Math.min(1, a * (2 - w) * 0.92) * 255);
         const girth = 0.86 + 0.30 * h(q + 0.11), la = h(q + 0.53) * 6.283, ln = sp === 6 ? 0 : (0.012 + 0.13 * h(q + 0.91) ** 4) * (sp === 2 || sp === 4 || sp === 5 ? 1.35 : 1); A[o] = x; A[o + 1] = hf.at(x, z) - 0.03; A[o + 2] = z; A[o + 3] = h(q) * 6.283; A[o + 4] = s; A[o + 5] = tint; A[o + 6] = kd; A[o + 7] = girth; A[o + 8] = Math.cos(la) * ln; A[o + 9] = Math.sin(la) * ln;
         const b = Math.floor((z + HZ) / B) * nb[0] + Math.floor((x + HX) / B); bl[b].push(k, o); const id = hf.id(x, z); if (sp !== 6 && HARD.has(id)) pit.push(x, z, S.r * s * girth, id === ID.tiles || id === ID.plaza || id === ID.concrete ? 0 : 1);
       }
@@ -49,7 +50,7 @@ export class Forest {
   }
   /** crown cover as a map: grass grows thinner below, leaves fall there, birds look for it */
   private canopy(K: TreeSet['kinds']) {
-    const w = (HX * 2) / 4, hh = (HZ * 2) / 4, C = new Uint8Array(w * hh); for (const a of this.tiles) for (let o = 0; o < a.length; o += TS) { const k = K[a[o + 6]]; if (k.bush) continue; const R = (k.S.crown[0] * a[o + 4] * a[o + 7] + 0.8) / 4, x = (a[o] + HX) / 4, z = (a[o + 2] + HZ) / 4; for (let j = Math.max(0, Math.floor(z - R)); j <= Math.min(hh - 1, z + R); j++) for (let i = Math.max(0, Math.floor(x - R)); i <= Math.min(w - 1, x + R); i++) { const d = Math.hypot(i + 0.5 - x, j + 0.5 - z) / (R + 0.35); if (d < 1) { const q = j * w + i; C[q] = Math.min(255, C[q] + 230 * (1 - d * d)); } } }
+    const w = WX / 4, hh = WZ / 4, C = new Uint8Array(w * hh); for (const a of this.tiles) for (let o = 0; o < a.length; o += TS) { const k = K[a[o + 6]]; if (k.bush) continue; const R = (k.S.crown[0] * a[o + 4] * a[o + 7] + 0.8) / 4, x = (a[o] + HX) / 4, z = (a[o + 2] + HZ) / 4; for (let j = Math.max(0, Math.floor(z - R)); j <= Math.min(hh - 1, z + R); j++) for (let i = Math.max(0, Math.floor(x - R)); i <= Math.min(w - 1, x + R); i++) { const d = Math.hypot(i + 0.5 - x, j + 0.5 - z) / (R + 0.35); if (d < 1) { const q = j * w + i; C[q] = Math.min(255, C[q] + 230 * (1 - d * d)); } } }
     const t = new THREE.DataTexture(C, w, hh, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; uCanopy.value = t;
   }
   private colours() { const o = [0, 0, 0]; this.uKC.value = this.set.kinds.map((k) => { leafCol(k.S, 0.5, o); return new THREE.Vector3(o[0], o[1], o[2]); }); }

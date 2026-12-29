@@ -3,8 +3,8 @@
 // 2. Next to a surveyed wall that holds back higher ground, the points under and just behind the wall go down too; src/world/lines.ts draws the wall down to its foot and a slab over the gap.
 // Run after bank.mjs, patch.mjs and ring.mjs; a second run changes next to nothing.
 // node tools/geo/ledge.mjs [dry]
-import fs from 'fs'; import zlib from 'zlib'; import { OUT } from './lib.mjs';
-const WX = 8192, WZ = 6144, GW = WX / 2 + 1, GH = WZ / 2 + 1, N = GW * GH, dry = process.argv[2] === 'dry'; const gun = (f) => zlib.gunzipSync(fs.readFileSync(OUT + f));
+import fs from 'fs'; import zlib from 'zlib'; import { OUT } from './lib.mjs'; import { HX, HZ } from './rd.mjs';
+const WX = 2 * HX, WZ = 2 * HZ, GW = WX / 2 + 1, GH = WZ / 2 + 1, N = GW * GH, dry = process.argv[2] === 'dry'; const gun = (f) => zlib.gunzipSync(fs.readFileSync(OUT + f));
 const b = gun('height.bin'), h = new Int16Array(N); for (let i = 0; i < N; i++) h[i] = b[i] | (b[N + i] << 8); for (let k = 0; k < N; k++) { const i = k % GW; if (i) h[k] += h[k - 1]; else if (k) h[k] += h[k - GW]; }
 const ids = gun('ids.bin'), HARD = new Uint8Array(32); for (const i of [1, 2, 3, 4, 5, 6, 7]) HARD[i] = 1;
 /** how many of the square metres around a grid point are paved, 0..4 */

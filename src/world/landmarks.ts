@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildSquare } from './square';
+import { Airport } from './airport';
 import { buildStadium, STAD } from './stadium';
 import { G, L_TRANS } from '../render/globals';
 import { makeMat } from '../render/material';
@@ -141,16 +142,16 @@ export function museumClock(g: Geo, lamp: LampFn) { clockFace(g, 1.25); noCol(g,
 
 export interface Placed { name: string; group: THREE.Group; x: number; y: number; z: number; yaw: number }
 /** builds the hand-made landmarks at their surveyed positions */
-export function placeLandmarks(hf: Heightfield, ph: Physics, lm: LampMap): { group: THREE.Group; at: Record<string, Placed>; steps: (() => void)[]; update: (c: THREE.Vector3) => void } {
-  const sq = buildSquare(hf, ph, lm);
+export function placeLandmarks(hf: Heightfield, ph: Physics, lm: LampMap): { group: THREE.Group; at: Record<string, Placed>; steps: (() => void)[]; update: (c: THREE.Vector3, dt?: number) => void } {
+  const sq = buildSquare(hf, ph, lm), air = new Airport(hf, ph, lm);
   const group = new THREE.Group(), at: Record<string, Placed> = {}; const c = new THREE.Color();
   const put = (name: string, x: number, z: number, yaw: number, y: number, f: (g: Geo, l: LampFn) => void) => () => { const m = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z); const g = new Geo(); f(g, (a, b, d, col, r, i) => { const p = V(a, b, d).applyMatrix4(m); lm.add(p.x, p.z, r, i * 0.55, c.set(col)); }); const o = g.build(); o.position.set(x, y, z); o.rotation.y = yaw; o.name = name; o.updateMatrixWorld(true); group.add(o); if (g.colI.length) { const cg = g.colliderGeometry(); cg.applyMatrix4(m); ph.addStatic(cg, 'lm-' + name); } at[name] = { name, group: o, x, y, z, yaw }; };
   const deck = (a: number, r: number) => { const h = HOVH; const k = ((a / 6.28319) * h.length + h.length) % h.length, i = Math.floor(k), f = k - i; void r; return lerp(h[i % h.length], h[(i + 1) % h.length], f) - hf.at(HOV.x, HOV.z); };
   const steps = [put('evoluon', EVO.x, EVO.z, 0.09, 2.71, evoluon), put('church', CAT.x, CAT.z, CAT.yaw, 1.26, church), put('hovenring', HOV.x, HOV.z, 0, hf.at(HOV.x, HOV.z), (g, l) => hovenring(g, l, deck)), put('blob', BLOB.x, BLOB.z, 0, hf.at(BLOB.x, BLOB.z), blob), () => { const m = blobMat(hf.at(BLOB.x, BLOB.z)); at.blob.group.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh && (q.material as THREE.Material).name === 'glass') q.material = m; }); }, put('pins', 494, -405, 0.4, hf.at(494, -405), flyingPins), put('station', STN.x, STN.z, STN.yaw, hf.at(449, -58), station), put('museumclock', 580.16, 804.32, -0.466, 15.6, museumClock),
     () => { const y = hf.at(449, -58), c = Math.cos(STN.yaw), n = Math.sin(STN.yaw); const add = (m: THREE.Mesh, u: number, v: number, w: number) => { m.position.set(STN.x + c * u + n * w, y + v, STN.z - n * u + c * w); m.rotation.y = STN.yaw; m.name = 'letters'; group.add(m); }; add(lettering('EINDHOVEN CENTRAAL', 13, 0.74, null, '#f7f4ea', 1.2), 7.8, 3.97, 5.36); add(lettering('NS', 1.5, 0.9, '#f7c600', '#12306b', 0.4), 22.4, 5.0, 5.0); }];
-  group.add(sq.group); steps.push(...sq.steps); let seats: THREE.InstancedMesh | null = null;
+  group.add(sq.group, air.group); steps.push(...sq.steps, ...air.steps); let seats: THREE.InstancedMesh | null = null;
   steps.push(() => { const m = new THREE.Matrix4().makeRotationY(STAD.yaw).setPosition(STAD.x, STAD.y, STAD.z); let y = -1e9; for (let i = -50; i <= 50; i += 10) for (let j = -30; j <= 30; j += 10) { const p = V(i, 0, j).applyMatrix4(m); y = Math.max(y, hf.at(p.x, p.z)); } const s = buildStadium(y - STAD.y + 0.05); const o = s.visual.build(); o.add(s.extra, s.seats); o.position.set(STAD.x, STAD.y, STAD.z); o.rotation.y = STAD.yaw; o.name = 'stadium'; o.updateMatrixWorld(true); group.add(o); const cg = s.visual.colliderGeometry(); cg.applyMatrix4(m); ph.addStatic(cg, 'lm-stadium'); seats = s.seats; at.stadium = { name: 'stadium', group: o, x: STAD.x, y: STAD.y, z: STAD.z, yaw: STAD.yaw }; for (const [a, b, d] of s.lamps) { const p = V(a, b, d).applyMatrix4(m); lm.add(p.x, p.z, 18, 1.1, c.set(0xf2f7ff)); } });
-  return { group, at, steps, update: (p) => { sq.update(p); if (seats) seats.visible = Math.hypot(p.x - STAD.x, p.z - STAD.z) < 210; } };
+  return { group, at, steps, update: (p, dt) => { sq.update(p); air.update(p, dt); if (seats) seats.visible = Math.hypot(p.x - STAD.x, p.z - STAD.z) < 210; } };
 }
 /** surveyed deck heights every 45 degrees */
 /** height of the cycle deck at an angle around the pylon */
