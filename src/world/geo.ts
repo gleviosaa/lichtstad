@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SLAB } from './slab';
 import { T, TILE_M, LAYERS, type TexName } from '../render/textures';
 import { makeMat } from '../render/material';
 import { L_SHADOW } from '../render/globals';
@@ -151,7 +152,7 @@ export function archMat() {
 #ifdef USE_INSTANCING
  if(aMat.w>1.5){ // traffic lights: same clock as src/game/traffic.ts
   vec3 fw=mat3(instanceMatrix)[2]; float u=fract(uTime/34.+(abs(fw.z)>abs(fw.x)?0.:.5)); float st=u<.40?4.:u<.46?3.:2.; vSig=abs(st-aMat.w)<.5?1.:.03; }
-#endif`, fragPars: PARS_F + 'uniform vec3 uGap[16]; uniform float uGapN; flat varying float vSig; vec3 tsN; vec2 tuv;',
+#endif`, vertWorld: `if(abs(aMat.z-${SLAB}.)<.5) gl_Position=projectionMatrix*vec4((viewMatrix*wP).xyz*1.03,1.);`, fragPars: PARS_F + 'uniform vec3 uGap[16]; uniform float uGapN; flat varying float vSig; vec3 tsN; vec2 tuv;',
     surface: /* glsl */ `
       int L=int(vMat.x+.5); tuv=vUvM/TILE[L]; if(L==${T.hedge}&&uGapN>.5){ /* a car went through here */ float w=.16*(vn2(vWPos.xy*6.+vWPos.z*5.)-.5); for(int i=0;i<16;i++){ if(float(i)>=uGapN) break; if(distance(vWPos.xz,uGap[i].xy)+w<uGap[i].z) discard; } } vec4 a=texture(uTexA,vec3(tuv,float(L))),b=texture(uTexB,vec3(tuv,float(L))); vec3 tint=vCol.rgb*vCol.rgb; float cd=distance(cameraPosition,vWPos); if(L==${T.hedge}){ /* close by, real leaves stand in front of the painted ones: those are the dark inside of the hedge */ float hn0=1.-smoothstep(14.,33.,cd); a.rgb*=1.-.55*hn0; }
       bool slick=vMat.z>254.5; if(slick){ /* a sprayed coat: the mean of the surface, a trace of orange peel, thin scratches */ a=textureLod(uTexA,vec3(.5,.5,float(L)),12.); b=textureLod(uTexB,vec3(.5,.5,float(L)),12.); float near=smoothstep(9.,2.,cd); b.rg=vec2(.5)+(vec2(vn2(vUvM*310.),vn2(vUvM*310.+7.))-.5)*.035*near; b.b=(L==${T.metal}||L==${T.zinc}?.40:.34)+.16*vn2(vUvM*vec2(9.,3.)); b.a=1.; float sc=smoothstep(.985,1.,vn2(vUvM*vec2(26.,190.)))*near; a.rgb*=1.+.35*sc; b.b+=.2*sc; }
