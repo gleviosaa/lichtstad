@@ -52,5 +52,11 @@ for (let L of chains) {
     const kinds = {}; for (const v of R) kinds[v.kd] = (kinds[v.kd] || 0) + 1; runs.push({ k: +Object.entries(kinds).sort((a, c) => c[1] - a[1])[0][0], p: keep.flatMap((q) => { const v = R[q]; return [v.x - v.nx * OUT, v.z - v.nz * OUT, v.nx, v.nz, v.deep - 0.4, v.y].map((s) => +s.toFixed(2)); }) });
   }
 }
+// Houses and museums that stand in the water: under their edge the ground stays as deep as the water beside it
+let feet = 0; for (let c = 4; c < GH - 4; c++) for (let a = 4; a < GW - 4; a++) {
+  let wet = false, house = false, land = false; for (let q = -3; q < 3 && !land; q++) for (let p = -3; p < 3; p++) { const v = ids[(c * 2 + q) * W + a * 2 + p]; if (v === WATER) wet = true; else if (v === 19) house = true; else { land = true; break; } }
+  if (land || !wet || !house) continue; const k = c * GW + a; let m = low.get(k) ?? h[k]; for (let q = -2; q < 3; q++) for (let p = -2; p < 3; p++) if (ids[(c + q) * 2 * W + (a + p) * 2] === WATER) m = Math.min(m, h[k + q * GW + p]); if (m < (low.get(k) ?? h[k]) - 5) { low.set(k, m); feet++; }
+}
+console.log('under houses in the water', feet);
 fs.writeFileSync(`${P}/public/world/quays.json`, JSON.stringify({ low: [...low].flat(), piles, runs }));
 console.log('quays', runs.length, Math.round(total), 'm, ground points', low.size, 'gravel', piles.length, 'corners',  runs.reduce((a, r) => a + r.p.length / 6, 0));

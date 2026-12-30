@@ -30,7 +30,7 @@ void wallMat(int st,vec3 c,out int L,out vec3 t){
   else if(st==10){ L=${T.zinc}; t=c.x<.33?vec3(.62,.65,.67):(c.x<.66?vec3(.50,.52,.53):vec3(.115,.12,.125)); }
   else if(st==11){ L=${T.concrete}; t=vec3(.80,.78,.73); }
   else if(st==12){ L=${T.brick}; t=vec3(.345,.150,.095)*(.92+.2*c.z); }
-  else if(st==13){ L=${T.slate}; t=vec3(.33,.35,.37); }
+  else if(st==13){ L=${T.plaster}; t=vec3(.335,.345,.335); }
   else if(st==14){ L=${T.plaster}; t=c.z<.7?vec3(.80,.79,.75):vec3(.26,.29,.31); }
   else if(st==8){ if(c.y<.38){ L=${T.wood}; t=mix(vec3(.10,.085,.07),vec3(.32,.23,.15),c.z); } else if(c.y>.88){ L=${T.concrete}; t=vec3(.55); } }
 }
@@ -172,13 +172,13 @@ else {
   else if(st==10){ fh=3.6;bay=rn.x<.33?1.45:(rn.x<.66?1.2:2.4);ww=bay-.07;wh=2.86;sill=.12;mu=0.;rec=.05;fc=rn.x<.66?vec3(.40,.42,.43):vec3(.03,.032,.034); }
   else if(st==11){ fh=2.62;bay=2.18;ww=bay-.30;wh=2.28;sill=.17;mu=1.;rec=.30;fc=vec3(.10,.105,.11); }
   else if(st==12){ fh=5.2;bay=5.6;ww=.95;wh=1.55;sill=2.55;mu=1.;tr=.6;rec=.24;lint=.24;fc=vec3(.62,.60,.54); }
-  else if(st==13){ fh=4.4;bay=3.7;ww=.42;wh=2.5;sill=1.;mu=0.;rec=.34;fc=vec3(.04); }
+  else if(st==13){ fh=99.;bay=6.5;ww=.13;wh=max(.4,H-3.4);sill=1.7;mu=0.;rec=.20;fc=vec3(.04); }
   else if(st==14){ fh=9.;bay=1.0;wh=H-.26;sill=.13;mu=0.;rec=.05;fr=.05; }
   bool off=st==10||st==7||st==6||st==9; int rm=0; vec4 rx=vec4(0.); if(st==15){ vec4 a=RG[rr],b=RW[rr],c=RF[rr]; fh=a.x;bay=a.y;ww=a.z;wh=a.w;sill=b.x;mu=b.y;rec=b.z;tr=b.w;fc=c.rgb;off=c.a>.5;rm=int(RZ[rr].z+.5);rx=RX[rr];lint=0.; if(vz>0.){ shop=false;front=false; } }
   if(st<10) ww*=.92+.16*rn.y; float nf=max(1.,floor(H/fh+.35)); if(H<2.1||st==8) nf=0.; if(shop&&nf>0.)nf=min(nf,max(1.,floor(H/2.63))); if(st==14) nf=1.; float fH=nf>0.?H/nf:3.; float nb=max(1.,floor(W/bay+.25)); if(W>3.6&&W<6.6&&nb<2.) nb=2.; if(W<1.5&&st<14) nf=0.; float bw=W/max(nb,1.); if(st==10){ nf=60.; fH=3.6; } ww=st==10?bw-.07:(st==11?bw-.30:(st==14?bw-.045:min(ww,bw-.36))); if(st==6&&!front&&rn.z<.6) nf=0.; if((fl&2)!=0) nf=0.;
   if(st==15&&nf>0.){ float Hz=min(H,zt)-vz; nf=Hz<1.6||fh>50.?0.:max(1.,floor(Hz/fh+.35)); fH=nf>0.?Hz/nf:3.; ww=RG[rr].z>0.?min(RG[rr].z,bw-.10):bw+RG[rr].z; if(W<1.5) ww=max(bw+.1,.4); wh=wh>0.?min(wh,fH-sill-.1):fH+wh; }
   if(kind!=0) nf=0.;
-  float cj=floor((v-vz)/fH),ci=clamp(floor(u/bw),0.,nb-1.); vec2 q=vec2(u-(ci+.5)*bw,v-vz-cj*fH); float rs=h12(vec2(ci+seed*3.1,cj*7.3+seed)); bool on=nf>0.&&cj>=0.&&cj<nf&&v>vz&&(rm!=4||h12(vec2(ci*1.7+seed,cj*3.1))<rx.a)&&(st!=9||cj<.5&&front)&&(st!=13||h12(vec2(ci*1.3+seed,cj*2.7))<.30)&&(st!=12||mod(ci,2.)<.5||cj>.5); if(st==12&&nb<4.) on=false; float door=0.; vec3 dc=vec3(0.); float atc=0.; bool balc=false;
+  float cj=floor((v-vz)/fH),ci=clamp(floor(u/bw),0.,nb-1.); vec2 q=vec2(u-(ci+.5)*bw,v-vz-cj*fH); float rs=h12(vec2(ci+seed*3.1,cj*7.3+seed)); bool on=nf>0.&&cj>=0.&&cj<nf&&v>vz&&(rm!=4||h12(vec2(ci*1.7+seed,cj*3.1))<rx.a)&&(st!=9||cj<.5&&front)&&st!=13&&(st!=12||mod(ci,2.)<.5||cj>.5); if(st==12&&nb<4.) on=false; float door=0.; vec3 dc=vec3(0.); float atc=0.; bool balc=false;
   if(nf>0.&&st!=14&&v>H&&(fl&4)!=0&&W>5.){ q=vec2(u-W*.5,v-H); on=q.y<2.4; ww=min(ww,1.0); wh=1.05; sill=.55; ci=0.; cj=nf; atc=1.; } // attic window in the gable
   else if(on&&cj>.5&&(fl&32)!=0&&(nb<5.5||mod(ci,2.)<.5)){ balc=true; sill=.03; wh=min(2.28,fH-.32); mu=1.; tr=0.; lint=0.; ww=max(ww,min(1.7,bw-.36)); }
   if(on&&cj<.5&&front&&atc<.5&&st!=14){ float per=W<7.5?nb:(st<=3?3.:4.); float di=mod(seed,2.)<.5?0.:per-1.; if(shop){ ww=bw-.22;wh=fH-1.05;sill=.30;mu=bw>3.?1.:0.;tr=.82;fc=rn.y<.5?vec3(.035):vec3(.06,.05,.04);rec=.28; if(mod(ci,3.)==1.){ sill=.02; wh=fH-.77; } }
@@ -226,7 +226,7 @@ else {
     if(st==10&&nf>0.){ float cp=ln(v-cj*fH-3.24*fH/3.6,.32,w); vec3 pc=rn.x<.33?vec3(.10,.125,.14):(rn.x<.66?mix(vec3(.13,.24,.26),mix(vec3(.38,.34,.11),vec3(.30,.12,.08),step(.8,rs)),step(.62,rs)):vec3(.03,.034,.038)); base=mix(base,pc,cp*.94); gRough=mix(gRough,.16,cp); tsN.xy*=1.-cp; gAO=mix(gAO,1.,cp); gMetal*=1.-cp; }
     if(st==11&&nf>0.){ float fr3=max(ln(q.x-bw*.5,.15,w),max(ln(q.x+bw*.5,.15,w),max(ln(q.y,.16,w),ln(q.y-fH,.16,w)))); base*=mix(.86,1.04,fr3); }
     if(st==12){ float bd=max(ln(v-H+.62,.09,w),ln(v-1.05,.07,w)); base=mix(base,vec3(.50,.46,.40)*(.85+.3*n1),bd); tsN.xy*=1.-bd*.8; }
-    if(st==13){ float cr=floor(v/.42),x0=u/.95+h11(cr*1.7+seed)*3.; vec2 sq=vec2((fract(x0)-.5)*.95,(fract(v/.42)-.5)*.42); float jt=1.-bx(sq,vec2(.468,.204),w); float tn=h12(vec2(floor(x0),cr)); base*=mix(.66,1.36,tn)*(1.-.55*jt*smoothstep(.12,.02,w)); base*=mix(vec3(1.),vec3(1.08,1.,.90),step(.7,tn)); gRough=mix(.42,.72,tn); }
+    if(st==13){ vec2 pq=vec2(u,v)/.72,pc=floor(pq); float jt=1.-bx((fract(pq)-.5)*.72,vec2(.356),w); jt*=min(1.,.02/w+.1); float tn=h12(pc+floor(seed)); base*=mix(1.,mix(.70,1.34,tn*tn*.5+tn*.5),1.-smoothstep(.4,1.6,w))*(1.-.5*jt); base*=mix(vec3(1.),vec3(1.05,1.,.90),step(.72,tn)); gRough=mix(.55,.78,tn); if(H>6.&&W>5.){ float sn=max(1.,floor(W/6.5)),sw=W/sn,si=floor(u/sw); float sl=ln(u-(si+.3+.4*h11(si*2.3+seed))*sw,.06,w)*step(1.6,v)*step(v,H-1.5)*step(h11(si*5.1+seed),.75); base=mix(base,vec3(.03,.033,.036),sl); gAO*=1.-.5*sl; } } // square plates of slate, no two alike
     if(on&&uFx>.5&&cd<70.&&door<.5&&st<8){ // rain runs off the ends of a sill and leaves its track down the wall
       float below=-hs.y-p.y; if(below>.03&&below<1.5){ float e=abs(abs(p.x)-hs.x-.02)+(vn2(vec2(v*3.,seed+ci))-.5)*.05; float run=smoothstep(.07,.01,e)*.9+smoothstep(.55,.9,vn2(vec2(u*9.+seed,v*.5)))*.35*step(abs(p.x),hs.x); base*=1.-.38*run*exp(-below*1.7)*(.35+.65*h11(seed*1.3+ci))*smoothstep(70.,40.,cd); } }
     if(on&&door>.5&&w<.03){ vec2 dl=p-vec2(hs.x+.27,.22); // house number and the lamp beside the door
