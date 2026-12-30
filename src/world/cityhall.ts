@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { Geo } from './geo';
 import { ID, type Heightfield } from './heightfield';
 import { lettering } from './landmarks';
@@ -19,11 +19,15 @@ export function cityHall(hf: Heightfield) {
     win(32.2, 40, 0.9, 2.5, 3.3, 0x15181a, 0x17191a); win(12, 21, 0, 3.4, 1.27, 0x1d2022, 0x24221e);
     g.use('plaster', STONE); slab(-0.4, LONG + 0.3, 3.4, 4.9, -0.1, OUT); slab(-0.4, LONG + 0.3, 6.25, 9.0, -0.1, OUT); let x = -0.4; for (const [a, b] of [...SLOTS, [LONG + 0.3, 0]]) { if (a - x > 0.05) slab(x, a, 4.9, 6.25, -0.1, OUT); x = b; } for (const [a, b] of SLOTS) win(a, b, 4.9, 6.25, 1.9, 0x24282a, 0x1b2022);
     win(-0.3, LONG + 0.2, 9.0, 10.3, 1.32, 0xc3c8c8, 0x5e6c74); g.use('plaster', STONE); slab(-0.5, LONG + 0.4, 10.3, 13.75, -0.1, OUT + 0.15);
-    // the relief: a figure flying to the left, spikes on its back, a round shield, a long tail
-    g.solid = false; g.with(0, -1.1, OUT + 0.32, 0, () => { g.use('metal', 0x352e28); const z = 0, S = (p: [number, number], q: [number, number], r: number, dz = 0) => g.strut([p[0], p[1], z + dz], [q[0], q[1], z - dz], r, 8); const B = (p: number, q: number, r: number, squash = 1) => g.sphere(p, q, z, r, 14, { squash, solid: false });
-    B(25.3, 6.55, 0.42); S([25.5, 6.5], [27.4, 6.1], 0.34, 0.1); B(26.4, 6.2, 0.46); S([27.2, 6.15], [29.4, 5.75], 0.52); B(28.3, 5.95, 0.72, 0.8); B(29.6, 5.95, 0.6); S([24.5, 6.9], [26.1, 6.45], 0.13, 0.12); S([29.4, 5.95], [31.4, 6.45], 0.34); B(31.4, 6.45, 0.44); S([31.3, 6.3], [34.2, 6.2], 0.2); S([33.0, 6.35], [34.6, 6.0], 0.1);
-    for (const [px, h, r] of [[27.0, 1.5, 0.08], [28.5, 2.6, 0.1], [29.1, 1.6, 0.07]] as const) { S([px, 6.2], [px + 0.05, 6.2 + h], r); } B(28.3, 7.25, 0.34); B(27.6, 7.0, 0.3);
-    g.with(31.7, 7.45, z, 0, () => g.cyl(0, -0.09, 0, 0.98, 0.98, 0.2, 28), Math.PI / 2); g.strut([30.7, 6.7, z], [31.6, 8.1, z + 0.12], 0.06, 6); }, 0, 0, 1.176);
+    // the relief, part by part from a photograph: a flying figure with a flat head, two round forms and two thin spires on its back, a round shield, a long tail
+    g.solid = false; g.with(0, -1.1, OUT + 0.32, 0, () => { g.use('metal', 0x352e28); const V = (a: number, b: number, c = 0) => new THREE.Vector3(a, b, c), B = (p: number, q: number, r: number, z = 0, squash = 1) => g.sphere(p, q, z, r, 16, { squash, solid: false }), T = (r: (t: number) => number, ...q: THREE.Vector3[]) => g.tube(q, r, 10, { solid: false }), swell = (a: number, m: number, b: number) => (t: number) => (t < 0.5 ? a + (m - a) * Math.sin(t * Math.PI) : b + (m - b) * Math.sin(t * Math.PI));
+      T(swell(0.03, 0.3, 0.12), V(24.25, 6.9, 0.1), V(24.7, 6.75, 0.12), V(25.15, 6.5, 0.1), V(25.6, 6.3)); T(swell(0.05, 0.14, 0.05), V(24.3, 6.8, 0.25), V(24.8, 6.6, 0.3), V(25.3, 6.4, 0.2)); // the head, a tilted leaf
+      T(swell(0.16, 0.42, 0.2), V(25.2, 6.42), V(26.1, 6.12, 0.08), V(27.2, 5.88, 0.1), V(28.2, 5.72, 0.06), V(29.1, 5.72)); T(swell(0.08, 0.2, 0.05), V(25.7, 6.05, 0.22), V(27, 5.65, 0.26), V(28.6, 5.35, 0.18), V(29, 5.1, 0.05)); for (const [a, b, r] of [[25.9, 6.35, 0.3], [27, 5.62, 0.33], [28.55, 5.5, 0.38], [28.9, 5.95, 0.3]] as const) B(a, b, r, 0.08); // the body
+      B(27.4, 7.42, 0.43, 0.06); B(28.12, 7.28, 0.42, 0.1); T(swell(0.12, 0.2, 0.2), V(27.42, 7.1), V(27.3, 6.6), V(27.35, 6.0)); T(swell(0.24, 0.36, 0.22), V(28.2, 7.05, 0.05), V(28.55, 6.55, 0.1), V(28.8, 5.95)); // the round forms and what holds them
+      T(swell(0.02, 0.1, 0.015), V(27.5, 7.7), V(27.52, 8.25), V(27.54, 8.8)); T(swell(0.02, 0.05, 0.01), V(27.42, 7.05, 0.2), V(27.4, 6.8, 0.22), V(27.38, 6.55, 0.2)); T(swell(0.04, 0.17, 0.012), V(29.36, 7.2), V(29.38, 8.3), V(29.42, 9.6)); B(29.34, 6.98, 0.34, 0.06);
+      T(swell(0.14, 0.28, 0.16), V(28.9, 6.05), V(29.5, 6.3, 0.12), V(30.2, 6.35, 0.1), V(30.9, 6.6, 0.05)); T(swell(0.1, 0.2, 0.12), V(29.35, 6.65), V(29.9, 6.5, 0.2), V(30.5, 6.45, 0.18)); B(30.35, 6.45, 0.3, 0.1); T(swell(0.12, 0.27, 0.1), V(30.8, 6.5, 0.12), V(31.35, 6.55, 0.2), V(31.75, 6.95, 0.2), V(32.1, 7.25, 0.16)); B(31.55, 7.0, 0.3, 0.22); B(31.95, 7.25, 0.2, 0.22); // the arms, up to the shield
+      g.with(31.2, 7.6, -0.02, 0, () => g.cyl(0, -0.07, 0, 0.94, 0.94, 0.15, 36), Math.PI / 2); g.with(31.2, 7.6, 0.06, 0, () => g.cyl(0, -0.05, 0, 0.8, 0.86, 0.1, 36), Math.PI / 2);
+      T(swell(0.08, 0.27, 0.015), V(29.7, 5.98), V(31, 5.98, 0.06), V(32.6, 6.05, 0.05), V(34.9, 6.25)); }, 0, 0, 1.176); // the tail
   });
   // brick bands across the square, where it is still the square
   g.solid = false; g.shadow = false; g.use('klinker', 0xd9b4a8); const G = 8.4, W = 0.55, ok = (u: number, d: number) => { const p = at(u, d), h = hf.at(p.x, p.z); if (hf.id(p.x, p.z) !== ID.plaza) return null; for (const [a, b] of [[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]]) { const q = at(u + a, d + b); if (hf.id(q.x, q.z) === ID.water || Math.abs(hf.at(q.x, q.z) - h) > 0.14) return null; } return h; };
