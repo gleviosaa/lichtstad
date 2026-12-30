@@ -1,3 +1,4 @@
+import { sinkQuays } from './quays';
 import * as THREE from 'three';
 import { G, HX, HZ, WX, WZ, YB } from '../render/globals';
 import type { Loader } from './loader';
@@ -12,7 +13,7 @@ export class Heightfield {
   h!: Int16Array; wl!: Int16Array; ids!: Uint8Array; tex!: THREE.DataTexture; cells: { x: number; z: number; y: number; n: number }[] = [];
   async load(L: Loader) {
     const [h, w, i] = await Promise.all([L.run({ k: 'grid', url: 'world/height.bin', w: GW, delta: true }, -9), L.run({ k: 'grid', url: 'world/wlevel.bin', w: GW, delta: false }, -9), L.run({ k: 'raw', url: 'world/ids.bin' }, -9)]);
-    this.h = h.o; this.wl = w.o; this.ids = i.b; const f = new Uint16Array(this.h.length); for (let k = 0; k < f.length; k++) f[k] = THREE.DataUtils.toHalfFloat(this.h[k] * 0.01 - YB);
+    this.h = h.o; this.wl = w.o; this.ids = i.b; await sinkQuays(L.base, this.h, this.ids); const f = new Uint16Array(this.h.length); for (let k = 0; k < f.length; k++) f[k] = THREE.DataUtils.toHalfFloat(this.h[k] * 0.01 - YB);
     const t = (this.tex = new THREE.DataTexture(f, GW, GH, THREE.RedFormat, THREE.HalfFloatType)); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; G.uHeightMap.value = t;
     // where cold air gathers in the morning: over water, and thinner over meadows and reeds (32 m cells, blurred)
     { const Q = 32, mw = Math.ceil(WX / Q), mh = Math.ceil(WZ / Q), a = new Float32Array(mw * mh), o = new Uint8Array(mw * mh); for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { let s = 0; for (let j = 4; j < Q; j += 8) for (let k = 4; k < Q; k += 8) { const v = this.ids[Math.min(WZ - 1, y * Q + j) * WX + Math.min(WX - 1, x * Q + k)]; s += v === ID.water ? 2.4 : v === ID.reed ? 1.6 : v === ID.meadow || v === ID.crop ? 0.75 : v === ID.grass ? 0.3 : 0; } a[y * mw + x] = s / 16; }
