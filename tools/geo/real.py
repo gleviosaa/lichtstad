@@ -59,6 +59,15 @@ r('klok',4.6,6.1,5.45,2.6,1.15,5,.14,.62,(.80,.80,.78),'plaster',(.09,.10,.11),1
 r('vesteda-up',2.85,5.4,-.62,-.44,.22,3,.5,0,(.60,.55,.47),'concrete',(.05,.06,.07))
 r('regent-dark',2.9,3.4,2.2,1.35,.95,1,.12,0,(.105,.092,.092),'brick',(.66,.65,.60)) # its middle part, see src/world/regent.ts
 r('evopav',3.3,2.7,-.09,1.55,1.0,0,.14,0,(.60,.61,.59),'brick',(.62,.63,.62),1) # the low wings of the Evoluon: pale glazed brick, long windows
+# the Parktheater (1964, hall and glass wing of 2007): brick ground floor, two concrete bands with the tall glass of the foyer between them
+r('park-foot',6.2,2.4,1.75,2.5,3.15,1,.35,0,(.17,.115,.085),'brick',(.09,.09,.09),1,6.2,'park-band') # its foot lies 2.7 m below the street
+r('park-band',99,3,1,1,t=(.36,.345,.32),L='concrete',of=1,z=7.6,nx='park-glass',m=6)
+r('park-glass',4.7,2.45,-.16,-.10,.05,0,.10,.5,(.60,.60,.57),'plaster',(.62,.62,.59),1,12.3,'park-top')
+r('park-top',99,3,1,1,t=(.36,.345,.32),L='concrete',of=1,m=6)
+r('park-tower',99,3,1,1,t=(.27,.205,.15),L='brick',of=1,m=6)
+r('park-hall',99,3,1,1,t=(.44,.455,.47),L='concrete',of=1)
+r('park-green',4.4,1.5,-.06,-.12,.06,0,.06,.6,(.10,.27,.22),'zinc',(.16,.30,.26),1,m=2,x=(.05,.24,.18),a=.55)
+r('park-side',4.0,3.4,2.2,1.3,1.5,2,.16,0,(.27,.205,.15),'brick',(.09,.09,.09),1)
 at=[['piazza-glass','000294078'],['media-foot','000293692'],['admirant','000288644'],['regent',56,354],['vesteda',620,449],['cityhall','000281613'],['bands-grey','001009905'],['bands-grey','000286348'],['bands-dark','000950049'],['heuvel','001010132'],['terracotta','000283286'],['pullman','000286437'],['holiday','000296683'],['kennedy','000354498'],['fins','000290968'],['bands-white',415,-601],['onyx',-48,96],['next',-821,-466],['haasje',-1260,-744],['blok59','001021331'],['blok61','001020080'],['lichttoren','001003341'],['blok61',-924,-580],['niko',-1182,-800],['hartje',-661,-208],['trudo',-1052,-601],['strijp',-1041,-542],['strijp',-1263,-661],['strijp',-1152,-602],['strijp',-1364,-710],['klok',-1090,-796],['strijp',-927,-418],['bands-flux',1290,-654],['parade',1078,-1697],['porthos',68,-2919],['mcd-foot','000287031'],['hema','000288842'],['bands-grey','000291216'],['bands-white','000291154'],['tio','000282194'],['vestide','000287039'],['stone-glass','000298408'],['stone-glass','000298409'],['stone-glass','000297457'],['tower-brown',47,-305],['smalle-haven','000281245'],['effenaar','000354810'],['bands-dark','000296584']]
 at+=[['evopav',*p] for p in [(-1915,-195),(-1910,-178),(-1900,-150),(-1895,-138),(-1895,-116),(-1805,-218),(-1795,-222),(-1795,-202),(-1785,-228),(-1800,-212)]]
 names=list(R); 
