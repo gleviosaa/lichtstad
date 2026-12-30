@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RearView } from './rearview';
 import { WORLD_GLSL, G, L_DETAIL, L_LATE, L_MAIN, L_NOREFLECT, L_TRANS } from './globals';
 import { blit, fsMat, rt } from './fullscreen';
 import { Clouds } from './clouds';
@@ -152,12 +153,14 @@ export class Pipeline {
   /** until the graphics card has caught up, so that a slow picture can still be cancelled */ wait() { const gl = this.r.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.one); } private one = new Uint8Array(4);
   private halton(i: number, b: number) { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; }
   private lastP = new THREE.Vector3();
+  /** the inner mirror of the driven car */ rear = new RearView();
   render(dt: number) {
     const { r, scene, cam, atmo } = this; this.frame++; cam.updateMatrixWorld(); this.nf.value.set(cam.near, cam.far); const out = !this.indoor;
     if (this.lastP.distanceToSquared(cam.position) > 400 || this.frame < 3) this.fresh = 2; this.lastP.copy(cam.position);
     G.uShadowOn.value = 1; G.uFrame.value = this.taa ? 1 + (this.frame % 1024) : 0; if (out) { this.shadows.render(scene, cam, atmo.lightDir); this.spill.update(cam.position, atmo.hours); this.game?.traffic.beams(cam.position); this.overhead.update(scene, cam.position, atmo.lightDir, this.shadows.casters, dt); }
     const lightC = atmo.light.color.clone().multiplyScalar(atmo.light.intensity);
     if (this.reflOn && out) this.water.render(r, scene, cam, () => { atmo.domeU.uClouds2D.value = 1; }, () => { atmo.domeU.uClouds2D.value = this.cloudsOn ? 0 : 1; });
+    if (out && this.game) this.rear.render(r, scene, cam, [this.game.grass.group], this.game.terrain, () => { atmo.domeU.uClouds2D.value = 1; }, () => { atmo.domeU.uClouds2D.value = this.cloudsOn ? 0 : 1; });
     // the shifted pixel grid
     const pm = cam.projectionMatrix, e8 = pm.elements[8], e9 = pm.elements[9]; this.vpPrev.value.copy(this.vp.value); this.vp.value.multiplyMatrices(pm, cam.matrixWorldInverse); this.vpInv.value.copy(this.vp.value).invert(); let jx = 0, jy = 0; if (this.taa) { const sk = this.w / this.ow, n = Math.max(8, Math.min(32, Math.round(8 / (sk * sk)))), i = 1 + (this.frame % n); jx = this.halton(i, 2) - 0.5; jy = this.halton(i, 3) - 0.5; pm.elements[8] += (2 * jx) / this.w; pm.elements[9] += (2 * jy) / this.h; cam.projectionMatrixInverse.copy(pm).invert(); } this.vpJInv.value.multiplyMatrices(pm, cam.matrixWorldInverse).invert(); if (this.fresh === 2) this.vpPrev.value.copy(this.vp.value); this.re.value.multiplyMatrices(this.vpPrev.value, this.vpInv.value); { const T = this.camT.makeTranslation(cam.position); this.nowR.value.multiplyMatrices(this.vp.value, T); this.prevR.value.multiplyMatrices(this.vpPrev.value, T); this.jInvR.value.multiplyMatrices(pm, cam.matrixWorldInverse).multiply(T).invert(); }
     this.proj.value.copy(pm); this.inv.value.copy(cam.projectionMatrixInverse);

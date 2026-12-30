@@ -19,7 +19,7 @@ export class Tuner {
   /** the quality the player picked is the ceiling */
   ceiling(res: number, grass: number) { QUALITY.scale = res; QUALITY.grass = grass; this.apply(); }
   apply() {
-    const s = STEPS[this.step], g = this.g; g.forest.detail(QUALITY.trees * s.leaf); g.grass.quality = QUALITY.grass * s.grass; g.pipe.water.every = Math.max(s.mir, [4, 2, 2, 1][QUALITY.reflections]); g.pipe.shadows.lazy = Math.max(s.sh, QUALITY.shadows < 1 ? 2 : 1); g.pipe.fxDrop = s.fx;
+    const s = STEPS[this.step], g = this.g; g.forest.detail(QUALITY.trees * s.leaf); g.grass.quality = QUALITY.grass * s.grass; g.pipe.rear.every = QUALITY.reflections < 2 || s.mir > 2 ? 0 : QUALITY.reflections > 2 && s.mir < 2 ? 2 : 3; g.pipe.water.every = Math.max(s.mir, [4, 2, 2, 1][QUALITY.reflections]); g.pipe.shadows.lazy = Math.max(s.sh, QUALITY.shadows < 1 ? 2 : 1); g.pipe.fxDrop = s.fx;
     const k = QUALITY.scale * s.res; g.pipe.configure(QUALITY); g.pipe.game = g; if (g.pipe.scale !== k || g.pipe.sharp !== s.sharp || !g.pipe.w) { g.pipe.scale = k; g.pipe.sharp = s.sharp; g.resize(); }
   }
   set(step: number) { this.step = Math.max(0, Math.min(STEPS.length - 1, step)); this.slow = this.good = 0; this.rest = 1.2; this.apply(); }
