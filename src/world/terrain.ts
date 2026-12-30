@@ -18,7 +18,10 @@ vec2 gX,gY; vec3 tN; vec3 mA; float mH,mR,mO; vec2 mN;
 // one surface class -> tileable PBR layer, laid in the direction of the street
 void gmat(int id,float ang,vec2 xz,float mac,float mes){
   int L=${T.grass}; vec2 k=vec2(${u('grass')}); vec3 ti=vec3(1.); float nk=1.; 
-  if(id==1){ L=${T.asphalt}; k=vec2(${u('asphalt')}); ti=vec3(1.,.985,.96)*(.84+.34*mac)*(.90+.20*step(.62,vn2(xz*.05+40.))); }
+  // the Markt is laid in red brick, with dashed rows of grey tiles
+  if(id==6&&xz.x>318.&&xz.x<394.&&xz.y>212.&&xz.y<328.)id=24;
+  if(id==24){ L=${T.klinker}; k=vec2(${u('klinker')}); ti=vec3(.74,.62,.60)*(.88+.24*mac); }
+  else if(id==1){ L=${T.asphalt}; k=vec2(${u('asphalt')}); ti=vec3(1.,.985,.96)*(.84+.34*mac)*(.90+.20*step(.62,vn2(xz*.05+40.))); }
   else if(id==2){ L=${T.klinker}; k=vec2(${u('klinker')}); ti=mix(vec3(.96,.86,.80),vec3(.72,.76,.80),step(.55,vn2(floor(xz/90.)*3.7)))*(.8+.4*mac); }
   else if(id==3){ L=${T.asphalt}; k=vec2(${u('asphalt')}); ti=vec3(1.72,.70,.57)*(.84+.32*mac); }
   else if(id==4){ L=${T.slabs}; k=vec2(${u('slabs')}*2.,${u('slabs')}*1.); ti=vec3(.78,.37,.29); }
@@ -40,6 +43,7 @@ void gmat(int id,float ang,vec2 xz,float mac,float mes){
   vec4 a=textureGrad(uTexA,vec3(q,float(L)),dx,dy),b=textureGrad(uTexB,vec3(q,float(L)),dx,dy); a.rgb*=a.rgb; if(id==17){ vec3 m=textureLod(uTexA,vec3(q,float(L)),9.).rgb; a.rgb=mix(m*m,a.rgb,.3); }
   if(L==${T.grass}){ vec4 a2=textureGrad(uTexA,vec3(xz.yx*.071+.3,float(L)),gX.yx*.071,gY.yx*.071); a.rgb=mix(a.rgb,a2.rgb*a2.rgb,.45); a.rgb*=mix(vec3(.80,.84,.70),vec3(1.12,1.0,.78),mac)*(.74+.46*mes); float bare=smoothstep(.68,.84,fbm2(xz*.05+31.))*(id==11?.5:.2); a.rgb=mix(a.rgb,vec3(.13,.095,.06)*(.7+.6*mes),bare); b.b=.93; }
   if(id==5||id==6){ vec2 pp=q*vec2(4.,8.); float rw=floor(pp.y); pp.x+=.5*mod(rw,2.); vec2 rr=h22(floor(pp)+.5); float lf=1.-smoothstep(.10,.35,max(length(gX),length(gY))); float g=id==6?mix(.70,1.28,rr.x)*(rr.y>.90?1.45:1.)*(rr.y<.10?.62:1.):mix(.88,1.12,rr.x)*(rr.y>.95?.72:1.); ti*=mix(1.,g,lf); }
+  if(id==24){ float fpx=max(length(gX),length(gY)); vec2 m1=vec2(fract(al0.x/1.35)-.5,fract(al0.y/9.45+.3)-.5)*vec2(1.35,9.45),m2=vec2(fract(al0.x/10.8+.2)-.5,fract(al0.y/1.35)-.5)*vec2(10.8,1.35); float d=max(min(.31-abs(m1.x),.21-abs(m1.y)),min(.21-abs(m2.x),.31-abs(m2.y))); float t=smoothstep(-fpx,fpx,d); a.rgb=mix(a.rgb,vec3(.20,.205,.205)/max(ti,.1)*(.8+.4*mes),t); b.xy=mix(b.xy,vec2(.5),t*.8); }
   if(id==1||id==3){ float fpx=max(length(gX),length(gY)); vec3 rep=vec3(1.); float gl=0.;
     if(id==1){ vec2 cs=vec2(23.,5.2); vec2 pc=floor(al0/cs); vec2 r1=h22(pc+3.7); vec2 pq=al0-(pc+.5)*cs; vec2 ph=vec2(1.2+r1.x*7.5,.45+r1.y*1.3); vec2 po=(h22(pc+9.1)-.5)*(cs-2.*ph-.4)*.9; vec2 pe=ph-abs(pq-po); float pd=min(pe.x,pe.y); float has=step(h12(pc+1.3),.34); float ins=smoothstep(-fpx,fpx,pd)*has; rep*=mix(1.,mix(.62,1.22,step(.55,r1.x)),ins); gl=has*smoothstep(.030+fpx,.012,abs(pd))*step(-.05,pd);
       float sm=abs(fract(al0.y/3.4+.21)-.5)*3.4; rep*=1.-.32*smoothstep(.022+fpx,.004,sm)*(.4+.6*vn2(vec2(al0.x*.4,3.)))*min(1.,.03/max(fpx,.001)+.15); float jx=abs(fract(al0.x/61.+.37)-.5)*61.; rep*=1.-.38*smoothstep(.030+fpx,.006,jx);
