@@ -57,13 +57,13 @@ for (const o of lines('tunneldeel')) if (o[4] === 'P') for (const g of o[5]) {
 }
 // The ends of bridges and holes in railway beds: there too the ground model leans into the way below, metres before the deck begins. A thin plate
 // goes over every spot that the scan sees level with the ground or the deck around it; the ground itself stays, for a road may run below.
-let plates = 0; { const T8 = [1, -1, GW, -GW, GW + 1, GW - 1, 1 - GW, -1 - GW], BED = new Uint8Array(GW * GH), by = new Uint8Array(GW * GH), X = (k) => (k % GW) * 2 - HX, Z = (k) => Math.floor(k / GW) * 2 - HZ;
+let plates = 0; { const T8 = [1, -1, GW, -GW, GW + 1, GW - 1, 1 - GW, -1 - GW], BED = new Uint8Array(GW * GH), by = new Uint8Array(GW * GH), /* a dip that begins at a deck may run on */ far = new Uint8Array(GW * GH), X = (k) => (k % GW) * 2 - HX, Z = (k) => Math.floor(k / GW) * 2 - HZ;
   for (const t of ['wegdeel', 'ondersteunendwegdeel', 'spoor', 'onbegroeidterreindeel', 'overbruggingsdeel']) for (const o of lines(t)) if (o[4] === 'P' && !(o[3] < 0)) for (const g of o[5]) fill(g, BED);
   const now = (k) => { const w = Math.floor(k / GW) * WGW + (k % GW) + (WX0 - HX) / 2; return low.has(w) ? low.get(w) / 100 : H[k]; };
-  for (let k = 0; k < D.length; k++) { const i = k % GW, j = Math.floor(k / GW); if (D[k] === NONE || i < 30 || j < 30 || i > GW - 31 || j > GH - 31) continue; for (let b = -9; b <= 9; b++) for (let e = -9; e <= 9; e++) by[k + b * GW + e] = 1; }
+  for (let k = 0; k < D.length; k++) { const i = k % GW, j = Math.floor(k / GW); if (D[k] === NONE || i < 30 || j < 30 || i > GW - 31 || j > GH - 31) continue; for (let b = -9; b <= 9; b++) for (let e = -9; e <= 9; e++) by[k + b * GW + e] = 1; for (let b = -20; b <= 20; b++) for (let e = -20; e <= 20; e++) far[k + b * GW + e] = 1; }
   // height of the surface where all agree: the deck, the ground, or the plate over a dip
   const Y = new Map(), firm = (k) => { if (D[k] !== NONE) return Math.abs(D[k] / 100 - S[k]) < 0.5 ? D[k] / 100 - 0.04 : NaN; const n = now(k); return Math.abs(S[k] - n) < 0.2 || TUN[k] ? n : NaN; };
-  const dip = (k) => D[k] === NONE && by[k] && BED[k] && !TUN[k] && S[k] - now(k) > 0.3 && S[k] - now(k) < 8, val = (k) => Y.has(k) ? Y.get(k) : dip(k) ? NaN : firm(k), todo = [];
+  const dip = (k) => D[k] === NONE && far[k] && BED[k] && !TUN[k] && S[k] - now(k) > 0.3 && S[k] - now(k) < 8, val = (k) => Y.has(k) ? Y.get(k) : dip(k) ? NaN : firm(k), todo = [];
   for (let k = 0; k < by.length; k++) if (by[k] && dip(k) && flat(k) && T8.some((d) => Math.abs(firm(k + d) - S[k]) < 0.25)) { Y.set(k, S[k]); todo.push(k); }
   while (todo.length) { const k = todo.pop(); for (const d of T8) { const n = k + d; if (!Y.has(n) && dip(n) && flat(n) && Math.abs(S[n] - S[k]) < 0.25) { Y.set(n, S[n]); todo.push(n); } } }
   // what stood on it in the scan: a car, a mast
@@ -71,7 +71,7 @@ let plates = 0; { const T8 = [1, -1, GW, -GW, GW + 1, GW - 1, 1 - GW, -1 - GW], 
   const cells = new Map(), quad = new Set(), Q = new Set(); for (const k of Y.keys()) for (const d of [0, 1, GW, GW + 1]) Q.add(k - d);
   for (const k of Q) { const c = [k, k + 1, k + GW, k + GW + 1], v = c.map(val); if (v.some((y) => y !== y) || Math.max(...v) - Math.min(...v) > 0.6 || !(Math.max(...c.map((q) => (Y.has(q) ? S[q] - now(q) : 0))) > 0.3)) continue; quad.add(k); }
   // junctions where roads of both levels cross these spots (found by driving them, tools/check-roads.mjs)
-  const SKIP = [[-1740, -375, 75], [-3225, 1280, 85], [-1100, -905, 45], [-3215, -25, 40], [2085, 920, 40]];
+  const SKIP = [[-3225, 1280, 85], [-1100, -905, 45]];
   // a plate that mostly ends in the air is no street: a slope or a yard on which the scan and the model differ
   { const seen = new Set(); for (const k0 of [...quad]) { if (seen.has(k0)) continue; const c = [k0]; seen.add(k0); for (let i = 0; i < c.length; i++) for (const d of T8) if (quad.has(c[i] + d) && !seen.has(c[i] + d)) { seen.add(c[i] + d); c.push(c[i] + d); } let rim = 0, air = 0, deep = 0; for (const k of c) { for (const q of [k, k + 1, k + GW, k + GW + 1]) if (Y.has(q)) deep = Math.max(deep, S[q] - now(q)); for (const [d, m, n] of [[-1, k, k + GW], [1, k + GW + 1, k + 1], [-GW, k + 1, k], [GW, k + GW, k + GW + 1]]) if (!quad.has(k + d)) { rim++; if (Y.has(m) && Y.has(n)) air++; } }
     const out = air / rim > 0.42 || deep < 0.6 || SKIP.some(([x, z, r]) => Math.hypot(X(k0) - x, Z(k0) - z) < r); if (process.env.DBG) console.log('part', X(k0), Z(k0), 'n', c.length, 'air', (air / rim).toFixed(2), 'deep', deep.toFixed(1), out ? 'OUT' : ''); if (out) for (const k of c) quad.delete(k); } }
