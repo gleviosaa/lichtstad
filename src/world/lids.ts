@@ -4,9 +4,9 @@ import { Geo } from './geo';
 
 /** Streets on top of tunnels, from tools/geo/lids.mjs. v, t: triangles of the street; w: walls of the tunnel (x, z, foot, top at both ends);
  * o: edges of the street over the mouths of the tunnel. */
-interface Lid { v: number[]; t: number[]; w: number[][]; o: number[][] }
+interface Lid { v: number[]; t: number[]; w: number[][]; o: number[][]; /** a thin plate at the end of a bridge, no tunnel */ plate?: number }
 let lids: Lid[] = [];
-const Q = 64, NX = Math.ceil(WX / Q), CELL = 4, THICK = 0.85, any = new Uint8Array(NX * Math.ceil(WZ / Q)), grid = new Map<number, [Lid, number][]>();
+const Q = 64, NX = Math.ceil(WX / Q), CELL = 4, BEAM = 0.85, any = new Uint8Array(NX * Math.ceil(WZ / Q)), grid = new Map<number, [Lid, number][]>();
 const key = (x: number, z: number) => Math.floor((z + HZ) / CELL) * 8192 + Math.floor((x + HX) / CELL);
 
 /** before the ground is drawn: its points sink to the floor of the tunnels */
@@ -28,14 +28,14 @@ export function lidAt(x: number, z: number) {
   return NaN;
 }
 /** the edges over the mouths near a tile, in its own coordinates */
-export function mouthsNear(cx: number, cz: number, r: number) { const o: number[] = []; for (const l of lids) for (const [x, z, X, Z] of l.o) if (Math.abs(x - cx) < r && Math.abs(z - cz) < r) o.push(x - cx, z - cz, X - cx, Z - cz, edge(l, (x + X) / 2, (z + Z) / 2)); return o; }
+export function mouthsNear(cx: number, cz: number, r: number) { const o: number[] = []; for (const l of lids) if (!l.plate) for (const [x, z, X, Z] of l.o) if (Math.abs(x - cx) < r && Math.abs(z - cz) < r) o.push(x - cx, z - cz, X - cx, Z - cz, edge(l, (x + X) / 2, (z + Z) / 2)); return o; }
 /** the streets, painted by the same shader as the ground around them, and the concrete below */
 export function lidMeshes(mat: THREE.Material, addCol: (g: THREE.BufferGeometry) => void) {
   const group = new THREE.Group(); group.name = 'lids';
   for (const l of lids) {
     const top = new THREE.BufferGeometry(); top.setAttribute('position', new THREE.Float32BufferAttribute(l.v, 3)); top.setAttribute('normal', new THREE.Float32BufferAttribute(l.v.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); top.setIndex(l.t);
     const m = new THREE.Mesh(top, mat); m.castShadow = m.receiveShadow = true; group.add(m); addCol(top.clone());
-    const g = new Geo(), ox = Math.round(l.v[0]), oz = Math.round(l.v[2]), P = (x: number, y: number, z: number): [number, number, number] => [x - ox, y, z - oz]; g.sleek = true; g.solid = true;
+    const THICK = l.plate ? 0.45 : BEAM, g = new Geo(), ox = Math.round(l.v[0]), oz = Math.round(l.v[2]), P = (x: number, y: number, z: number): [number, number, number] => [x - ox, y, z - oz]; g.sleek = true; g.solid = true;
     const both = (a: [number, number, number], b: [number, number, number], c: [number, number, number], d: [number, number, number]) => { g.quad(a, b, c, d); g.quad(b, a, d, c); };
     g.use('concrete', 0xb4b0a6); for (const [x, z, y0, y1, X, Z, Y0, Y1] of l.w) both(P(x, y0, z), P(X, Y0, Z), P(X, Y1, Z), P(x, y1, z));
     g.use('concrete', 0xc2beb4); for (let [x, z, X, Z] of l.o) { const L = Math.hypot(X - x, Z - z) || 1, nx = ((Z - z) / L) * 0.06, nz = ((x - X) / L) * 0.06; x += nx; X += nx; z += nz; Z += nz; /* just in front of the parapet's foot */ const n = Math.max(1, Math.round(Math.hypot(X - x, Z - z) / 3)); for (let i = 0; i < n; i++) { const a = x + ((X - x) * i) / n, b = z + ((Z - z) * i) / n, c = x + ((X - x) * (i + 1)) / n, d = z + ((Z - z) * (i + 1)) / n, e = edge(l, a, b), f = edge(l, c, d); both(P(a, e - THICK, b), P(c, f - THICK, d), P(c, f, d), P(a, e, b)); } }
