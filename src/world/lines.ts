@@ -84,7 +84,7 @@ const D = DECK[1]; g.solid = true; g.use(D[0], D[1], D[2], D[3]); const s1 = (c[
   }
   const across = (r: V3[]) => joined.some((v) => Math.hypot(v[0] - (r[0][0] + r[1][0]) / 2, v[2] - (r[0][2] + r[1][2]) / 2) < 1.6 && Math.abs(v[1] - r[0][1]) < 1);
   while (k < np) {
-    const t = P[k], closed = P[k + 1], n = P[k + 2], H = P[k + 3] * 0.01; k += 4; const r: V3[] = []; for (let i = 0; i < n; i++, k += 3) { const X = P[k] * 0.01, Y = P[k + 1] * 0.01 - m.yb, Z = P[k + 2] * 0.01; r.push([X, t === 9 ? Y : onG(X, Y, Z), Z]); } if (closed && r.length > 2) { const a = r[0], z = r[r.length - 1]; if (Math.hypot(a[0] - z[0], a[2] - z[2]) < 0.02) r.pop(); } id++; const s = Math.abs(Math.round(r[0][0] * 37 + r[0][2] * 91)) + id; g.seed = s % 97; g.solid = true;
+    const t = P[k], closed = P[k + 1], n = P[k + 2]; let H = P[k + 3] * 0.01; k += 4; const r: V3[] = []; for (let i = 0; i < n; i++, k += 3) { const X = P[k] * 0.01, Y = P[k + 1] * 0.01 - m.yb, Z = P[k + 2] * 0.01; r.push([X, t === 9 ? Y : onG(X, Y, Z), Z]); } if (closed && r.length > 2) { const a = r[0], z = r[r.length - 1]; if (Math.hypot(a[0] - z[0], a[2] - z[2]) < 0.02) r.pop(); } if (t === 1 || t === 5) { const dx = r[0][0] + m.x + 1852.6, dz = r[0][2] + m.z + 206.1; if (dx * dx + dz * dz < 55 * 55 && dz < 0) H = Math.min(H, 1.15); } /* the terrace round the Evoluon has a low wall */ id++; const s = Math.abs(Math.round(r[0][0] * 37 + r[0][2] * 91)) + id; g.seed = s % 97; g.solid = true;
     if (t !== 9 && Math.abs(m.x - STOP.x) < 260 && Math.abs(m.z - STOP.z) < 260 && inStop(r.reduce((a, v) => a + v[0], 0) / r.length + m.x, r.reduce((a, v) => a + v[2], 0) / r.length + m.z)) continue;
     if (!closed && r.length === 2 && joined.length && across(r)) continue;
     if (closed) {
