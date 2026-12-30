@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { HX, HZ, NX, NZ, TILE, G } from '../render/globals';
 import { makeMat } from '../render/material';
+import { lidAt } from './lids';
 
 /**
  * Two crossing nodes a metre apart (one of the road, one of the cycle path) each brought their own stripes, slightly turned and shifted.
@@ -20,7 +21,7 @@ export class Paint {
   group = new THREE.Group(); private ix: Uint32Array; private dv: DataView; private live = new Map<number, THREE.Mesh>(); private mat: THREE.Material; private skip: Set<number>;
   constructor(b: Uint8Array) {
     this.ix = new Uint32Array(b.slice(0, (NX * NZ + 1) * 4).buffer); this.dv = new DataView(b.buffer, b.byteOffset + (NX * NZ + 1) * 4); this.skip = doubles(this.dv, this.ix);
-    this.mat = makeMat({ name: 'paint', uniforms: { uHoleA: G.uHoleA }, params: { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, transparent: false }, vertPars: 'attribute vec4 aP; attribute float aK; varying vec4 vP; flat varying float vKd;', vert: 'vP=aP; vKd=aK; transformed.y=groundH(position.xz)+.012+.0011*distance(cameraPosition.xz,position.xz); objectNormal=vec3(0.,1.,0.);', fragPars: /* glsl */ `varying vec4 vP; flat varying float vKd;
+    this.mat = makeMat({ name: 'paint', uniforms: { uHoleA: G.uHoleA }, params: { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, transparent: false }, vertPars: 'attribute vec4 aP; attribute float aK; varying vec4 vP; flat varying float vKd;', vert: 'vP=aP; vKd=aK; transformed.y=(position.y>50.?position.y-100.:groundH(position.xz))+.012+.0011*distance(cameraPosition.xz,position.xz); objectNormal=vec3(0.,1.,0.);', fragPars: /* glsl */ `varying vec4 vP; flat varying float vKd;
         float tri(vec2 p,vec2 a,vec2 b,vec2 c){ vec2 e0=b-a,e1=c-b,e2=a-c; float s=sign(e0.x*e2.y-e0.y*e2.x); vec3 d=vec3((p.x-a.x)*e0.y-(p.y-a.y)*e0.x,(p.x-b.x)*e1.y-(p.y-b.y)*e1.x,(p.x-c.x)*e2.y-(p.y-c.y)*e2.x)*s/vec3(length(e0),length(e1),length(e2)); return min(d.x,min(d.y,d.z)); }
         float bar(vec2 p,vec2 a,vec2 b,float w){ vec2 d=b-a; float l=length(d); d/=l; vec2 q=p-a; float u=dot(q,d),v=abs(dot(q,vec2(-d.y,d.x))); return min(min(u,l-u),w-v); }
         // painted arrows, 4 m long, seen from above: u along travel, v to the right
@@ -31,7 +32,7 @@ export class Paint {
   private build(k: number) {
     const a = this.ix[k], n = this.ix[k + 1] - a; const pos: number[] = [], pr: number[] = [], kk: number[] = [], id: number[] = []; const x0 = (k % NX) * TILE - HX, z0 = Math.floor(k / NX) * TILE - HZ;
     for (let i = 0; i < n; i++) { if (this.skip.has(a + i)) continue; const o = (a + i) * 10; const x = x0 + this.dv.getUint16(o, true) / 250, z = z0 + this.dv.getUint16(o + 2, true) / 250, t = (this.dv.getUint16(o + 4, true) / 65535) * Math.PI * 2, l = this.dv.getUint16(o + 6, true) / 100, w = this.dv.getUint8(o + 8) / 100, kd = this.dv.getUint8(o + 9); const c = Math.cos(t), s = Math.sin(t); const m = Math.max(1, Math.ceil(l / 2)); const b = pos.length / 3;
-      for (let j = 0; j <= m; j++) for (const v of [-0.5, 0.5]) { const u = (j / m - 0.5) * l; pos.push(x + c * u - s * v * w, 0, z + s * u + c * v * w); pr.push((j / m) * l, (v + 0.5) * w, l, w); kk.push(kd); } for (let j = 0; j < m; j++) { const q = b + j * 2; id.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
+      for (let j = 0; j <= m; j++) for (const v of [-0.5, 0.5]) { const u = (j / m - 0.5) * l; const px = x + c * u - s * v * w, pz = z + s * u + c * v * w, y = lidAt(px, pz); pos.push(px, y === y ? y + 100 : 0, pz); /* on a street over a tunnel */ pr.push((j / m) * l, (v + 0.5) * w, l, w); kk.push(kd); } for (let j = 0; j < m; j++) { const q = b + j * 2; id.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('aP', new THREE.Float32BufferAttribute(pr, 4)); g.setAttribute('aK', new THREE.Float32BufferAttribute(kk, 1)); g.setIndex(id); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x0 + TILE / 2, 5, z0 + TILE / 2), TILE * 0.75); const m = new THREE.Mesh(g, this.mat); m.name = 'paint'; return m;
   }
   update(p: THREE.Vector3) {

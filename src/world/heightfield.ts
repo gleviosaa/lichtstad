@@ -1,3 +1,4 @@
+import { lidAt, loadLids } from './lids';
 import { sinkQuays } from './quays';
 import * as THREE from 'three';
 import { G, HX, HZ, WX, WZ, YB } from '../render/globals';
@@ -13,7 +14,7 @@ export class Heightfield {
   h!: Int16Array; wl!: Int16Array; ids!: Uint8Array; tex!: THREE.DataTexture; cells: { x: number; z: number; y: number; n: number }[] = [];
   async load(L: Loader) {
     const [h, w, i] = await Promise.all([L.run({ k: 'grid', url: 'world/height.bin', w: GW, delta: true }, -9), L.run({ k: 'grid', url: 'world/wlevel.bin', w: GW, delta: false }, -9), L.run({ k: 'raw', url: 'world/ids.bin' }, -9)]);
-    this.h = h.o; this.wl = w.o; this.ids = i.b; await sinkQuays(L.base, this.h, this.ids); const f = new Uint16Array(this.h.length); for (let k = 0; k < f.length; k++) f[k] = THREE.DataUtils.toHalfFloat(this.h[k] * 0.01 - YB);
+    this.h = h.o; this.wl = w.o; this.ids = i.b; await sinkQuays(L.base, this.h, this.ids); await loadLids(L.base, this.h); const f = new Uint16Array(this.h.length); for (let k = 0; k < f.length; k++) f[k] = THREE.DataUtils.toHalfFloat(this.h[k] * 0.01 - YB);
     const t = (this.tex = new THREE.DataTexture(f, GW, GH, THREE.RedFormat, THREE.HalfFloatType)); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; G.uHeightMap.value = t;
     // where cold air gathers in the morning: over water, and thinner over meadows and reeds (32 m cells, blurred)
     { const Q = 32, mw = Math.ceil(WX / Q), mh = Math.ceil(WZ / Q), a = new Float32Array(mw * mh), o = new Uint8Array(mw * mh); for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { let s = 0; for (let j = 4; j < Q; j += 8) for (let k = 4; k < Q; k += 8) { const v = this.ids[Math.min(WZ - 1, y * Q + j) * WX + Math.min(WX - 1, x * Q + k)]; s += v === ID.water ? 2.4 : v === ID.reed ? 1.6 : v === ID.meadow || v === ID.crop ? 0.75 : v === ID.grass ? 0.3 : 0; } a[y * mw + x] = s / 16; }
@@ -22,7 +23,10 @@ export class Heightfield {
     // coarse index of water bodies: culls the mirror pass and picks its plane
     const C = 16; for (let cz = 0; cz < GH - 1; cz += C) for (let cx = 0; cx < GW - 1; cx += C) { let s = 0, n = 0; for (let j = 0; j < C; j += 2) for (let q = 0; q < C; q += 2) { const v = this.wl[(cz + j) * GW + cx + q]; if (v !== NOWATER) { s += v; n++; } } if (n > 3) this.cells.push({ x: cx * 2 - HX + C, z: cz * 2 - HZ + C, y: (s / n) * 0.01 - YB, n }); }
   }
-  at(x: number, z: number) {
+  /** height of the street: over a tunnel that is the lid on it */
+  at(x: number, z: number) { const y = lidAt(x, z); return y === y ? y : this.floor(x, z); }
+  /** height of the ground itself, the floor where there is a tunnel */
+  floor(x: number, z: number) {
     const u = Math.max(0, Math.min(GW - 1.001, (x + HX) * 0.5)), v = Math.max(0, Math.min(GH - 1.001, (z + HZ) * 0.5)); const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * GW + i, h = this.h;
     return ((h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + GW] * (1 - a) + h[k + GW + 1] * a) * b) * 0.01 - YB;
   }
@@ -30,8 +34,8 @@ export class Heightfield {
   holes: { x: number; z: number; ux: number; uz: number; a: number; b: number; below: number }[] = [];
   addHole(x: number, z: number, ux: number, uz: number, a: number, b: number, below: number) { this.holes.push({ x, z, ux, uz, a, b, below }); if (below > 1e8) { const o = this.holes.filter((h) => h.below > 1e8); o.forEach((h, i) => { G.uHoleA.value[i].set(h.x, h.z, h.ux, h.uz); G.uHoleB.value[i].set(h.a, h.b); }); } }
   /** ground height for something whose feet are at y */
-  ground(x: number, z: number, y: number) { if (y < this.at(x, z) - DEEP) return -1e3; /* closed rooms far below the city */ for (const h of this.holes) { const dx = x - h.x, dz = z - h.z; if (Math.abs(dx) + Math.abs(dz) > 60) continue; if (Math.abs(dx * h.ux + dz * h.uz) < h.a && Math.abs(-dx * h.uz + dz * h.ux) < h.b && y < h.below) return -1e3; } return this.at(x, z); }
-  normal(x: number, z: number, o = new THREE.Vector3()) { const e = 1; return o.set(this.at(x - e, z) - this.at(x + e, z), 2 * e, this.at(x, z - e) - this.at(x, z + e)).normalize(); }
+  ground(x: number, z: number, y: number) { if (y < this.at(x, z) - DEEP) return -1e3; /* closed rooms far below the city */ for (const h of this.holes) { const dx = x - h.x, dz = z - h.z; if (Math.abs(dx) + Math.abs(dz) > 60) continue; if (Math.abs(dx * h.ux + dz * h.uz) < h.a && Math.abs(-dx * h.uz + dz * h.ux) < h.b && y < h.below) return -1e3; } const l = lidAt(x, z); return l === l && y > l - 0.6 ? l : this.floor(x, z); }
+  normal(x: number, z: number, o = new THREE.Vector3()) { const e = 1; return o.set(this.floor(x - e, z) - this.floor(x + e, z), 2 * e, this.floor(x, z - e) - this.floor(x, z + e)).normalize(); }
   id(x: number, z: number) { const i = Math.floor(x + HX), j = Math.floor(z + HZ); return i < 0 || j < 0 || i >= WX || j >= WZ ? ID.meadow : this.ids[j * WX + i]; }
   /** water surface height at this spot, or -Infinity on dry land */
   water(x: number, z: number) { const i = Math.floor((x + HX) * 0.5), j = Math.floor((z + HZ) * 0.5); let m = -Infinity; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const q = i + a, r = j + b; if (q < 0 || r < 0 || q >= GW || r >= GH) continue; const v = this.wl[r * GW + q]; if (v !== NOWATER) m = Math.max(m, v * 0.01 - YB); } return m; }

@@ -1,7 +1,7 @@
 import type { Heightfield } from './heightfield';
 
 /** One stretch of carriageway between two junctions. Lanes are counted from the left, seen from a to b. */
-export interface Edge { i: number; a: number; b: number; k: number; br: boolean; uni: boolean; nf: number; nb: number; wid: number; sp: number; P: Float32Array; D: Float32Array; L: number; mx: number; mz: number }
+export interface Edge { i: number; a: number; b: number; k: number; br: boolean; uni: boolean; nf: number; nb: number; wid: number; sp: number; P: Float32Array; D: Float32Array; L: number; mx: number; mz: number; /** runs through a tunnel (worked out when needed) */ lo?: boolean }
 export const CAR = 0, CYCLE = 1, BUS = 2, RAIL = 3, FOOT = 4;
 const C = 128;
 /** The road, cycle and railway network (OpenStreetMap, fitted to the surveyed road surface). */

@@ -72,7 +72,13 @@ vec2 xz=vWPos.xz;
 #ifdef FAR
  tN=vec3(0.,1.,0.); int lay=-1;
 #else
- vec2 e=vec2(2.,0.); tN=normalize(vec3(groundH(xz-e.xy)-groundH(xz+e.xy),4.,groundH(xz-e.yx)-groundH(xz+e.yx))); int lay=gLayer(xz);
+ vec2 e=vec2(2.,0.); 
+#ifdef LID
+ tN=vec3(0.,1.,0.);
+#else
+ tN=normalize(vec3(groundH(xz-e.xy)-groundH(xz+e.xy),4.,groundH(xz-e.yx)-groundH(xz+e.yx)));
+#endif
+ int lay=gLayer(xz);
 #endif
 vec3 ae=texture(uAerial,wUV(xz)).rgb; ae=ae*ae*vec3(.40,.41,.36); float far=lay<0?1.:smoothstep(280.,520.,camD); vec3 cA=ae; float cR=.9,cO=1.; vec2 cN=vec2(0.); vec2 faceN=vec2(0.); float paved=0.; int gK=-1;
 if(far<.995){
@@ -180,6 +186,8 @@ const VERT = /* glsl */ `
 `;
 
 export class Terrain {
+  /** the same ground on a surface of its own: streets over tunnels */
+  lid!: THREE.Material;
   mesh: THREE.InstancedMesh; shadow: THREE.InstancedMesh; far: THREE.Mesh; group = new THREE.Group();
   private lod = { value: new THREE.Vector4() };
   private m = new THREE.Matrix4(); private fr = new THREE.Frustum(); private pm = new THREE.Matrix4(); private box = new THREE.Box3();
@@ -201,9 +209,10 @@ export class Terrain {
     for (let ri = 0; ri < R.length - 1; ri++) for (let k = 0; k < Q2; k++) { const a = ri * (Q2 + 1) + k, b = a + 1, c = a + Q2 + 1, d = c + 1; fi.push(a, b, c, b, d, c); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setAttribute('normal', new THREE.Float32BufferAttribute(fp.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); fg.setIndex(fi);
     this.far = new THREE.Mesh(fg, makeMat({ name: 'terrain-far', uniforms, defines: { FAR: 1 }, params: { side: THREE.DoubleSide }, fragPars: FRAG, surface: SURF, normal: NORM })); this.far.frustumCulled = false;
+    this.lid = makeMat({ name: 'terrain-lid', uniforms, defines: { LID: 1 }, params: { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }, fragPars: FRAG, surface: SURF, normal: NORM });
     this.group.add(this.mesh, this.shadow, this.far); this.bounds();
   }
-  private bounds() { for (let l = 0; l < LEVELS; l++) { const s = S0 << l, n = WX / s, q2 = WZ / s; const a = new Float32Array(n * q2 * 2); for (let j = 0; j < q2; j++) for (let i = 0; i < n; i++) { let lo = 1e9, hi = -1e9; if (l === 0) { for (let v = 0; v <= 64; v += 8) for (let u2 = 0; u2 <= 64; u2 += 8) { const h = this.hf.at(i * s - HX + u2, j * s - HZ + v); lo = Math.min(lo, h); hi = Math.max(hi, h); } } else { const p = this.minmax[l - 1], m = n * 2; for (const [q, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = ((j * 2 + w) * m + i * 2 + q) * 2; lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k + 1]); } } a[(j * n + i) * 2] = lo; a[(j * n + i) * 2 + 1] = hi; } this.minmax[l] = a; } }
+  private bounds() { for (let l = 0; l < LEVELS; l++) { const s = S0 << l, n = WX / s, q2 = WZ / s; const a = new Float32Array(n * q2 * 2); for (let j = 0; j < q2; j++) for (let i = 0; i < n; i++) { let lo = 1e9, hi = -1e9; if (l === 0) { for (let v = 0; v <= 64; v += 8) for (let u2 = 0; u2 <= 64; u2 += 8) { const h = this.hf.floor(i * s - HX + u2, j * s - HZ + v); lo = Math.min(lo, h); hi = Math.max(hi, h); } } else { const p = this.minmax[l - 1], m = n * 2; for (const [q, w] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const k = ((j * 2 + w) * m + i * 2 + q) * 2; lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k + 1]); } } a[(j * n + i) * 2] = lo; a[(j * n + i) * 2 + 1] = hi; } this.minmax[l] = a; } }
   update(cam: THREE.PerspectiveCamera) {
     const p = cam.position; const dy = Math.max(0, p.y - Math.max(this.hf.at(p.x, p.z), 0) - 12); this.lod.value.set(p.x, p.y, p.z, dy);
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm); let n = 0, ns = 0;

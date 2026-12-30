@@ -8,6 +8,7 @@ import { facadeDepth, facadeMat, farMat } from './facade';
 import { CARCOL, furniture, P } from './props';
 import { ST } from './field';
 import { openHall } from './train';
+import { lidAt, mouthsNear } from './lids';
 import { HP, HR } from './lines';
 import { CLOTH, dress, freePlates, K, plateMesh, solidGeo } from './street';
 import { GH, GW } from './heightfield';
@@ -59,8 +60,9 @@ export class City {
   private kinds(t: Tile) { const o = new Uint8Array(HP * HP), hf = this.ph.hf; for (let j = 0; j < HP; j++) for (let i = 0; i < HP; i++) o[j * HP + i] = hf.id(t.x - HR + i * 2, t.z - HR + j * 2); return o; }
   private patch(t: Tile) { const o = new Int16Array(HP * HP), h = this.ph.hf.h, i0 = (t.x + HX) / 2 - HR / 2, j0 = (t.z + HZ) / 2 - HR / 2; for (let j = 0; j < HP; j++) for (let i = 0; i < HP; i++) o[j * HP + i] = h[Math.max(0, Math.min(GH - 1, j0 + j)) * GW + Math.max(0, Math.min(GW - 1, i0 + i))]; return o; }
   private async loadO(t: Tile) {
-    const s = tileName(t.k); if (!this.oIx.has(s)) { t.ost = 2; return; } t.ost = 1; const r = await this.ld.run({ k: 'obj', url: `world/o/${s}.bin`, x: t.x, z: t.z, yb: YB, hs: this.patch(t), gs: this.kinds(t) }, () => this.dist(t, this.camP) / 100 + 0.5);
+    const s = tileName(t.k); if (!this.oIx.has(s)) { t.ost = 2; return; } t.ost = 1; const r = await this.ld.run({ k: 'obj', url: `world/o/${s}.bin`, x: t.x, z: t.z, yb: YB, hs: this.patch(t), gs: this.kinds(t), mouths: mouthsNear(t.x, t.z, HR) }, () => this.dist(t, this.camP) / 100 + 0.5);
     const grp = new THREE.Group(); grp.position.set(t.x, 0, t.z); for (const a of [r.arch, r.deck]) if (a) { const m = new THREE.Mesh(archGeo(a, 0, 0, 0), archMat()); m.castShadow = true; (m as any).customShadow = facadeDepth(); (m as any).maxCascade = a === r.deck ? 3 : 2; m.name = 'objects'; grp.add(m); } grp.updateMatrixWorld(true); this.group.add(grp); this.shadows?.add(grp); t.objs = grp; if (r.arch) this.hedges.add(t.k, r.arch, t.x, t.z); if (r.col) this.addBVH(r.col, 'o' + t.k); if (r.hed) this.addBVH(r.hed, 'h' + t.k);
+    { const q = r.inst as Float32Array; for (let i = 0; i < q.length; i += 6) { const y = lidAt(q[i], q[i + 2]); if (q[i + 1] < y) q[i + 1] = y; } } // lamps and signs of a street over a tunnel
     const job = dress(t.k, t.x, t.z, r.inst as Float32Array, this.ph.hf); let st = job.next(); for (let t0 = performance.now(); !st.done; st = job.next()) if (performance.now() - t0 > 2) { await new Promise((q) => setTimeout(q, 0)); t0 = performance.now(); } const D = st.value, I = D.inst; if (D.solid.length) this.ph.addStatic(solidGeo(D.solid), 'd' + t.k); const pm = plateMesh(D.plates, t.x, t.z); if (pm) { grp.add(pm); pm.updateMatrixWorld(true); t.plates = pm; }
     for (const p of this.props) { const a: number[] = []; for (let o = 0; o < I.length; o += 6) { if (I[o + 4] !== p.t || (p.v && !p.v(I[o + 5]))) continue; const v = I[o + 5]; let tint = 0xffffff, sc = 1; if (p.t === P.art && statueAt(I[o], I[o + 2])) sc = 0; /* a figure of its own stands here (statues.ts) */ if (p.t === P.car) tint = CARCOL[(v * 7 + (Math.abs(I[o] * 13) | 0)) % 16]; else if (p.t === K.parasol) tint = CLOTH[v % 6]; else if (p.t === K.face) tint = v << 16; else if (p.t === K.litter) sc = 0.16 + v * 0.07; a.push(I[o], I[o + 1], I[o + 2], I[o + 3], sc, tint); } if (a.length) p.f.set(t.k, new Float32Array(a)); }
     t.ost = 3; void ST;
