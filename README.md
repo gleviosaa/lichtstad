@@ -339,6 +339,16 @@ Walk up and press `E`. Play with the mouse, a finger, or the arrow keys with `Sp
 
 `node tools/check-puzzles.mjs` plays every one of them to the end.
 
+### Moths and Night flights
+
+Open **Phone → Puzzles → Moths** to see your collection. Each of the 32 cabinets unlocks a different city moth, including cabinets in an older save. Tap an unlocked moth to bring it along outdoors, or tap again to let it rest. Progress stays in this browser’s game save.
+
+Three cabinets marked in violet offer a Night flight each day. Pick a stop in the album for directions. You can play at any hour. Start at lamp 1 and visit every lamp once, passing the numbers in order and ending on the last number. Tap a lit lamp to rewind. Hint highlights the next step or the last point where your route can still work.
+
+Night flights unlock 32 Moon variants. When a cabinet returns on another day, solve its new route to add a gold spot to each wing, up to three. The three stops change at local midnight. Every cabinet appears within 11 days and missing a day costs nothing.
+
+Run `node tools/check-flights.mjs` to check a year of routes, hints, saved progress, and repeat rewards.
+
 ## Notice boards
 
 Eight wooden notice boards carry a side quest each, and no two are played the same way: find a cat by its meow, dig where a shadow ends at two o'clock, take three postcards, follow a man without being noticed, count things in the city for a child's homework, balance six pie boxes on your head, pace out a map drawn on a napkin, race a bottle down the Dommel. Read the note with `E` and take it on, or give it up at any time. The boards are on the map as small sheets of paper and on the phone (`O`) under Puzzles, Notice boards.

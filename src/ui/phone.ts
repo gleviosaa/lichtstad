@@ -1,3 +1,4 @@
+import { mothAlbum } from './moth-album';
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { btn, card, el, Sheet } from './sheet';
@@ -98,12 +99,14 @@ export class Phone extends Sheet {
   }
   // ---- puzzles
   private puzzles() {
-    const g = this.g, E = g.enigmas, h = g.hpos, main = g.quest.list.filter((p) => !p.hidden), T: [string, string][] = [['mine', tx('Bekleyenler', 'Waiting')], ['shop', tx('Çözülenler', 'Solved')], ['note', tx('Panolar', 'Notice boards')]]; if (!['shop', 'note'].includes(this.tab)) this.tab = 'mine'; this.tabs(T, this.tab, (t) => { this.tab = t; this.body.scrollTop = 0; this.draw(); });
+    const g = this.g, E = g.enigmas, h = g.hpos, main = g.quest.list.filter((p) => !p.hidden), T: [string, string][] = [['mine', tx('Bekleyenler', 'Waiting')], ['shop', tx('Çözülenler', 'Solved')], ['wings',tx('Kelebekler','Moths')],['note', tx('Panolar', 'Boards')]]; if (!['shop', 'note','wings'].includes(this.tab)) this.tab = 'mine'; this.tabs(T, this.tab, (t) => { this.tab = t; this.body.scrollTop = 0; this.draw(); });
     const ls = el('div', 'ls'), away = (c: { x: number; z: number }) => { const d = Math.hypot(c.x - h.x, c.z - h.z); return d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'; }; ls.style.gridTemplateColumns = '1fr';
+    if(this.tab==='wings')return mothAlbum(g,this.body,()=>this.close());
     if (this.tab === 'note') { const T2 = g.tales; this.body.append(el('p', '', tx(`Yan görevler: ${T2.done.size} / ${T2.list.length}. Sokaktaki panodan notu oku ve üstlen.`, `Side quests: ${T2.done.size} / ${T2.list.length}. Read the note on the board in the street and take it on.`)), ls); if (T2.on) { const t = T2.on; ls.append(card('→ ' + L(t.name), L(t.how), () => {}, true), btn(tx('Bırak', 'Give it up'), () => { T2.stop(); this.draw(); })); } for (const s of [...T2.list].sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))) if (s.t !== T2.on) ls.append(card((T2.done.has(s.t.id) ? '✓ ' : '') + L(s.t.name), `${s.t.place} · ${away(s)}${T2.done.has(s.t.id) ? '' : ' · €' + s.t.pay}`, () => { g.route.pin = { x: s.x, z: s.z, label: L(s.t.name) }; this.close(); })); return; }
+    this.body.append(btn(tx('☾ Üç gece uçuşu · Kelebekler →','☾ Three night flights · Moths →'),()=>{this.tab='wings';this.body.scrollTop=0;this.draw();}));
     this.body.append(el('p', '', tx(`Sokaktaki dolaplar: ${E.done.size} / ${E.list.length} · Büyük bulmacalar: ${main.filter((p) => p.done).length} / ${main.length}`, `Cabinets in the streets: ${E.done.size} / ${E.list.length} · Large puzzles: ${main.filter((p) => p.done).length} / ${main.length}`)), ls);
     const far = (c: { x: number; z: number }) => Math.hypot(c.x - h.x, c.z - h.z), all = E.list.filter((c) => E.done.has(c.e.id) === (this.tab === 'shop')).sort((a, b) => far(a) - far(b));
-    for (const c of all) { const d = far(c); ls.append(card(L(c.e.name), `${c.e.place} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'} · ${'★'.repeat(c.e.stars)}${E.at[c.e.id] ? tx(' · yarım kaldı', ' · half finished') : ''}`, () => { g.route.pin = { x: c.x, z: c.z, label: L(c.e.name) }; this.close(); })); }
+    for (const c of all) { const d = far(c); ls.append(card((E.special(c.e)?"☾ ":"")+L(c.e.name), `${c.e.place} · ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'} · ${'★'.repeat(c.e.stars)}${E.at[c.e.id] ? tx(' · yarım kaldı', ' · half finished') : ''}`, () => { g.route.pin = { x: c.x, z: c.z, label: L(c.e.name) }; this.close(); })); }
     if (!all.length) ls.append(el('p', '', this.tab === 'shop' ? tx('Henüz çözülen yok. Dolaplar geceleri ışıklarından belli olur.', 'None solved yet. At night you can tell the cabinets by their light.') : tx('Hepsini çözdün.', 'You have solved them all.')));
   }
   // ---- goals of the day

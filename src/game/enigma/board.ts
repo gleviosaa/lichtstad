@@ -22,6 +22,7 @@ export abstract class Board<S extends object = any> {
   /** one line under the picture */ note() { return ''; }
   /** remember the state before a move */
   protected mark() { const j = JSON.stringify(this.s); if (this.past[this.past.length - 1] !== j) this.past.push(j); if (this.past.length > 400) this.past.shift(); }
+  get changed() { return JSON.stringify(this.s) !== this.first; }
   get canUndo() { return this.past.length > 0; }
   undo() { const j = this.past.pop(); if (j) { this.s = JSON.parse(j); this.fresh(); } }
   reset() { this.past = []; this.s = JSON.parse(this.first); this.fresh(); }

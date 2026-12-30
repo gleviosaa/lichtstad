@@ -1,3 +1,5 @@
+import { Collection, type CollectionSave } from './collection';
+import { Companion } from './companion';
 import * as THREE from 'three';
 import type { Game } from '../game';
 import { openSpot } from '../places';
@@ -9,7 +11,7 @@ import { ENIGMAS, type Enigma } from './list';
 import { L } from './board';
 import { tx } from '../../ui/text';
 
-export interface EnigmaSave { done: string[]; /** puzzles that were left half finished */ at: Record<string, object> }
+export interface EnigmaSave extends CollectionSave { done: string[]; /** puzzles that were left half finished */ at: Record<string, object> }
 export interface Cabinet { e: Enigma; x: number; y: number; z: number; yaw: number }
 const SEE = 260, UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 
@@ -45,29 +47,44 @@ export class Stands {
 
 /** The puzzle cabinets of the city: thirty-two of them, each beside a place that has something to do with what is inside. */
 export class Enigmas {
+  album=new Collection();
+  private companion=new Companion();
+  private nextDayCheck=0;
+  special(e:Enigma){return this.album.slots.includes(ENIGMAS.indexOf(e));}
+  follow(key:string){this.album.companion=key;this.on.store?.();}
+  moon(e:Enigma,day:number){
+    const first=this.album.record(e.id,day);
+    this.lamps();this.on.store?.();return first;
+  }
   list: Cabinet[] = []; done = new Set<string>(); at: Record<string, object> = {}; private stands: Stands | null = null; private halo: Halos | null = null;
   on: { open?: (e: Enigma) => void; store?: () => void } = {};
   constructor(private g: Game) {}
-  load(s?: Partial<EnigmaSave>) { this.done = new Set((Array.isArray(s?.done) ? s!.done : []).filter((id) => ENIGMAS.some((e) => e.id === id))); this.at = s?.at && typeof s.at === 'object' ? { ...s.at } : {}; }
-  save(): EnigmaSave { return { done: [...this.done], at: this.at }; }
+  load(s?: Partial<EnigmaSave>) { this.done = new Set((Array.isArray(s?.done) ? s!.done : []).filter((id) => ENIGMAS.some((e) => e.id === id))); this.at = s?.at && typeof s.at === 'object' ? { ...s.at } : {}; this.album.load(s,this.done); this.lamps(); }
+  save(): EnigmaSave { return { done: [...this.done], at: this.at, ...this.album.save() }; }
   pay(e: Enigma) { return 5 + e.stars * 5; }
   /** solved for the first time: true */
-  finish(e: Enigma) { delete this.at[e.id]; if (this.done.has(e.id)) { this.on.store?.(); return false; } this.done.add(e.id); this.g.wallet.earn(this.pay(e)); this.lamps(); this.on.store?.(); return true; }
+  finish(e: Enigma) { delete this.at[e.id]; if (this.done.has(e.id)) { this.on.store?.(); return false; } this.done.add(e.id); if(this.done.size===1&&!this.album.companion)this.album.companion=e.id; this.g.wallet.earn(this.pay(e)); this.lamps(); this.on.store?.(); return true; }
   private init() {
     const g = this.g;
     for (const e of ENIGMAS) this.list.push({ e, ...plant(g, e.x, e.z) });
     this.stands = new Stands(g, this.list, cabinet, [0.6, 1.75, 0.42], 'cabinet');
     this.halo = new Halos(this.list.length); g.scene.add(this.halo.mesh); this.list.forEach((c) => this.halo!.add(c.x + Math.sin(c.yaw) * 0.12, c.y + 1.3, c.z + Math.cos(c.yaw) * 0.12, 0.8, 0xffc46b, 0)); this.lamps();
   }
-  private lamps() { const n = G.uNight.value; this.list.forEach((c, i) => this.halo?.set(i, this.done.has(c.e.id) ? 0.05 + 0.1 * n : 0.16 + 0.42 * n)); }
+  private lamps() { const n = G.uNight.value; this.list.forEach((c, i) => this.halo?.set(i, this.special(c.e)&&!this.album.completed(c.e.id) ? .65+.3*n : this.done.has(c.e.id) ? 0.05 + 0.1 * n : 0.16 + 0.42 * n)); }
   where(e: Enigma) { return this.list.find((c) => c.e === e); }
   approach(c: Cabinet) { return new THREE.Vector3(c.x + Math.sin(c.yaw) * 1.3, c.y + 0.08, c.z + Math.cos(c.yaw) * 1.3); }
   prompt(): string | null {
     const g = this.g, P = g.player, h = g.hpos; if (g.rooms.inside || P.biking || P.driving || !P.grounded || g.scooters.riding) return null; let b: Cabinet | null = null, bd = 1.7; for (const c of this.list) { if (Math.abs(c.y - h.y) > 1.3) continue; const d = Math.hypot(c.x - h.x, c.z - h.z); if (d < bd) { bd = d; b = c; } } if (!b) return null;
-    if (g.input.enabled && g.input.hit('KeyE')) { this.on.open?.(b.e); return null; } return (this.done.has(b.e.id) ? '✓ ' : '') + tx('Bulmaca · ', 'Puzzle · ') + L(b.e.name);
+    if (g.input.enabled && g.input.hit('KeyE')) { this.on.open?.(b.e); return null; } return (this.special(b.e)?'☾ ':'') + (this.done.has(b.e.id) ? '✓ ' : '') + tx('Bulmaca · ', 'Puzzle · ') + L(b.e.name);
   }
   private n = -1;
   update() {
-    if (!this.stands) this.init(); const out = !this.g.rooms.inside; this.halo!.mesh.visible = out; this.stands!.update(out); const n = Math.round(G.uNight.value * 20); if (out && n !== this.n) { this.n = n; this.lamps(); }
+    if (!this.stands) this.init();
+    if(this.g.clock>=this.nextDayCheck){
+      this.nextDayCheck=this.g.clock+5;
+      if(this.album.refresh())this.lamps();
+    }
+    const out = !this.g.rooms.inside;
+    this.companion.update(this.g,this.album,out); this.halo!.mesh.visible = out; this.stands!.update(out); const n = Math.round(G.uNight.value * 20); if (out && n !== this.n) { this.n = n; this.lamps(); }
   }
 }

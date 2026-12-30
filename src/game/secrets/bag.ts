@@ -37,7 +37,11 @@ export function makeBag(G0: Game): Puzzle | null {
     const c = [0xff5a40, 0x5a96ff, 0xffc850, 0x58d890][i]; for (const q of [-1, 1]) k.lamp(0, 3.3, z + q * 1.0, c, 5, 2.6, { f: () => (o[i] > 0.9 ? 1 : 0) }); }
   // ---------------------------------------------------------------- levers
   const pull = (i: number) => { bits ^= TURNS[i]; pulled[i] ^= 1; G0.snd?.door(); };
-  const label = (i: number) => () => tx('Kolu çevir: ', 'Pull the lever: ') + [...SIGN].filter((_, q) => (TURNS[i] >> q) & 1).join(' ');
+  const symbols=(mask:number)=>[...SIGN].filter((_,i)=>mask&(1<<i)).join(' ');
+  const label=(i:number)=>()=>{
+    const open=symbols(TURNS[i]&~bits), shut=symbols(TURNS[i]&bits);
+    return [open&&tx('Aç ','Open ')+open,shut&&tx('Kapat ','Close ')+shut].filter(Boolean).join(' · ');
+  };
   const lever = (i: number, x: number, y: number, z: number, yaw: number) => {
     const at = (a: number, b: number, c: number): V3 => [x + Math.cos(yaw) * a + Math.sin(yaw) * c, y + b, z - Math.sin(yaw) * a + Math.cos(yaw) * c]; const mine = [0, 1, 2, 3].filter((q) => (TURNS[i] >> q) & 1);
     g.with(x, y, z, yaw, () => { deco(g, () => { g.use('metal', 0x46524f); g.box(0, 0.72, 0.05, 0.62, 0.78, 0.1, { bevel: 0.02 }); g.use('metal', 0x23282a); g.box(0, 0.8, 0.105, 0.09, 0.62, 0.02); g.use('metal', 0x46524f); g.box(0, 2.06, 0.03, 1.12, 0.42, 0.06, { bevel: 0.015 }); g.use('metal', 0x6d7478); g.strut([0.24, 1.5, 0.05], [0.24, 2.06, 0.05], 0.018, 6); }); mine.forEach((q, n) => plate(g, q, (n - (mine.length - 1) / 2) * 0.42, 1.76, 0.03, 0.3)); for (let q = 0; q < 4; q++) { const a = (q - 1.5) * 0.26; plate(g, q, a, 2.17, 0.07, 0.13); deco(g, () => { g.use('plaster', 0x2a2c2b); g.sphere(a, 2.36, 0.085, 0.042, 12); }); } });
@@ -69,6 +73,10 @@ export function makeBag(G0: Game): Puzzle | null {
   // hall 4: lost property
   for (const s of [-1, 1]) g.with(s * (W - 0.42), 0, 46.2, 0, () => { for (const y of [0.12, 0.95, 1.8]) { g.use('wood', 0x8a6e4e); g.box(0, y, 0, 0.8, 0.05, 6.2); for (let i = 0; i < 7; i++) if ((i * 3 + (s > 0 ? 1 : 0) + Math.round(y * 2)) % 5) suitcase(g, 0, y + 0.05, -2.65 + i * 0.88, Math.PI / 2 + (((i * 7) % 5) - 2) * 0.05, 0.62 + ((i * 3) % 3) * 0.05, 0.36 + ((i * 5) % 4) * 0.09, 0.5, TINT[(i * 3 + Math.round(y * 3) + (s > 0 ? 2 : 0)) % TINT.length], false); } g.boxCol(0, 0, 0, 0.8, 2.6, 6.2); deco(g, () => { g.use('metal', 0x4d6a60); for (const z of [-3.1, -1.03, 1.03, 3.1]) for (const x of [-0.38, 0.38]) g.strut([x, 0, z], [x, 2.7, z], 0.025, 4, { square: true }); }); });
   deco(g, () => { g.with(0, 3.35, N * L - 0.02, Math.PI, () => { g.use('metal', DARK); g.with(0, 0, 0, 0, () => g.cyl(0, 0, 0, 0.62, 0.62, 0.1, 40), Math.PI / 2); g.use('plaster', 0xf3efe2, 0.25); g.with(0, 0, 0.1, 0, () => g.cyl(0, 0, 0, 0.56, 0.56, 0.01, 40), Math.PI / 2); g.use('plaster', 0x161819); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; g.strut([Math.sin(a) * 0.44, Math.cos(a) * 0.44, 0.115], [Math.sin(a) * 0.53, Math.cos(a) * 0.53, 0.115], i % 3 ? 0.01 : 0.018, 4); } g.strut([0, 0, 0.12], [0.24, 0.16, 0.12], 0.018, 4); g.strut([0, 0, 0.125], [-0.1, 0.46, 0.125], 0.012, 4); }); });
+  // The chute preserves the levers. The first lantern offers a deliberate restart.
+  const resetGates=()=>{bits=0;pulled.fill(0);G0.snd?.door();};
+  k.uses.push({p:k.w(-2.7,0,5),r:1.15,on:()=>bits!==0&&!k.done,
+    label:()=>tx('Tüm kolları sıfırla','Reset all four levers'),act:resetGates});
   k.data = { get bits() { return bits; } };
   // ---------------------------------------------------------------- the way through, as somebody plays it who has understood it
   const at = (p: V3, i: number) => k.nodes.push({ p, how: 'walk', r: 0.55, until: () => { pull(i); return true; } }); const gate = (i: number) => { k.nodes.push({ p: [0, 0, Z(i + 1) - 1.1], how: 'walk', r: 0.5, until: () => o[i] > 0.97 }); k.node([0, 0, Z(i + 1) + 1.1], 'walk', { r: 0.5 }); };

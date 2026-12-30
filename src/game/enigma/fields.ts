@@ -72,7 +72,13 @@ export class Panes extends Board<{ l: number[] }> {
   get won() { const n = this.lit(); return PANES.every((v, i) => (v < 0 ? n[i] > 0 && !(this.s.l[i] === 1 && this.clash(i)) : v > 4 || this.near(i) === v)); }
   stops() { return this.g.stops; }
   down(x: number, y: number, right = false) { const i = this.g.at(x, y); if (i < 0 || PANES[i] >= 0) return; this.mark(); const v = this.s.l[i]; this.s.l[i] = right ? (v === 2 ? 0 : 2) : (v + 1) % 3; this.ping = 'tick'; }
-  note() { const n = this.lit(); return tx(`${PANES.filter((v, i) => v < 0 && !n[i]).length} pencere karanlık`, `${PANES.filter((v, i) => v < 0 && !n[i]).length} windows still dark`); }
+  note() {
+    const n=this.lit(), dark=PANES.filter((v,i)=>v<0&&!n[i]).length;
+    const clash=this.s.l.filter((v,i)=>v===1&&this.clash(i)).length;
+    const wrong=PANES.filter((v,i)=>v>=0&&v<=4&&this.near(i)!==v).length;
+    return tx(`Karanlık: ${dark} · Çakışan lambalar: ${clash} · Eksik veya fazla: ${wrong}`,
+      `Dark windows ${dark} · Conflicting lamps ${clash} · Unmatched clues ${wrong}`);
+  }
   draw(c: C2) {
     ground(c, 'night'); const g = this.g, n = this.lit(); box(c, g.ox - 16, g.oy - 16, 672, 592, 6, '#d9d4c8');
     PANES.forEach((v, i) => { const x = g.x(i), y = g.y(i); if (v < 0) { box(c, x - 36, y - 36, 72, 72, 3, n[i] ? '#ffd684' : '#1d2a3d', '#8b8779'); c.globalAlpha = 0.25; seg(c, x, y - 36, x, y + 36, 2, '#000'); seg(c, x - 36, y - 6, x + 36, y - 6, 2, '#000'); c.globalAlpha = 1; if (this.s.l[i] === 1) { const bad = this.clash(i); halo(c, x, y, 70, bad ? '#ff4030' : '#ffe9b0', 0.8); disc(c, x, y - 2, 17, bad ? '#ff6a58' : '#fffdf2', '#7a5a1e', 3); box(c, x - 8, y + 13, 16, 10, 2, '#7a7a7a'); } else if (this.s.l[i] === 2) disc(c, x, y, 5, n[i] ? '#8a6a2a' : '#7c8aa0'); } else { const k = v > 4 ? 0 : this.near(i) - v; box(c, x - 36, y - 36, 72, 72, 3, '#b9b3a4'); if (v < 5) say(c, String(v), x, y + 2, 38, k > 0 ? '#c22d20' : k === 0 ? '#2c7a46' : '#2a2822'); } });
@@ -106,6 +112,12 @@ export class Towers extends Board<{ v: number[] }> {
   private twice(i: number) { const v = this.s.v[i]; return !!v && this.s.v.some((q, j) => j !== i && q === v && (j % 5 === i % 5 || Math.floor(j / 5) === Math.floor(i / 5))); }
   private wrong(s: number, k: number) { const r = this.row(k, s); return !!SKY[s][k] && r.every(Boolean) && this.seen(r) !== SKY[s][k]; }
   get won() { return this.s.v.every((v, i) => v && !this.twice(i)) && SKY.every((a, s) => a.every((v, k) => !v || this.seen(this.row(k, s)) === v)); }
+  note(){
+    if(this.s.v.some((_,i)=>this.twice(i)))return tx('Aynı sıra veya sütunda iki eşit kule var.','Two towers in the same row or column have the same height.');
+    if(SKY.some((row,s)=>row.some((_,k)=>this.wrong(s,k))))return tx('Kırmızı sayıdan bak. Uzun kuleler kısa olanları gizler.','Look from the red clue. Taller towers hide shorter ones behind them.');
+    const n=[0,2].flatMap(s=>SKY[s].map((_,k)=>this.row(k,s))).filter(row=>row.every(Boolean)).length;
+    return tx(`${n} / 10 sıra ve sütun doğru`,`${n} / 10 rows and columns complete`);
+  }
   stops() { return this.g.stops; } private cell = 0;
   down(x: number, y: number, right = false) { const i = this.g.at(x, y); if (i < 0) return; this.mark(); this.cell = i; this.s.v[i] = (this.s.v[i] + (right ? 5 : 1)) % 6; this.ping = 'tick'; }
   move(x: number, y: number) { const i = this.g.at(x, y); if (i >= 0) this.cell = i; }
@@ -187,19 +199,20 @@ export class Boot extends Board<{ p: [number, number, number][] }> {
 // ---------------------------------------------------------------- molehills
 export const MOLES = [0, 2, 5, 19, 39, 41, 48, 51, 57, 63, 64, 65, 66, 76];
 export class Moles extends Board<{ o: number[]; f: number[]; hit: number }> {
-  g = new Grid(11, 7, 76); private t0 = 0; private p = -1; private flag = false; constructor() { super({ o: [], f: [], hit: 0 }); this.open(34); this.first2(); }
+  g = new Grid(11, 7, 76); private t0 = 0; private p = -1; private flag = false; constructor() { super({ o: [], f: [], hit: 0 }); this.g.oy=28;this.open(34); this.first2(); }
   private first2() { (this as any).first = JSON.stringify(this.s); }
   private round(i: number) { const o: number[] = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const x = (i % 11) + a, y = Math.floor(i / 11) + b; if ((a || b) && x >= 0 && y >= 0 && x < 11 && y < 7) o.push(y * 11 + x); } return o; }
   private n(i: number) { return this.round(i).filter((j) => MOLES.includes(j)).length; }
-  private open(i: number) { if (this.s.o.includes(i) || MOLES.includes(i)) return; this.s.o.push(i); if (!this.n(i)) this.round(i).forEach((j) => this.open(j)); }
+  private open(i: number) { if (this.s.o.includes(i) || this.s.f.includes(i) || MOLES.includes(i)) return; this.s.o.push(i); if (!this.n(i)) this.round(i).forEach((j) => this.open(j)); }
   get won() { return this.s.o.length === 77 - MOLES.length; }
-  stops() { return [...this.g.stops, [935, 560] as [number, number]]; }
-  down(x: number, y: number, right = false) { if (inBox(x, y, 500, 598, 420, 40)) { this.flag = !this.flag; this.ping = 'tick'; return; } const i = this.g.at(x, y - 0); if (i < 0 || this.s.o.includes(i)) return; this.p = i; this.t0 = performance.now(); if (right) { this.mk(i); this.p = -1; } }
+  stops() { return [...this.g.stops, [500, 598] as [number, number]]; }
+  down(x: number, y: number, right = false) { if (inBox(x, y, 500, 598, 420, 40)) { this.flag = !this.flag; this.ping = 'tick'; return; } const i = this.g.at(x, y); if (i < 0 || this.s.o.includes(i)) return; this.p = i; this.t0 = performance.now(); if (right) { this.mk(i); this.p = -1; } }
+  fresh(){this.p=-1;this.flag=false;}
   private mk(i: number) { this.mark(); this.s.f = this.s.f.includes(i) ? this.s.f.filter((j) => j !== i) : [...this.s.f, i]; this.ping = 'tick'; }
-  up() { const i = this.p; this.p = -1; if (i < 0) return; if (this.flag || performance.now() - this.t0 > 420) { this.mk(i); return; } if (this.s.f.includes(i)) return; if (MOLES.includes(i)) { this.s.hit++; this.s.f.push(i); this.ping = 'bad'; return; } this.mark(); this.open(i); this.ping = 'tick'; }
+  up() { const i = this.p; this.p = -1; if (i < 0) return; if (this.flag || performance.now() - this.t0 > 420) { this.mk(i); return; } if (this.s.f.includes(i)) return; if (MOLES.includes(i)) { this.mark(); this.s.hit++; this.s.f.push(i); this.ping = 'bad'; return; } this.mark(); this.open(i); this.ping = 'tick'; }
   note() { return tx(`14 köstebek, ${this.s.f.length} işaretli${this.s.hit ? ` · ${this.s.hit} köstebek uyandı` : ''}`, `14 moles, ${this.s.f.length} marked${this.s.hit ? ` · ${this.s.hit} woken` : ''}`); }
   draw(c: C2) {
-    ground(c, 'green'); const g = this.g; g.oy = 28; for (let i = 0; i < 77; i++) { const x = g.x(i), y = g.y(i), o = this.s.o.includes(i), n = this.n(i); box(c, x - 35, y - 35, 70, 70, 8, o ? '#a9855a' : (i + Math.floor(i / 11)) % 2 ? '#4f9450' : '#478a49', o ? '#8a6a45' : '#5ea65e'); if (o && n) say(c, String(n), x, y + 2, 34, ['', '#183f8c', '#1f5c2c', '#9c2318', '#5a1f7a', '#7a3a00', '#0a6a6a'][n] ?? '#222', 'center', 700); if (this.s.f.includes(i)) { seg(c, x - 8, y + 22, x - 8, y - 22, 4, '#f4efe4'); c.beginPath(); c.moveTo(x - 6, y - 23); c.lineTo(x + 20, y - 12); c.lineTo(x - 6, y - 2); c.fillStyle = '#e0463a'; c.fill(); } }
+    ground(c, 'green'); const g = this.g; for (let i = 0; i < 77; i++) { const x = g.x(i), y = g.y(i), o = this.s.o.includes(i), n = this.n(i); box(c, x - 35, y - 35, 70, 70, 8, o ? '#a9855a' : (i + Math.floor(i / 11)) % 2 ? '#4f9450' : '#478a49', o ? '#8a6a45' : '#5ea65e'); if (o && n) say(c, String(n), x, y + 2, 34, ['', '#183f8c', '#1f5c2c', '#9c2318', '#5a1f7a', '#7a3a00', '#0a6a6a'][n] ?? '#222', 'center', 700); if (this.s.f.includes(i)) { seg(c, x - 8, y + 22, x - 8, y - 22, 4, '#f4efe4'); c.beginPath(); c.moveTo(x - 6, y - 23); c.lineTo(x + 20, y - 12); c.lineTo(x - 6, y - 2); c.fillStyle = '#e0463a'; c.fill(); } }
     knob(c, this.flag ? tx('Bayrak dikiyorsun', 'Planting flags') : tx('Kazıyorsun · bayrağa geç', 'Digging · switch to flags'), 500, 598, 420, 36, this.flag);
   }
 }
