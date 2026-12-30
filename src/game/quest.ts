@@ -10,6 +10,7 @@ import { lang, tx } from '../ui/text';
 import type { Focus, Puzzle } from './kit';
 import { K, Halos } from './fx';
 import { smooth } from '../core/noise';
+import { lean } from '../render/lean';
 
 export interface QuestEvents { lantern?: (p: Puzzle, i: number) => void; enter?: (p: Puzzle) => void; leave?: (p: Puzzle) => void; chest?: (p: Puzzle) => void; prompt?: (s: string | null) => void; turn?: () => void; solved?: (p: Puzzle) => void; toast?: (s: string) => void; secret?: (p: Puzzle) => void; focus?: (f: Focus | null) => void; hours?: (h: number) => void; greet?: (s: [string, string], w: { x: number; y: number; z: number }) => void }
 /** Lanterns, chests, updrafts and progress. */
@@ -20,6 +21,10 @@ export class Quest {
   constructor(private g: Game) {}
   enterRoom(p: Puzzle) { if (p.hidden && !this.found.has(p.id)) { this.found.add(p.id); this.on.secret?.(p); } }
   *build() { const s = [...makeRiddles(this.g), ...makePuzzles(this.g), ...makeSecrets(this.g)]; this.halos = new Halos(900); this.g.scene.add(this.halos.mesh, this.outdoors); for (const b of s) { const p = b.build(); if (!p) continue; p.bonus = BONUS.includes(p.id); p.finish(this.g.scene, this.g.lampMap, this.outdoors); this.g.rooms.doors.push(...p.doors); for (const q of p.glowPts) if (this.halos.n < 880 && !p.mirror) this.halos.add(q.p.x, q.p.y, q.p.z, q.s, q.c, 0.10); this.list.push(p); yield p; } this.g.player.updraft = (p) => { let v = 0; for (const z of this.list) for (const d of z.drafts) { const r = Math.hypot(p.x - d.p.x, p.z - d.p.z); if (r < d.r && p.y > d.p.y - 1 && p.y < d.p.y + d.h) v = Math.max(v, d.v * smooth(d.r, d.r * 0.6, r)); } return v; }; }
+  /** a street course goes up while the game runs */
+  add(p: Puzzle) { p.finish(this.g.scene, this.g.lampMap, this.outdoors); lean(this.g.r, p.group); for (const l of p.lights) this.g.lampMap.patch(l.p.x, l.p.z, l.r); this.list.push(p); this.g.people.recheck(); }
+  /** and comes down again when nobody is near, so that its memory is free */
+  drop(p: Puzzle) { const g = this.g, c = new THREE.Color(); p.gone = true; for (const f of p.onDrop) f(); this.list = this.list.filter((q) => q !== p); if (this.last?.pz === p) this.last = null; if (this.active === p) { this.active = null; this.on.leave?.(p); } g.ph.dropStatic('pz-' + p.id); g.ph.dropStatic('aid-' + p.id); g.ph.movers = g.ph.movers.filter((m) => !p.movers.includes(m)); for (const l of p.lights) { g.lampMap.add(l.p.x, l.p.z, l.r, -l.i * 0.35, c.set(l.c)); g.lampMap.patch(l.p.x, l.p.z, l.r); } p.group.removeFromParent(); p.group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const k = m.material as THREE.Material; if ((k as THREE.MeshBasicMaterial).isMeshBasicMaterial) k.dispose(); }); g.people.recheck(); }
   allLit(p: Puzzle) { return p.lanterns.every((l) => l.lit); }
   light(p: Puzzle, i: number, quiet = false) { const l = p.lanterns[i]; if (l.lit) return; l.lit = true; l.flame.visible = true; l.cold.visible = false; if (!quiet) { const f = this.g.fx; f.burst(l.p.x, l.p.y + 1.9, l.p.z, 40, 0xffb45a, 4); f.ring(l.p.x, l.p.y, l.p.z, 3, 0xffb45a, 0.9, 2.5); this.on.lantern?.(p, i); } }
   respawn() { const L = this.last; if (!L) return false; const l = L.pz.lanterns[L.i]; this.g.player.teleport(l.p.clone().add(new THREE.Vector3(Math.sin(l.yaw) * 0.6, 0.25, Math.cos(l.yaw) * 0.6)), l.yaw); this.g.rig.snap(); return true; }
@@ -38,7 +43,7 @@ export class Quest {
       else if (c.p.distanceTo(h) < 2.6 && P.grounded) { if (!p.solved) prompt ??= '!' + tx('Sandık kilitli. Önce bulmacayı çöz', 'Locked. Solve the riddle first'); else if (p.free || this.allLit(p)) { prompt = tx('Sandığı aç', 'Open the chest'); if (this.g.input.hit('KeyE')) { P.interactT = 0.9; this.complete(p); prompt = null; } } else prompt = '!' + p.lanterns.filter((l) => !l.lit).length + ' ' + tx('fener hâlâ sönük', 'lanterns still dark'); }
       p.tick?.(t, dt); }
     if(!prompt&&!this.focus&&!this.talking&&!P.biking&&!P.driving&&!this.g.rooms.busy&&!this.g.trip.riding)
-      prompt=this.g.hoops.prompt()??this.g.scooters.prompt()??this.g.tables.prompt()??this.g.enigmas.prompt()??this.g.tales.prompt()??this.g.season.prompt()??this.g.sit.prompt()??this.g.cafe.prompt()??this.g.work?.prompt()??this.g.homes?.prompt()??this.g.night?.prompt()??null;
+      prompt=this.g.hoops.prompt()??this.g.scooters.prompt()??this.g.tables.prompt()??this.g.tales.prompt()??this.g.season.prompt()??this.g.sit.prompt()??this.g.cafe.prompt()??this.g.work?.prompt()??this.g.homes?.prompt()??this.g.night?.prompt()??null;
     const near0 = () => { const w = this.g.people.nearest(1.5); return !!w && w.mode === 'npc'; };
     if (!prompt && !this.focus && !P.biking && !P.driving && !this.g.rooms.busy) for (const d of this.g.rooms.doors) if (d.inside === !!inn && d.p.distanceTo(h) < d.r) { const lb = d.label(); if (!lb) continue; prompt = lb; if (lb[0] !== '!' && this.g.input.enabled && this.g.input.hit('KeyE')) { prompt = null; this.g.rooms.through(d); } break; }
     if (!inn && !prompt && !this.focus && !this.talking) { const b = this.g.touch.shot; if (b) { prompt = b; if (this.g.input.enabled && this.g.input.hit('KeyE')) this.g.touch.shoot(); } }

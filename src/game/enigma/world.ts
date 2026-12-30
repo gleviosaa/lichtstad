@@ -1,31 +1,18 @@
 import { PuzzleProgress } from './progress';
 import { Companion } from './companion';
+import { touchMode } from '../../core/touch-mode';
 import * as THREE from 'three';
 import type { Game } from '../game';
 import { openSpot } from '../places';
-import { Halos } from '../fx';
 import { archMat, Geo } from '../../world/geo';
 import { ID } from '../../world/heightfield';
-import { G } from '../../render/globals';
-import { ENIGMAS, type Enigma } from './list';
-import { L } from './board';
-import { tx } from '../../ui/text';
+import type { Enigma } from './list';
+import { dayNumber } from './flight';
+import { raise, stops, type Stop } from '../courses';
+import type { Puzzle } from '../kit';
 
 export type { EnigmaSave } from './progress';
-export interface Cabinet { e: Enigma; x: number; y: number; z: number; yaw: number }
 const SEE = 260, UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
-
-/** a little wooden house on a post with a glass door and a lamp inside, like the ones people swap books from */
-function cabinet(g: Geo) {
-  g.solid = false; g.sleek = true;
-  g.use('metal', 0x2c3236); g.cyl(0, 0, 0, 0.17, 0.2, 0.03, 24); g.cyl(0, 0.03, 0, 0.045, 0.045, 0.82, 16);
-  g.use('wood', 0x2f5f63); g.box(0, 0.85, 0, 0.62, 0.05, 0.4, { bevel: 0.008 }); g.box(0, 0.9, -0.17, 0.56, 0.62, 0.03); for (const s of [-1, 1]) g.box(s * 0.275, 0.9, 0, 0.03, 0.62, 0.36, { bevel: 0.006 }); g.box(0, 1.5, 0, 0.62, 0.035, 0.42, { bevel: 0.006 });
-  for (const s of [-1, 1]) g.with(s * 0.185, 1.655, 0, 0, () => g.box(0, -0.0125, 0, 0.45, 0.025, 0.52, { bevel: 0.006 }), 0, -s * 0.62); g.use('wood', 0x244a4d); g.box(0, 1.53, 0, 0.34, 0.12, 0.36); g.box(0, 1.53, 0, 0.16, 0.22, 0.36);
-  // the door frame, what lies inside, and the light on it
-  g.use('wood', 0xe8dcc0); g.box(-0.235, 0.92, 0.18, 0.04, 0.57, 0.02); g.box(0.235, 0.92, 0.18, 0.04, 0.57, 0.02); g.box(0, 0.92, 0.18, 0.43, 0.04, 0.02); g.box(0, 1.45, 0.18, 0.43, 0.04, 0.02); g.use('metal', 0xc9a35c); g.box(0.235, 1.17, 0.2, 0.014, 0.07, 0.02);
-  g.use('wood', 0xb98a4b); g.box(0, 1.17, -0.02, 0.51, 0.018, 0.28); const K = [0xb5533c, 0xd9ab4a, 0x3f6f8f, 0x5c8f55, 0xefe4cb, 0x7c5a86]; for (let i = 0; i < 9; i++) { g.use('plaster', K[(i * 5) % 6]); g.box(-0.2 + i * 0.043, 1.188, -0.04, 0.034, 0.17 + ((i * 7) % 4) * 0.016, 0.14); } for (let i = 0; i < 3; i++) { g.use('plaster', K[(i * 2 + 1) % 6]); g.box(-0.1 + i * 0.012, 0.9 + i * 0.045, 0, 0.26, 0.042, 0.2); }
-  g.use('plaster', 0xffd9a0, 200); g.box(0, 1.462, 0.02, 0.36, 0.014, 0.05);
-}
 
 /** where a thing on a post can stand: open ground, its front towards the most room */
 export function plant(g: Game, X: number, Z: number) {
@@ -45,36 +32,41 @@ export class Stands {
   }
 }
 
-/** The puzzle cabinets of the city: thirty-two of them, each beside a place that has something to do with what is inside. */
+/** a course is put up when the player comes this near, and taken down when they are that far */
+const UP_AT = touchMode ? 200 : 320, DOWN_AT = UP_AT * 1.6;
+/** The street courses: thirty-two of them, each beside a place that gave it its idea. Nothing of them exists until somebody comes near. */
 export class Enigmas extends PuzzleProgress {
   private companion = new Companion();
   private nextDayCheck = 0;
-  list: Cabinet[] = [];
-  private stands: Stands | null = null;
-  private halo: Halos | null = null;
+  private wait = 0;
+  private known: Stop[] | null = null;
   constructor(private g: Game) { super(amount => g.wallet.earn(amount)); }
-  protected changed() { this.lamps(); }
-  private init() {
-    const g = this.g;
-    for (const e of ENIGMAS) this.list.push({ e, ...plant(g, e.x, e.z) });
-    this.stands = new Stands(g, this.list, cabinet, [0.6, 1.75, 0.42], 'cabinet');
-    this.halo = new Halos(this.list.length); g.scene.add(this.halo.mesh); this.list.forEach((c) => this.halo!.add(c.x + Math.sin(c.yaw) * 0.12, c.y + 1.3, c.z + Math.cos(c.yaw) * 0.12, 0.8, 0xffc46b, 0)); this.lamps();
-  }
-  private lamps() { const n = G.uNight.value; this.list.forEach((c, i) => this.halo?.set(i, this.special(c.e)&&!this.album.completed(c.e.id) ? .65+.3*n : this.done.has(c.e.id) ? 0.05 + 0.1 * n : 0.16 + 0.42 * n)); }
+  get list() { return (this.known ??= stops(this.g)); }
+  protected changed() {}
   where(e: Enigma) { return this.list.find((c) => c.e === e); }
-  approach(c: Cabinet) { return new THREE.Vector3(c.x + Math.sin(c.yaw) * 1.3, c.y + 0.08, c.z + Math.cos(c.yaw) * 1.3); }
-  prompt(): string | null {
-    const g = this.g, P = g.player, h = g.hpos; if (g.rooms.inside || P.biking || P.driving || !P.grounded || g.scooters.riding) return null; let b: Cabinet | null = null, bd = 1.7; for (const c of this.list) { if (Math.abs(c.y - h.y) > 1.3) continue; const d = Math.hypot(c.x - h.x, c.z - h.z); if (d < bd) { bd = d; b = c; } } if (!b) return null;
-    if (g.input.enabled && g.input.hit('KeyE')) { this.on.open?.(b.e); return null; } return (this.special(b.e)?'☾ ':'') + (this.done.has(b.e.id) ? '✓ ' : '') + tx('Bulmaca · ', 'Puzzle · ') + L(b.e.name);
+  /** where to walk to: the first lamp, once the course stands */
+  door(c: Stop) { const l = c.p?.lanterns[0].p; return { x: l?.x ?? c.x, z: l?.z ?? c.z }; }
+  place(e: Enigma) { return this.where(e)?.c.place ?? e.place; }
+  private stop(p: Puzzle) { return this.list.find((c) => c.p === p)!; }
+  /** its lamps are dark again today */
+  night(p: Puzzle) { const e = this.stop(p)?.e; return !!e && this.climbed.has(e.id) && this.special(e) && !this.album.completed(e.id); }
+  /** a lamp was lit: remember it */
+  lamp(p: Puzzle) { this.at[p.id] = { lit: p.lanterns.flatMap((l, i) => (l.lit ? [i] : [])), day: dayNumber() }; this.on.store?.(); }
+  /** the chest of a course */
+  opened(p: Puzzle) { const c = this.stop(p), e = c.e, moon = this.special(e) && !this.album.completed(e.id), first = this.climb(e, c.c.stars); if (moon) this.moon(e, dayNumber()); return { moon, pay: first ? 5 + c.c.stars * 5 : 0 }; }
+  /** puts one up now */
+  raise(c: Stop) {
+    if (c.p) return c.p; const q = this.g.quest, p = raise(this.g, c); q.add(p); const again = this.night(p);
+    if (this.climbed.has(c.e.id) && !again) q.complete(p, true); else { const s = this.at[p.id] as { lit?: number[]; day?: number } | undefined; if (s && (!again || s.day === dayNumber())) for (const i of s.lit ?? []) if (p.lanterns[i]) q.light(p, i, true); }
+    return p;
   }
-  private n = -1;
+  drop(c: Stop) { if (c.p) { this.g.quest.drop(c.p); c.p = null; } }
   update() {
-    if (!this.stands) this.init();
-    if(this.g.clock>=this.nextDayCheck){
-      this.nextDayCheck=this.g.clock+5;
-      if(this.album.refresh())this.lamps();
-    }
-    const out = !this.g.rooms.inside;
-    this.companion.update(this.g,this.album,out); this.halo!.mesh.visible = out; this.stands!.update(out); const n = Math.round(G.uNight.value * 20); if (out && n !== this.n) { this.n = n; this.lamps(); }
+    const g = this.g, t = g.clock, out = !g.rooms.inside;
+    if (t >= this.nextDayCheck) { this.nextDayCheck = t + 5; if (this.album.refresh()) for (const c of this.list) if (c.p && this.special(c.e) && g.quest.active !== c.p) this.drop(c); }
+    this.companion.update(g, this.album, out); if (!out || t < this.wait) return; this.wait = t + 0.4;
+    const h = g.hpos; let near: Stop | null = null, nd = UP_AT;
+    for (const c of this.list) { const d = Math.hypot(c.x - h.x, c.z - h.z); if (c.p) { if (d > DOWN_AT) this.drop(c); } else if (d < nd) { nd = d; near = c; } }
+    if (near) this.raise(near); // one at a time, so that no frame carries two
   }
 }

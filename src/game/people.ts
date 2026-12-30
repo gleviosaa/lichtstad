@@ -62,6 +62,8 @@ export class People {
 
   // ---- where people may stand ------------------------------------------------
   /** puzzles, their steps, chests and doors: nobody stops there */
+  /** a course was put up or taken down */
+  recheck() { this.keep = null; }
   taboo(x: number, z: number, add = 0) { if (!this.keep) { const K: { x: number; z: number; r: number }[] = (this.keep = []); for (const p of this.g.quest.list) { if (p.room) continue; for (const l of p.lanterns) K.push({ x: l.p.x, z: l.p.z, r: 3.2 }); for (const n of p.nodes) if (n.p) { const q = p.w(...(n.p as [number, number, number])); K.push({ x: q.x, z: q.z, r: 2.4 }); } if (p.chest) K.push({ x: p.chest.p.x, z: p.chest.p.z, r: 3.4 }); } for (const d of this.g.rooms.doors) if (!d.inside) K.push({ x: d.p.x, z: d.p.z, r: 3.4 }); K.push(...keepClear()); } for (const k of this.g.season.keep) if (Math.hypot(k.x - x, k.z - z) < k.r + Math.min(add, 0.4)) return true; for (const n of this.npc) if (Math.hypot(n.x - x, n.z - z) < 4.5 + add) return true; /* room round the people of the story */ for (const k of this.keep) if (Math.abs(k.x - x) < k.r + add && Math.abs(k.z - z) < k.r + add && Math.hypot(k.x - x, k.z - z) < k.r + add) return true; return false; }
   private open(x: number, z: number) { const v = this.g.hf.id(x, z); return v === ID.plaza || v === ID.tiles; }
   free(x: number, z: number, r = 0.45) { const y = this.g.hf.at(x, z); return !this.g.ph.overlaps(V.set(x, y + 0.25, z), r, 1.5) && !this.g.ph.raycast(new THREE.Vector3(x, y + 1.9, z), UP, 2, { movers: false }); }

@@ -20,5 +20,5 @@ export const LEVEL_NAMES: Record<Level, [string, string]> = { easy: ['Rahat', 'R
 /** the values in force; read them, do not keep them */
 export const EASE: Ease & { level: Level } = { level: 'normal', ...LEVELS.normal };
 const on = new Set<() => void>();
-export const onLevel = (f: () => void) => { on.add(f); };
+export const onLevel = (f: () => void) => { on.add(f); return () => { on.delete(f); }; };
 export function setLevel(l: Level) { Object.assign(EASE, LEVELS[l] ?? LEVELS.normal, { level: LEVELS[l] ? l : 'normal' }); for (const f of on) f(); }

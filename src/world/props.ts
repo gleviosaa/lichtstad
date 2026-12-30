@@ -80,6 +80,8 @@ export class LampMap {
     const X = P[k], Y = P[k + 1], Z = P[k + 2], v = P[k + 3], r = [6.5, 12, 9][v]; this.add(X, Z, r, -[0.55, 0.62, 0.60][v], v === 1 ? new THREE.Color(0.92, 0.86, 0.72) : new THREE.Color(1.0, 0.70, 0.40)); P[k + 1] = -9999; at.clearUpdateRanges(); at.addUpdateRange(k, 4); at.needsUpdate = true;
     const o = this.tex.image.data as Uint8Array, R = Math.ceil((r * 2) / lampStep) + 1, cx = Math.round((X + HX) / lampStep - 0.5), cy = Math.round((Z + HZ) / lampStep - 0.5); for (let y = Math.max(0, cy - R); y <= Math.min(LH - 1, cy + R); y++) for (let q = Math.max(0, cx - R); q <= Math.min(LW - 1, cx + R); q++) { const i = y * LW + q; for (let c = 0; c < 3; c++) o[i * 4 + c] = Math.min(255, Math.sqrt(Math.max(0, this.buf[i * 3 + c])) * 160); } this.tex.needsUpdate = true; return new THREE.Vector3(X, Y, Z);
   }
+  /** the part of the picture round one new lamp */
+  patch(x: number, z: number, r: number) { const o = this.tex.image.data as Uint8Array, R = Math.ceil((r * 2) / lampStep) + 1, cx = Math.round((x + HX) / lampStep - 0.5), cy = Math.round((z + HZ) / lampStep - 0.5); for (let y = Math.max(0, cy - R); y <= Math.min(LH - 1, cy + R); y++) for (let q = Math.max(0, cx - R); q <= Math.min(LW - 1, cx + R); q++) { const i = y * LW + q; for (let c = 0; c < 3; c++) o[i * 4 + c] = Math.min(255, Math.sqrt(Math.max(0, this.buf[i * 3 + c])) * 160); } this.tex.needsUpdate = true; }
   bake() { const o = this.tex.image.data as Uint8Array; for (let i = 0; i < LW * LH; i++) for (let c = 0; c < 3; c++) o[i * 4 + c] = Math.min(255, Math.sqrt(this.buf[i * 3 + c]) * 160); this.tex.needsUpdate = true; }
 }
 void L_DETAIL;

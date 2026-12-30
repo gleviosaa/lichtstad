@@ -30,4 +30,4 @@ export const t = (k: string) => D[k]?.[lang === 'tr' ? 0 : 1] ?? k;
 /** hidden places have no landmark name of their own */
 const PLACE_TR: Record<string, string> = { 'Under the Lichttoren': 'Lichttoren’in altı', 'Behind the Klokgebouw': 'Klokgebouw’un arkası', 'Under the Dommel': 'Dommel’in altı', 'Under the station': 'İstasyonun altı', 'Eindhoven Centraal': 'Eindhoven Centraal', 'Strijp-S': 'Strijp-S' };
 export const placeText = (s: string) => (lang === 'tr' ? PLACE_TR[s] ?? s : s);
-export const puzzleText = (p: { id: string; title: string; hint: string }): [string, string] => (lang === 'tr' && PZ[p.id] ? [PZ[p.id][0], byHand(PZ[p.id][1])] : [p.title, byHand(p.hint)]);
+export const puzzleText = (p: { id: string; title: string; hint: string; say?: { name: [string, string]; hint: [string, string] } | null }): [string, string] => (p.say ? [tx(...p.say.name), byHand(tx(...p.say.hint))] : lang === 'tr' && PZ[p.id] ? [PZ[p.id][0], byHand(PZ[p.id][1])] : [p.title, byHand(p.hint)]);

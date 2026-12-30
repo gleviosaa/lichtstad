@@ -39,5 +39,5 @@ export function layBoards(p: Puzzle, ph: Physics, own: Chunk | null) {
     });
     if (count) { const o = new THREE.Mesh(Geo.mk(g.arch), archMat()); o.name = `boards-${lv}`; o.castShadow = true; (o as any).maxCascade = 1; o.matrixAutoUpdate = false; p.group.add(o); sets[lv] = { o, c: g.colliderGeometry() }; } p.boards[lv] = count;
   }
-  const tag = 'aid-' + p.id, set = () => { ph.dropStatic(tag); for (const lv of ['easy', 'normal'] as const) { const q = sets[lv]; if (!q) continue; const on = EASE.level === lv; q.o.visible = on; if (on) ph.addStatic(q.c, tag); } }; onLevel(set); set();
+  const tag = 'aid-' + p.id, set = () => { if (p.gone) return; ph.dropStatic(tag); for (const lv of ['easy', 'normal'] as const) { const q = sets[lv]; if (!q) continue; const on = EASE.level === lv; q.o.visible = on; if (on) ph.addStatic(q.c, tag); } }; p.onDrop.push(onLevel(set)); set();
 }

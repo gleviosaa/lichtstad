@@ -211,7 +211,8 @@ Test sürümü kısayolları:
 - **`tools/perf.mjs`**: hazır ayarların gerçek kare sürelerini ölçer, örneğin `node tools/perf.mjs low,high plein 6 1600 900`.
 - **`tools/check-courses.mjs`**: tırmanışları her seviyede kendi kendine oynayan deneme oyuncusu, örneğin `node tools/check-courses.mjs klok,mill easy,normal,hard`.
 - **`tools/check-story.mjs`**: hikâye sırasını, eşyaları, kaydı ve iki sonu gerçek sayfada denetler; bulmacaları çözmez, çözülmüş sayar. `PORT=5180 END=all node tools/check-story.mjs`
-- **`tools/check-puzzles.mjs`**: sokaktaki dolapların 32 bulmacasını oyuncunun dokunuşlarıyla sonuna kadar oynar; çözülemeyen ya da birden çok cevabı olan mantık bulmacası varsa hata verir. `node tools/check-puzzles.mjs`
+- **`tools/check-street.mjs`**: 32 sokak parkurunu bulundukları yere kurup normal tuşlarla sandığa kadar oynar, örneğin `node tools/check-street.mjs rush,ice easy,normal,hard`.
+- **`tools/check-puzzles.mjs`**: telefonlar için harita sayfasındaki 32 bulmacayı oyuncunun dokunuşlarıyla sonuna kadar oynar; çözülemeyen ya da birden çok cevabı olan mantık bulmacası varsa hata verir. `node tools/check-puzzles.mjs`
 - **`tools/check-work.mjs`**: cüzdanı ve vardiyaları tarayıcısız dener: eski kayıt bir kez taşınır, hiçbir ödül iki kez ödenmez, her sipariş bitirilebilir. `node tools/check-work.mjs`
 - **`tools/check-roads.mjs`**: trafiğin kullandığı bütün şeritleri oyuncunun arabası boyutunda sürer; takılan, düşen ya da trafikten farklı yükseklikte kalan yerleri listeler. Geliştirme sunucusu açık olmalı. Bütün şehir iki yarıya bölünüp yan yana çalıştırılabilir: `SHARD=0/2 OUT=/tmp/a PARTS=40 node tools/check-roads.mjs` ve `SHARD=1/2 OUT=/tmp/b PARTS=40 node tools/check-roads.mjs`
 
@@ -329,25 +330,23 @@ This is a small trusted-group preview. A room code is not an account or access c
 
 ## Street life and outfits
 
-Open **J → Wardrobe** to check your balance and change owned coats. At HEMA and De Bijenkorf talk to the clerk for fittings. Earn in-game euros from tape recovery, deliveries, wildlife encounters, circuits, and main quest milestones. Approach benches, sculpture, bike racks, cabinets or streetlights on foot and press **E** when prompted.
+Open **J → Wardrobe** to check your balance and change owned coats. At HEMA and De Bijenkorf talk to the clerk for fittings. Earn in-game euros from tape recovery, deliveries, wildlife encounters, circuits, and main quest milestones. Approach benches, sculpture, bike racks, service boxes or streetlights on foot and press **E** when prompted.
 
-## Puzzle cabinets
+## Street courses
 
-Thirty-two small wooden cabinets stand beside real places in the city, each with a different kind of puzzle inside: a jammed bus yard at Neckerspoel, a skyline at De Regent, a shunting yard, a robot to program at the TU/e, a sculpture with two shadows, a drum machine at the Effenaar. Together with the large puzzles in the city itself that makes 55. The people on the notes are made up, the places are real.
+Thirty-two street courses stand beside real places in the city. Each is played with the character: light the first lamp, climb, and open the chest at the top. No two work the same way: hop over the roofs of buses that keep changing bays, cross on lids lifted by steam, run along a match that burns behind you, lean to steer a robot, ride a merry-go-round to its roof, catch platforms that only a moving spotlight shows. Together with the large puzzles that makes 55.
 
-Walk up and press `E`. Play with the mouse, a finger, or the arrow keys with `Space` and `Enter`; `Z` takes a move back, `Esc` closes. A puzzle you leave half finished waits as you left it. The phone (`O`) lists them under Puzzles and shows the way, and the turquoise pieces on the map are the ones still waiting. The first time you solve one earns a few euros.
+The keys are the usual ones: walk, `Space` to jump and grab a ledge, `Q` for the rope of light, `E` for valves, crates and the chest, `R` to go back to the last lamp. Touch works the same with the buttons on the screen. The phone (`O`) lists the courses under Puzzles and shows the way, and the turquoise pieces on the map are the ones still waiting. The first time you open a chest earns a few euros. Lit lamps are remembered.
 
-`node tools/check-puzzles.mjs` plays every one of them to the end.
+A course is built when you come within 320 metres (200 on a phone) and taken down again when you are far away, so the city needs no more memory for them. They live in `src/game/courses/`. `node tools/check-street.mjs all normal` climbs every one of them with the ordinary controls; a second argument picks the levels.
+
+The light map page (`?mode=map`) for phones that cannot open the 3D city keeps its own 32 panel puzzles. `node tools/check-puzzles.mjs` plays those, and `node tools/check-flights.mjs` checks its Night flight routes.
 
 ### Moths and Night flights
 
-Open **Phone → Puzzles → Moths** to see your collection. Each of the 32 cabinets unlocks a different city moth, including cabinets in an older save. Tap an unlocked moth to bring it along outdoors, or tap again to let it rest. Progress stays in this browser’s game save.
+Open **Phone → Puzzles → Moths** to see your collection. Each of the 32 street courses unlocks a different city moth. Moths from an older save stay yours. Tap an unlocked moth to bring it along outdoors, or tap again to let it rest. Progress stays in this browser’s game save.
 
-Three cabinets marked in violet offer a Night flight each day. Pick a stop in the album for directions. You can play at any hour. Start at lamp 1 and visit every lamp once, passing the numbers in order and ending on the last number. Tap a lit lamp to rewind. Hint highlights the next step or the last point where your route can still work.
-
-Night flights unlock 32 Moon variants. When a cabinet returns on another day, solve its new route to add a gold spot to each wing, up to three. The three stops change at local midnight. Every cabinet appears within 11 days and missing a day costs nothing.
-
-Run `node tools/check-flights.mjs` to check a year of routes, hints, saved progress, and repeat rewards.
+Every day three courses go dark again and are marked in violet. Pick one in the album for directions, light its lamps and climb to the chest once more, at any hour. That unlocks 32 Moon variants. When a course comes round on another day, finish it again to add a gold spot to each wing, up to three. The three change at local midnight. Every course appears within 11 days and missing a day costs nothing.
 
 ## Notice boards
 
@@ -379,7 +378,5 @@ Start **Multiplayer-Lichtstad.command** on a Mac with the dependencies installed
 - Tap **Use** for the action shown, **Jump** again in midair to glide, or **Bike** to ride. In cars the stick steers and accelerates. Hold **Brake** to stop.
 - Tap the map icon to search for shops or set a route. Drag the map or pinch to zoom. Tap or drag puzzle controls and hold for reverse actions.
 - For multiplayer, set distinct nicknames and the same room code under **Character & friends**. Tap **… → Meet at square** to regroup. Saves stay in the current browser and address.
-
-Phones load the same 3D city with smaller textures, simpler characters and trees, and fewer streamed streets. Finished buildings and puzzles leave main memory once the graphics card has them (`src/render/lean.ts`), because Safari closes a page that uses too much. If the page is closed while loading, the next load starts by itself with a still lighter city (`?lite=1`). `?mode=map` opens the flat puzzle map without 3D.
 
 The browser check in `tools/check-multiplayer.mjs` joins a desktop player and a touch player, checks simultaneous movement and camera input, jumping, the map and journal, and rotates the phone layout to portrait. It uses simulated pointer events and does not measure phone hardware performance.

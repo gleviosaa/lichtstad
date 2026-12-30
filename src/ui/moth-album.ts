@@ -9,21 +9,21 @@ export function mothAlbum(g:Game, body:HTMLElement, close:()=>void){
   A.refresh();
   const pin=(i:number)=>{
     const c=E.where(ENIGMAS[i]);
-    if(c){g.route.pin={x:c.x,z:c.z,label:'☾ '+c.e.place};close();}
+    if(c){g.route.pin={...E.door(c),label:'☾ '+E.place(c.e)};close();}
   };
   const daily=el('div','ls');
   daily.style.gridTemplateColumns='1fr';
   body.append(el('b','',tx('☾ Bu gece Eindhoven','☾ Tonight in Eindhoven')),
-    el('p','',tx('Her gün üç yeni rota. Bir yer seç, dolapta Gece uçuşu’nu aç. Gündüz de oynanır.','Three routes change at local midnight. Pick a stop and open Night flight at the cabinet. Play any time of day.')),daily);
+    el('p','',tx('Her gün üç parkurun fenerleri yeniden söner. Birini seç, fenerleri yakıp sandığa kadar tırman. Gündüz de oynanır.','Every day the lamps of three courses go dark again. Pick one, light them and climb to the chest. Play any time of day.')),daily);
   A.slots.forEach((i,n)=>{
-    const e=ENIGMAS[i],c=E.where(e),m=A.completed(e.id),started=A.routes[e.id];
+    const e=ENIGMAS[i],c=E.where(e),m=A.completed(e.id),started=E.at['c-'+e.id];
     const distance=c?' · '+Math.round(Math.hypot(c.x-g.hpos.x,c.z-g.hpos.z))+' m':'';
-    const b=card((m?'✓ ':'')+e.place+distance,'★'.repeat(n+1)+' · '+mothName(i)+(started?tx(' · Devam',' · Resume'):''),()=>pin(i));
+    const b=card((m?'✓ ':'')+E.place(e)+distance,'★'.repeat(n+1)+' · '+mothName(i)+(started?tx(' · Devam',' · Resume'):''),()=>pin(i));
     b.classList.add('moonStop');daily.append(b);
   });
-  body.append(el('p','',tx('Bir rota tekrar geldiğinde kelebeğinin kanatlarına altın benekler ekle. Her yeni uçuşta bir tane, en fazla üç.','When a stop returns, fly again to add a gold spot to each wing. Earn up to three per moth.')));
+  body.append(el('p','',tx('Bir parkur başka bir gece yeniden geldiğinde bitir, kelebeğinin kanatlarına birer altın benek eklenir. En fazla üç.','When a course comes round again on another night, finish it to add a gold spot to each wing. Up to three per moth.')));
   const tabs=el('div','forms'),grid=el('div','specimens');
-  body.append(tabs,el('p','',tx('Bir dolap çöz, bir kelebek bul. Sana eşlik etmesi için seç, bırakmak için tekrar dokun.','Each cabinet hides a moth. Tap a collected moth to bring it along. Tap again to let it rest.')),grid);
+  body.append(tabs,el('p','',tx('Bir parkur bitir, bir kelebek bul. Sana eşlik etmesi için seç, bırakmak için tekrar dokun.','Each street course hides a moth. Tap a collected moth to bring it along. Tap again to let it rest.')),grid);
   function show(moon:boolean){
     tabs.replaceChildren(btn(tx('Şehir','City')+' '+E.done.size+'/'+ENIGMAS.length,()=>show(false),moon?'bt':'bt go'),
       btn(tx('☾ Ay','☾ Moon')+' '+A.moon.size+'/'+ENIGMAS.length,()=>show(true),moon?'bt go':'bt'));
@@ -36,8 +36,8 @@ export function mothAlbum(g:Game, body:HTMLElement, close:()=>void){
       const pic=portrait(i,moon,count);
       if(!owned)pic.className='unknown';
       const active=!moon||E.special(e);
-      const label=owned?mothName(i)+(moon?' · '+count:''):e.place;
-      const sub=owned?(selected?tx('✓ Yanında','✓ Following'):e.place):active?tx('Yol tarifi →','Get directions →'):tx('Başka bir gece','Another night');
+      const label=owned?mothName(i)+(moon?' · '+count:''):E.place(e);
+      const sub=owned?(selected?tx('✓ Yanında','✓ Following'):E.place(e)):active?tx('Yol tarifi →','Get directions →'):tx('Başka bir gece','Another night');
       const b=card(label,sub,()=>{
         if(!owned){pin(i);return;}
         E.follow(selected?'':key);
