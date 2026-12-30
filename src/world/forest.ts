@@ -11,12 +11,13 @@ const B = 512, POOL = 12, FAR = REACH[3];
 const h = (i: number) => { const t = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return t - Math.floor(t); };
 /** packed trees: x, y, z, yaw, scale, tint, kind, girth, lean x, lean z */
 export const TS = 10;
-const VERGE = new Set<number>([ID.grass, ID.shrub, ID.flower, ID.tiles]), RIM = Array.from({ length: 16 }, (_, i) => [Math.cos(i * 0.3927), Math.sin(i * 0.3927)]);
-/** The survey knows the middle of a crown, not the trunk: where that lies in the middle of a roadway, the tree stands on the nearest verge or pavement. */
+const VERGE = new Set<number>([ID.grass, ID.shrub, ID.flower, ID.tiles, ID.forest, ID.meadow, ID.heath, ID.dirt]), RIM = Array.from({ length: 16 }, (_, i) => [Math.cos(i * 0.3927), Math.sin(i * 0.3927)]);
+/** The survey knows the middle of a crown, not the trunk: where that lies in the middle of a roadway or cycle path, the tree stands on the nearest verge or pavement. */
 function kerb(hf: Heightfield, x: number, z: number): [number, number] {
   const road = (a: number, b: number, bay = true) => { const id = hf.id(a, b); return id === ID.asphalt || id === ID.klinker || (bay && id === ID.parking); };
-  if (!road(x, z, false) || !RIM.every(([i, j], n) => n % 2 || road(x + i * 1.4, z + j * 1.4))) return [x, z];
-  for (let r = 1.8; r < 5.5; r += 0.4) for (const [i, j] of RIM) if (VERGE.has(hf.id(x + i * r, z + j * r)) && VERGE.has(hf.id(x + i * (r + 0.7), z + j * (r + 0.7)))) return [x + i * (r + 0.5), z + j * (r + 0.5)];
+  const cyc = (a: number, b: number) => { const id = hf.id(a, b); return id === ID.cycle || id === ID.cycletile; }, lane = cyc(x, z) && RIM.every(([i, j], n) => n % 2 || cyc(x + i * 0.4, z + j * 0.4));
+  if (!lane && (!road(x, z, false) || !RIM.every(([i, j], n) => n % 2 || road(x + i * 1.4, z + j * 1.4)))) return [x, z];
+  for (let r = lane ? 0.6 : 1.8; r < 5.5; r += 0.4) for (const [i, j] of RIM) if (VERGE.has(hf.id(x + i * r, z + j * r)) && VERGE.has(hf.id(x + i * (r + 0.7), z + j * (r + 0.7)))) return [x + i * (r + 0.5), z + j * (r + 0.5)];
   return [x, z];
 }
 const HARD = new Set<number>([ID.asphalt, ID.klinker, ID.cycle, ID.cycletile, ID.tiles, ID.plaza, ID.parking, ID.concrete]);
