@@ -47,8 +47,8 @@ export class Path {
   private lay(end: number, begin = 0) { const o: number[] = []; this.way(this.e, this.dir, this.lane, begin, end, o); for (let i = 0; i < o.length; i += 2) this.add(o[i], o[i + 1], this.deck(this.e, o[i], o[i + 1])); }
   /** does this road run through a tunnel, below a street that lies on it? */
   private below(e: Edge, deep = 1): boolean {
-    if (e.lo !== undefined) return e.lo; const hf = this.g.hf; let lid = false, was = NaN, wy = NaN; const say = (v: boolean) => (e.lo = v);
-    for (let i = 0; i + 3 < e.P.length; i += 2) { const dx = e.P[i + 2] - e.P[i], dz = e.P[i + 3] - e.P[i + 1], n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 1.5)); for (let k = 0; k <= n; k++) { const x = e.P[i] + (dx * k) / n, z = e.P[i + 1] + (dz * k) / n, l = lidAt(x, z), f = hf.floor(x, z); lid ||= l === l; if (l === l && was !== was && wy === wy) return say(wy < l - 1.5); if (l !== l && was === was) return say(f < was - 1.5); was = l; wy = f; } }
+    if (e.lo !== undefined) return e.lo; if (e.br) return (e.lo = false); const hf = this.g.hf; let lid = false, was = NaN, wy = NaN; const say = (v: boolean) => (e.lo = v);
+    for (let i = 0; i + 3 < e.P.length; i += 2) { const dx = e.P[i + 2] - e.P[i], dz = e.P[i + 3] - e.P[i + 1], n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 1.5)); for (let k = 0; k <= n; k++) { const x = e.P[i] + (dx * k) / n, z = e.P[i + 1] + (dz * k) / n, l = lidAt(x, z, true), f = hf.floor(x, z); lid ||= l === l; if (l === l && was !== was && wy === wy) return say(wy < l - 1.5); if (l !== l && was === was) return say(f < was - 1.5); was = l; wy = f; } }
     if (!deep) return false; return say(lid && [e.a, e.b].some((n) => this.r.at[n].some((q) => q !== e && this.below(q, deep - 1)))); // all of it under the street: like the road it goes on into
   }
   private deck(e: Edge, x: number, z: number) { if (this.below(e)) return -1; if (e.br) return 1; for (const n of [e.a, e.b]) if (Math.hypot(this.r.nx[n * 3] - x, this.r.nx[n * 3 + 1] - z) < 9 && this.r.at[n].some((q) => q.br && q.k !== RAIL)) return 2; return 0; }

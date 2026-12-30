@@ -4,7 +4,7 @@ import { Geo } from './geo';
 
 /** Streets on top of tunnels, from tools/geo/lids.mjs. v, t: triangles of the street; w: walls of the tunnel (x, z, foot, top at both ends);
  * o: edges of the street over the mouths of the tunnel. */
-interface Lid { v: number[]; t: number[]; w: number[][]; o: number[][]; /** a thin plate at the end of a bridge, no tunnel */ plate?: number }
+interface Lid { v: number[]; t: number[]; w: number[][]; o: number[][]; /** 1: a thin plate at the end of a bridge, no tunnel; 2: paving on sunken ground */ plate?: number }
 let lids: Lid[] = [];
 const Q = 64, NX = Math.ceil(WX / Q), CELL = 4, BEAM = 0.85, any = new Uint8Array(NX * Math.ceil(WZ / Q)), grid = new Map<number, [Lid, number][]>();
 const key = (x: number, z: number) => Math.floor((z + HZ) / CELL) * 8192 + Math.floor((x + HX) / CELL);
@@ -13,16 +13,21 @@ const key = (x: number, z: number) => Math.floor((z + HZ) / CELL) * 8192 + Math.
 export async function loadLids(base: string, h: Int16Array) {
   let d: { low: number[]; lids: Lid[] }; try { d = await (await fetch(base + 'world/lids.json')).json(); } catch { return; } // the streets sag there without it
   for (let i = 0; i < d.low.length; i += 2) h[d.low[i]] = d.low[i + 1]; lids = d.lids;
-  for (const l of lids) for (let t = 0; t < l.t.length; t += 3) {
+  lids.forEach(file);
+}
+function file(l: Lid) {
+  for (let t = 0; t < l.t.length; t += 3) {
     const xs = [0, 1, 2].map((k) => l.v[l.t[t + k] * 3]), zs = [0, 1, 2].map((k) => l.v[l.t[t + k] * 3 + 2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
     for (let z = Math.floor(z0 / CELL) * CELL; z <= z1; z += CELL) for (let x = Math.floor(x0 / CELL) * CELL; x <= x1; x += CELL) { const k = key(x, z), c = grid.get(k); c ? c.push([l, t]) : grid.set(k, [[l, t]]); any[Math.floor((z + HZ) / Q) * NX + Math.floor((x + HX) / Q)] = 1; }
   }
 }
-/** height of the street over a tunnel, NaN where there is none */
-export function lidAt(x: number, z: number) {
+/** paving that lies over sunken ground elsewhere: people and lamps stand on it */
+export function pave(v: number[], t: number[]) { file({ v, t, w: [], o: [], plate: 2 }); }
+/** height of the street over a tunnel, NaN where there is none; `deep`: leave out paving, below which no way runs */
+export function lidAt(x: number, z: number, deep = false) {
   const a = Math.floor((x + HX) / Q), b = Math.floor((z + HZ) / Q); if (a < 0 || a >= NX || !any[b * NX + a]) return NaN;
   for (const [l, t] of grid.get(key(x, z)) ?? []) {
-    const v = l.v, i = l.t[t] * 3, j = l.t[t + 1] * 3, k = l.t[t + 2] * 3, e = v[j] - v[i], f = v[j + 2] - v[i + 2], g = v[k] - v[i], h = v[k + 2] - v[i + 2], d = e * h - g * f; if (Math.abs(d) < 1e-6) continue;
+    if (deep && l.plate === 2) continue; const v = l.v, i = l.t[t] * 3, j = l.t[t + 1] * 3, k = l.t[t + 2] * 3, e = v[j] - v[i], f = v[j + 2] - v[i + 2], g = v[k] - v[i], h = v[k + 2] - v[i + 2], d = e * h - g * f; if (Math.abs(d) < 1e-6) continue;
     const p = ((x - v[i]) * h - (z - v[i + 2]) * g) / d, q = (e * (z - v[i + 2]) - f * (x - v[i])) / d; if (p > -0.001 && q > -0.001 && p + q < 1.001) return v[i + 1] + p * (v[j + 1] - v[i + 1]) + q * (v[k + 1] - v[i + 1]);
   }
   return NaN;

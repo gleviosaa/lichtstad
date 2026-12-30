@@ -24,7 +24,7 @@ export class Heightfield {
     const C = 16; for (let cz = 0; cz < GH - 1; cz += C) for (let cx = 0; cx < GW - 1; cx += C) { let s = 0, n = 0; for (let j = 0; j < C; j += 2) for (let q = 0; q < C; q += 2) { const v = this.wl[(cz + j) * GW + cx + q]; if (v !== NOWATER) { s += v; n++; } } if (n > 3) this.cells.push({ x: cx * 2 - HX + C, z: cz * 2 - HZ + C, y: (s / n) * 0.01 - YB, n }); }
   }
   /** height of the street: over a tunnel that is the lid on it */
-  at(x: number, z: number) { const y = lidAt(x, z); return y === y ? y : this.floor(x, z); }
+  at(x: number, z: number) { const y = lidAt(x, z), f = this.floor(x, z); return y > f ? y : f; }
   /** height of the ground itself, the floor where there is a tunnel */
   floor(x: number, z: number) {
     const u = Math.max(0, Math.min(GW - 1.001, (x + HX) * 0.5)), v = Math.max(0, Math.min(GH - 1.001, (z + HZ) * 0.5)); const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * GW + i, h = this.h;
@@ -34,7 +34,7 @@ export class Heightfield {
   holes: { x: number; z: number; ux: number; uz: number; a: number; b: number; below: number }[] = [];
   addHole(x: number, z: number, ux: number, uz: number, a: number, b: number, below: number) { this.holes.push({ x, z, ux, uz, a, b, below }); if (below > 1e8) { const o = this.holes.filter((h) => h.below > 1e8); o.forEach((h, i) => { G.uHoleA.value[i].set(h.x, h.z, h.ux, h.uz); G.uHoleB.value[i].set(h.a, h.b); }); } }
   /** ground height for something whose feet are at y */
-  ground(x: number, z: number, y: number) { if (y < this.at(x, z) - DEEP) return -1e3; /* closed rooms far below the city */ for (const h of this.holes) { const dx = x - h.x, dz = z - h.z; if (Math.abs(dx) + Math.abs(dz) > 60) continue; if (Math.abs(dx * h.ux + dz * h.uz) < h.a && Math.abs(-dx * h.uz + dz * h.ux) < h.b && y < h.below) return -1e3; } const l = lidAt(x, z); return l === l && y > l - 0.6 ? l : this.floor(x, z); }
+  ground(x: number, z: number, y: number) { if (y < this.at(x, z) - DEEP) return -1e3; /* closed rooms far below the city */ for (const h of this.holes) { const dx = x - h.x, dz = z - h.z; if (Math.abs(dx) + Math.abs(dz) > 60) continue; if (Math.abs(dx * h.ux + dz * h.uz) < h.a && Math.abs(-dx * h.uz + dz * h.ux) < h.b && y < h.below) return -1e3; } const l = lidAt(x, z); const f = this.floor(x, z); return l > f && y > l - 0.6 ? l : f; }
   normal(x: number, z: number, o = new THREE.Vector3()) { const e = 1; return o.set(this.floor(x - e, z) - this.floor(x + e, z), 2 * e, this.floor(x, z - e) - this.floor(x, z + e)).normalize(); }
   id(x: number, z: number) { const i = Math.floor(x + HX), j = Math.floor(z + HZ); return i < 0 || j < 0 || i >= WX || j >= WZ ? ID.meadow : this.ids[j * WX + i]; }
   /** water surface height at this spot, or -Infinity on dry land */

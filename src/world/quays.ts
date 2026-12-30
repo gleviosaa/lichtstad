@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Geo } from './geo';
+import { pave } from './lids';
 import type { TexName } from '../render/textures';
 
 /** What tools/geo/quays.mjs found: ground points that sink behind a wall or in a yard (index, height), square metres that are heaps of gravel, and the walls; a corner is
@@ -11,6 +12,7 @@ export async function sinkQuays(base: string, h: Int16Array, ids: Uint8Array) {
   try { data = await (await fetch(base + 'world/quays.json')).json(); } catch { data = null; } // the ground is only less tidy without it
   if (!data) return; for (const k of data.piles) ids[k] = 8;
   for (let i = 0; i < data.low.length; i += 2) h[data.low[i]] = data.low[i + 1];
+  for (const { p } of data.runs) { const v: number[] = [], t: number[] = []; for (let i = 0; i < p.length; i += 6) { v.push(p[i], p[i + 5] + 0.02, p[i + 1], p[i] + p[i + 2] * WIDE, p[i + 5] + 0.02, p[i + 1] + p[i + 3] * WIDE); if (i) { const k = i / 3; t.push(k - 2, k - 1, k, k - 1, k + 1, k); } } pave(v, t); }
 }
 const PAVING: Record<number, [TexName, number]> = { 1: ['asphalt', 0xffffff], 2: ['klinker', 0xffffff], 3: ['asphalt', 0xffb496], 4: ['slabs', 0xe68c78], 5: ['slabs', 0xe2e5ea], 6: ['slabs', 0xd6dbe2], 7: ['klinker', 0xdcd7d7], 20: ['concrete', 0xb9b6ad] };
 const WIDE = 4.4;
