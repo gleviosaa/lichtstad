@@ -46,6 +46,12 @@ function place(m) {
     } else if (v.k === 'sit') {
       if (!num(v.h, 1.5)) return null;
       ride = { k: 'sit', h: v.h };
+    } else if (v.k === 'bus') {
+      if (!int(v.u, 1, 2e9) || !int(v.l, 0, 500) || !int(v.m, 0, 1) || !num(v.s, 60000) || !num(v.v, 40) || !num(v.d, 1) || !int(v.x, 0, 300) || !int(v.b, 0, 1)) return null;
+      ride = { k: 'bus', u: v.u, l: v.l, m: v.m, s: v.s, v: v.v, d: v.d, x: v.x, b: v.b };
+    } else if (v.k === 'rail') {
+      if (!int(v.u, 1, 2e9) || !Array.isArray(v.w) || !v.w.length || v.w.length > 260 || !v.w.every((q) => int(q, -1e6, 1e6) && q) || !Array.isArray(v.m) || !v.m.length || v.m.length > 6 || !v.m.every((q) => int(q, 0, 3)) || !num(v.r, 1) || !num(v.s, 60000) || !num(v.v, 60) || !num(v.d, 1) || !int(v.q, -1, 1) || !int(v.f, 0, 2) || !int(v.x, 0, 20) || !int(v.c, 0, 5)) return null;
+      ride = { k: 'rail', u: v.u, w: v.w, m: v.m, r: v.r, s: v.s, v: v.v, d: v.d, q: v.q, f: v.f, x: v.x, c: v.c };
     } else return null;
   }
   return { p: m.p, a: m.a, i: m.i, v: ride };

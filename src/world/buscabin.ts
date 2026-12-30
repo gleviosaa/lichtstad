@@ -8,10 +8,11 @@ const X = 1.205, F = 0.34, C = 2.72, STEP = 0.16, PITCH = 0.8;
 export const half = (k: number, z: number) => (k === 1 ? 0.62 : z < -3 ? 0.56 : 0.64);
 const blocked = (k: number, z: number, sd: number) => sd > 0 && Math.min(...DOORS[k].map((d) => Math.abs(z - d) - 0.64)) < 0.38;
 /** a free window seat on the left, looking out of the middle of a window */
-export function freeSeat(rnd: number, k: number) {
+/** the i-th best window seat that nobody sits in */
+export function freeSeat(rnd: number, k: number, i = 0) {
   const r = 0.001 + rnd * 0.998, o: { x: number; y: number; z: number; v: number }[] = [];
   const st = BUS_STEP[k]; for (let c = -4; c <= 6; c++) for (const sd of [-1, 1]) { const z = (c + 0.5) * PITCH; if (z < 2.45 - BUS_L[k] / 2 || z > BUS_L[k] / 2 - 0.5 || blocked(k, z, sd) || taken(c, sd, 1, 0, r, 0.42)) continue; const p = Math.abs((((z - 0.35) / 1.55 + 0.31) % 1 + 1) % 1 - 0.5); o.push({ x: sd * 1.0, y: F + (z > st ? STEP : 0) + 1.2, z, v: p + (sd < 0 ? 0.25 : 0) + (z > st ? 0.1 : 0) }); }
-  return o.sort((a, b) => b.v - a.v)[0] ?? { x: -1.0, y: F + 1.2, z: 1.2, v: 0 };
+  return o.sort((a, b) => b.v - a.v)[Math.min(i, o.length - 1)] ?? { x: -1.0, y: F + 1.2, z: 1.2, v: 0 };
 }
 const BLUE = 0x23395f, HEAD = 0x9c2430, GREY = 0xc9cccb, DARK = 0x23272a, POLE = 0xe0781a;
 function shell(k: number) {

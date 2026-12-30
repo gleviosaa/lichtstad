@@ -49,8 +49,8 @@ export class BusNet {
   sign(a: Agent, ref: string, to: string) { const T = this.g.traffic, i = (a.data.sign = this.slot(ref + '|' + to, ref + to, T)); a.rnd = (i + 0.15 + 0.7 * hash(a.id, 5)) / BUS_SIGNS; }
 
   /** puts a trip on the street s metres along its line; null when there is no room */
-  place(T: Traffic, l: Line, n: number, s: number, free = false): Agent | null {
-    const k0 = this.index(l, Math.max(0, s - 24)), [e, d] = l.way[k0], a = T.bus(e, d, l.way.slice(k0 + 1), !long(l, n), fast(l)); a.s = Math.max(1, s - l.C[k0]); while (!a.path.end && a.path.len < a.s + 70) a.path.extend(T.rnd); a.s = Math.min(a.s, a.path.len - 2);
+  place(T: Traffic, l: Line, n: number, s: number, free = false, solo = !long(l, n)): Agent | null {
+    const k0 = this.index(l, Math.max(0, s - 24)), [e, d] = l.way[k0], a = T.bus(e, d, l.way.slice(k0 + 1), solo, fast(l)); a.s = Math.max(1, s - l.C[k0]); while (!a.path.end && a.path.len < a.s + 70) a.path.extend(T.rnd); a.s = Math.min(a.s, a.path.len - 2);
     a.path.at(a.s, a.p); if (!free && T.list.some((b) => b.p.distanceToSquared(a.p) < (a.len / 2 + b.len / 2 + 14) ** 2)) return null;
     let next = l.halts.findIndex((h) => h.s > s - 3); if (next < 0) next = l.halts.length; const run: Run = { line: l, n, next, off: l.C[k0], scan: 0, over: next >= l.halts.length }; a.data.run = run; this.sign(a, l.ref, l.to); T.list.push(a); return a;
   }
@@ -67,7 +67,7 @@ export class BusNet {
 
   /** driving from stop to stop: the speed that the next stop allows */
   halt(T: Traffic, a: Agent, dt: number, decel: number): number {
-    const D = a.data, P: Path = a.path, r: Run = D.run, l = r.line; D.door ||= 0;
+    if (a.data.lead) return 99; const D = a.data, P: Path = a.path, r: Run = D.run, l = r.line; D.door ||= 0;
     if (D.dw !== undefined) {
       const o = D.door; D.dw -= dt; D.door = clamp(D.door + (D.dw > 0 ? dt / 1.4 : -dt / 1.6), 0, 1); if (!o && D.door > 0) T.say('doors', a.p, 0.7, 45); if (o === 1 && D.door < 1) T.say('doors', a.p, 0.8, 45);
       if (D.dw < -2.4) { D.dw = undefined; D.door = 0; D.req = false; if (D.halt) r.off = l.halts[r.next].s - D.halt.s; D.halt = null; r.next++; if (r.next >= l.halts.length) { r.over = true; if (!(l.cut & 2)) this.sign(a, '', tx('Geen dienst', 'Geen dienst')); } } return 0;

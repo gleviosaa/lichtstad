@@ -4,6 +4,7 @@ import {clothes} from './wardrobe';
 import type {Hero,HeroState} from './hero';
 import type {Game} from './game';
 import {tx} from '../ui/text';
+import {Share} from './share';
 import {gesture} from './signs';
 import {ANIMS,dyeScarf,face,Friend,LIGHTS,type Look,type Place,type Ride} from './friend';
 
@@ -18,9 +19,9 @@ export class Friends {
   /** the player's own id in the room */ me='';
   /** names of those the player does not want to hear from, while the game is open */ readonly muted=new Set<string>();
   on:{say?:(f:Friend,s:string)=>void;/** something about the room, for the chat */info?:(s:string)=>void}={};
-  private hat=false;private look={...defaults};private room='';private wire=new Wire();private next=0;private last='';private sent=0;private dressed='';
+  private hat=false;private look={...defaults};private room='';private wire=new Wire();/** buses and trains with friends in them */ readonly share:Share;private shared=false;private next=0;private last='';private sent=0;private dressed='';
   private status=document.createElement('small');private scarfIndex=0;private errorUntil=0;private badge=document.createElement('span');
-  constructor(private g:Game){
+  constructor(private g:Game){this.share=new Share(g);
     const css=document.createElement('style');css.textContent=CSS;document.head.append(css);
     this.badge.className='room-badge';document.body.append(this.badge);
     try{const a=JSON.parse(localStorage.getItem('lichtstad.look')||'null');if(a){this.look={...defaults,...a};this.dress();}}catch{}
@@ -43,8 +44,8 @@ export class Friends {
   hatted(on:boolean){this.hat=on;this.dress();}
   private dress(){face(this.g.hero,{...this.look,hair:this.look.hair||(this.hat?1:0)});}
   private mine():Look{const {hair,dye,eyes}=this.look,g=this.g;return{hair,dye,eyes,coat:g.night.wardrobe.wearing,scarf:this.scarfIndex,wear:g.outfit.ids,title:g.work.title??''};}
-  /** the room the player is in; a home belongs to somebody, and what drives here on its own does not drive for others */
-  get inside(){const r=this.g.rooms.cur?.id??'';if(!r&&this.g.trip.riding&&!this.g.trip.lift.who)return 'bus';return r.startsWith('home-')?r+'@'+(this.g.homes.visit?.of??this.me):r;}
+  /** the room the player is in; a home belongs to somebody */
+  get inside(){const r=this.g.rooms.cur?.id??'';return r.startsWith('home-')?r+'@'+(this.g.homes.visit?.of??this.me):r;}
   /** the car somebody drives */
   rigOf(id:string){return id===this.me?this.g.drive.rig:this.peers.get(id)?.car?.rig??null;}
   private place():Place{
@@ -53,6 +54,7 @@ export class Friends {
       const R=D.rig,o=R.root.position,q=R.root.quaternion,l=Math.min(2,R.head)+(R.braking?LIGHTS.brake:0)+(R.reversing?LIGHTS.reverse:0)+(R.blink<0?LIGHTS.left:R.blink>0?LIGHTS.right:0);
       v={k:'car',c:R.kind,t:R.car.tint,r:r3(R.car.rnd%1),q:[o.x,o.y,o.z,q.x,q.y,q.z,q.w].map(r3),s:r3(D.steer),v:r3(D.driving?D.v:0),l};
     }else if(g.trip.lift.who)v={k:'lift',o:g.trip.lift.who.id,s:g.trip.lift.n};
+    else if(g.trip.riding)v=this.share.mine();
     else if(P.biking)v={k:'bike',s:g.bike.style.id,c:g.bike.paint};
     else if(g.sit.on)v={k:'sit',h:r3(g.sit.height)};
     return{p:[p.x,p.y,p.z,P.yaw%(2*Math.PI),Math.min(90,P.speed())].map(r3),a:g.signs.dancing?ANIMS.indexOf('dance'):Math.max(0,ANIMS.indexOf(P.anim)),i:this.inside,v};
@@ -94,7 +96,7 @@ export class Friends {
     const l=JSON.stringify(this.mine());if(l!==this.dressed&&this.send({t:'look',look:this.mine()}))this.dressed=l;
   }
   /** before the traffic moves */
-  step(dt:number){for(const f of this.peers.values())f.step(dt);}
+  step(dt:number){for(const f of this.peers.values())f.step(dt);if(this.peers.size||this.shared){this.shared=this.peers.size>0;this.share.step();}}
   update(s:HeroState){
     const on=(this.room||performance.now()<this.errorUntil)&&this.g.input.enabled?'block':'none';if(this.badge.style.display!==on)this.badge.style.display=on;
     if(this.badge.textContent!==this.status.textContent)this.badge.textContent=this.status.textContent;

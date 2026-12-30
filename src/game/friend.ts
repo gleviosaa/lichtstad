@@ -15,7 +15,9 @@ export type Ride =
   | { k: 'car'; /** kind */ c: number; /** paint */ t: number; /** its small differences and plate */ r: number; /** place and rotation */ q: number[]; /** steering */ s: number; /** speed */ v: number; /** lamps, see LIGHTS */ l: number }
   | { k: 'bike'; s: string; c: number }
   | { k: 'lift'; /** whose car */ o: string; s: number }
-  | { k: 'sit'; h: number };
+  | { k: 'sit'; h: number }
+  | { k: 'bus'; /** its number for everybody in the room */ u: number; /** line */ l: number; /** 1: without a trailer */ m: number; /** metres along the line */ s: number; v: number; /** doors */ d: number; /** next stop */ x: number; /** somebody pressed the button */ b: number }
+  | { k: 'rail'; u: number; /** the tracks it follows */ w: number[]; /** coaches */ m: number[]; r: number; s: number; v: number; d: number; /** side of the doors */ q: number; /** 0 on its way, 1 doors open, 2 doors closing */ f: number; /** stops still to come */ x: number; /** coach */ c: number };
 /** where somebody is: p = x y z, direction, speed; a = index into ANIMS; i = the room they are in */
 export interface Place { p: number[]; a: number; i: string; v: Ride | null }
 export interface Card { id: string; name: string; look: Look; at: Place }
@@ -82,7 +84,7 @@ export class Friend {
   hero = new Hero(); ready = false; label = document.createElement('span'); private words = document.createElement('i'); private title = document.createElement('span'); private until = 0;
   /** where they are drawn */ pos = new THREE.Vector3(); yaw = 0; speed = 0; /** on the screen and in the same room */ near = false;
   /** the car they drive, or left standing */ car: { rig: Rig; a: Agent } | null = null;
-  private news: Sample[] = []; private bike: Bike | null = null; private clothes: Clothes; private hat = false; private dressed = ''; private vel = new THREE.Vector3(); private yawRate = 0; private roll = 0; private gone = false;
+  private news: Sample[] = []; private bike: Bike | null = null; private clothes: Clothes; private hat = false; private dressed = ''; private vel = new THREE.Vector3(); private yawRate = 0; private roll = 0; private gone = false; private bench = new THREE.Vector3();
 
   constructor(private g: Game, c: Card) {
     this.id = c.id; this.name = c.name; this.look = c.look; this.at = c.at;
@@ -184,7 +186,8 @@ export class Friend {
     if (!this.ready) return;
     if (!this.dressed) this.dress(this.look);
     const h = this.hero, g = this.g, v = this.at.v, room = this.at.i === g.friends.inside;
-    const on = (this.near = shown && room && g.hpos.distanceTo(this.pos) < SEE);
+    const bench = v?.k === 'bus' || v?.k === 'rail' ? g.friends.share.seat(this, this.bench) : null;
+    const on = (this.near = shown && room && (!!bench || (v?.k !== 'bus' && v?.k !== 'rail')) && g.hpos.distanceTo(this.pos) < SEE);
     h.root.visible = h.scarf.mesh.visible = on;
     this.label.style.display = 'none';
     if (this.until && performance.now() > this.until) { this.until = 0; this.say(''); this.until = 0; }
@@ -197,6 +200,9 @@ export class Friend {
       h.root.position.copy(rig.root.position);
       h.seat = seated(rig, v!.k === 'lift' ? v!.s : 0, yaw);
       anim = 'drive';
+      h.scarf.mesh.visible = false;
+    } else if (bench) {
+      h.root.position.copy(this.bench); yaw = bench.yaw; h.seat = bench.seat; anim = 'drive';
       h.scarf.mesh.visible = false;
     } else {
       h.root.position.copy(this.pos);

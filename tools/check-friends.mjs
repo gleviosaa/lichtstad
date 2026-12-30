@@ -54,6 +54,11 @@ a.send({ t: 'at', ...at, v: { ...car, extra: 'x' } });
 assert.deepEqual((await b.next((m) => m.t === 'at')).l[0][1].v, car);
 b.send({ t: 'at', ...at, v: { k: 'lift', o: a.id, s: 1 } });
 assert.equal((await a.next((m) => m.t === 'at')).l[0][1].v.o, a.id);
+// in a bus and in a train
+const bus = { k: 'bus', u: 77, l: 3, m: 1, s: 812.4, v: 9.1, d: 0, x: 4, b: 0 }, rail = { k: 'rail', u: 78, w: [12, -13], m: [2, 3, 2], r: 0.4, s: 640.2, v: 0, d: 1, q: -1, f: 1, x: 2, c: 1 };
+for (const v of [bus, rail]) { a.send({ t: 'at', ...at, v }); assert.deepEqual((await b.next((m) => m.t === 'at')).l[0][1].v, v); }
+for (const v of [{ ...bus, l: 1.5 }, { ...rail, w: [0] }, { ...rail, m: [9] }]) a.send({ t: 'at', ...at, v });
+await b.silent((m) => m.t === 'at');
 a.send({ t: 'look', look: { ...look, coat: 7, title: 'barista:2' } });
 assert.equal((await b.next((m) => m.t === 'look')).look.title, 'barista:2');
 

@@ -16,7 +16,8 @@ export class Trip {
   on: { toast?: (s: string) => void; /** arrive at once */ skip?: (p: THREE.Vector3, yaw: number, name: string) => void; end?: () => void } = {};
   bus: BusRide; /** in a friend's car */ lift: Lift;
   constructor(private g: Game) { const o = { pos: this.pos, view: () => this.view, toast: (s: string) => this.on.toast?.(s) }; this.bus = new BusRide(g, o); this.lift = new Lift(g, o); }
-  get riding() { return !!this.t || !!this.bus.a || !!this.lift.who; } get speed() { return this.t?.v ?? this.bus.a?.v ?? this.lift.speed; } get train() { return this.t; }
+  get riding() { return !!this.t || !!this.bus.a || !!this.lift.who; } get speed() { return this.t?.v ?? this.bus.a?.v ?? this.lift.speed; } get train() { return this.t; } get coach() { return this.c; }
+  /** where a coach stands, the last one turned round */ coachOf(t: Train, c: number) { return this.frame(t, c, this.m2) ? this.m2 : null; } private m2 = new THREE.Matrix4();
   /** Enter jumps to the next stop */ get skips() { return !!this.t || !!this.bus.a; }
   private get rail() { return this.g.traffic.rail; }
   /** the next station of a train, after the one it stands at */
@@ -32,7 +33,7 @@ export class Trip {
   /** E: in or out */
   use() { const g = this.g; if (this.lift.who || (!this.t && !this.bus.a && !this.cand && this.lift.ready)) return this.lift.use(); if (this.bus.a || (!this.t && !this.cand)) return this.bus.use(); if (this.t) { g.rooms.fade(() => this.leave()); return true; } const q = this.cand; if (!q || g.rooms.busy) return false; q.t.dwell = Math.max(q.t.dwell, 4); g.rooms.fade(() => this.board(q.t, q.c)); return true; }
   private board(t: Train, c: number) {
-    const g = this.g, P = g.player; if (P.biking) P.mount(false); this.t = t; this.c = c; this.from = t.stops[0]?.halt.name ?? ''; this.said = 0; t.dwell = Math.min(t.dwell, 5); P.driving = true; P.vel.set(0, 0, 0); const R = rowsOf(t.kinds[c]); this.row = R[0] ?? 0; this.sd = -(c === t.kinds.length - 1 ? -t.side : t.side); this.h = t.h; g.rig.dist = 8; this.rides++; this.look(); this.follow();
+    const g = this.g, P = g.player; if (P.biking) P.mount(false); this.t = t; this.c = c; this.from = t.stops[0]?.halt.name ?? ''; this.said = 0; t.dwell = g.friends.share.wait(P.pos, 30) ? 14 : Math.min(t.dwell, 5); P.driving = true; P.vel.set(0, 0, 0); const R = rowsOf(t.kinds[c]); this.row = R[0] ?? 0; this.sd = -(c === t.kinds.length - 1 ? -t.side : t.side); this.h = t.h; g.rig.dist = 8; this.rides++; this.look(); this.follow();
     this.on.toast?.(byHand(tx('C ile dışarıdan bak, Enter ile yolu atla', 'C looks from outside, Enter skips the ride')));
   }
   /** turn the eyes: out of the window and a little ahead, or from behind the train */
