@@ -351,6 +351,16 @@ Open the phone (`O`), Taxi, and choose a place, your home or any point on the ma
 
 Three small goals every day, in the phone (`O`) under Today: finish a shift, photograph today's subject, go somewhere new. Each pays €10, all three together another €15. There is no streak: a day you skip costs nothing.
 
+## Events of the year
+
+The calendar of your own computer opens an event. The first one is **New Year on the Markt**, from 20 December to 3 January: a tree with lights, stalls, strings of lamps and a clock that counts down. Choose **Try it now** under **Events of the year** in the menu (`Esc`) to see it on any other day, or put it away there.
+
+- **Gifts.** Twelve wrapped boxes lie in the streets around the square. A line on the screen says how far the nearest one is, and it can be heard when you are close. Each is worth €3, all twelve €25 more and a crate of fireworks that you can light whenever you like.
+- **Midnight.** Press `E` at the clock for the last twenty seconds of the year and a minute of fireworks. On 31 December it starts by itself at the real midnight, unless you are busy with a puzzle, a job or a conversation.
+- An oliebol or a hot chocolate costs €2.
+
+The stalls and the tree are imagined, not a copy of a real market. More events go in `FEASTS` in `src/game/season.ts`.
+
 ## Playing on a phone
 
 Start **Multiplayer-Lichtstad.command** on a Mac with the dependencies installed, or run `npm run build` and `npm run coop`. Keep the host awake on the same trusted Wi-Fi. Open the **Network** URL in a WebGL2-capable phone browser. Landscape gives the widest view. Touch controls appear automatically, and adding `?touch=1` forces them on. Use `?touch=0` for keyboard controls. Phone mode starts at a lower texture resolution, with a 30 fps target and low graphics by default.

@@ -31,6 +31,12 @@ function leafCol(S: Spec, q: number, o: number[]) {
 export class Forest {
   group = new THREE.Group(); set: TreeSet; total = 0; count = 0; pits: TreePits;
   private tiles: Float32Array[] = []; private blocks: THREE.Mesh[] = []; private im: THREE.InstancedMesh[][][] = []; private caps = [POOL, 90, 220, 700]; private pool: { m: THREE.Mesh; mat: ReturnType<typeof nearLeafMat>; k: number }[] = []; private lp = new THREE.Vector3(1e9, 0, 0); private lf = new THREE.Vector3(); private dirty = true; private season = 2; private uKC = { value: [] as THREE.Vector3[] };
+  private guest: Float32Array | null = null; private guestFar: THREE.Mesh | null = null; private one!: (T: Float32Array) => THREE.Mesh;
+  /** a young spruce that stands somewhere for a while: x, y, z, turn, size. Drawn like every other tree, near and far */
+  feast(p: [number, number, number, number, number] | null) {
+    if (this.guestFar) { this.group.remove(this.guestFar); this.guestFar.geometry.dispose(); this.blocks.splice(this.blocks.indexOf(this.guestFar), 1); this.guestFar = null; } this.guest = null; this.dirty = true; if (!p) return;
+    const K = this.set.kinds, kd = K.findIndex((k) => k.S.sp === 'pine' && k.S.h < 9); /* two of them in one place, one turned: a Christmas tree is denser than one in a wood */ this.guest = new Float32Array([...p, 0xd8f0d8, kd, 1.05, 0, 0, p[0], p[1], p[2], p[3] + 1.9, p[4] * 0.97, 0xc4e0cc, kd, 1.12, 0, 0]); this.guestFar = this.one(this.guest);
+  }
   constructor(r: THREE.WebGLRenderer, hf: Heightfield, data: Uint8Array) {
     this.set = buildTrees(r); const K = this.set.kinds, Q = NX * NZ; const ix = new Uint32Array(data.buffer.slice(0, (Q + 1) * 4)); const DV = new DataView(data.buffer, (Q + 1) * 4); this.total = ix[Q];
     const wood = woodMat(), im = (g: THREE.BufferGeometry, m: THREE.Material, cap: number, cas: number, only = false) => { const o = new THREE.InstancedMesh(g, m, cap); o.frustumCulled = false; o.count = 0; o.visible = false; o.castShadow = cas >= 0; if (cas >= 0) (o as any).maxCascade = cas; if (only) { o.layers.set(L_SHADOW); o.layers.enable(L_MIRROR); } else if (cas < 0) o.layers.set(L_NOREFLECT); o.setColorAt(0, new THREE.Color(1, 1, 1)); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.instanceColor!.setUsage(THREE.DynamicDrawUsage); this.group.add(o); return o; };
@@ -54,10 +60,11 @@ export class Forest {
     this.canopy(K);
     this.pits = new TreePits(pits); this.group.add(this.pits.mesh);
     const mat = this.impostor(); const base = new THREE.PlaneGeometry(2, 1); base.translate(0, 0.5, 0);
-    bl.forEach((a, i) => {
-      if (!a.length) return; const n = a.length / 2; const I = new Float32Array(n * 4), J = new Uint8Array(n * 8); let lo = 1e9, hi = -1e9; for (let q = 0; q < n; q++) { const T = this.tiles[a[q * 2]], o = a[q * 2 + 1], t = T[o + 5]; I[q * 4] = T[o]; I[q * 4 + 1] = T[o + 1]; I[q * 4 + 2] = T[o + 2]; I[q * 4 + 3] = T[o + 4]; J[q * 8] = T[o + 6]; J[q * 8 + 1] = (t >> 16) & 255; J[q * 8 + 2] = (t >> 8) & 255; J[q * 8 + 3] = t & 255; J[q * 8 + 4] = (T[o + 3] / 6.2832) * 255; J[q * 8 + 5] = (T[o + 7] - 0.75) * 400; J[q * 8 + 6] = 128 + T[o + 8] * 500; J[q * 8 + 7] = 128 + T[o + 9] * 500; lo = Math.min(lo, T[o + 1]); hi = Math.max(hi, T[o + 1]); }
-      const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('normal', base.attributes.normal); g.setAttribute('uv', base.attributes.uv); g.setAttribute('aI', new THREE.InstancedBufferAttribute(I, 4)); const jb = new THREE.InstancedInterleavedBuffer(J, 8); g.setAttribute('aJ', new THREE.InterleavedBufferAttribute(jb, 4, 0)); g.setAttribute('aK', new THREE.InterleavedBufferAttribute(jb, 4, 4)); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(((i % nb[0]) + 0.5) * B - HX, (lo + hi) / 2 + 9, (Math.floor(i / nb[0]) + 0.5) * B - HZ), B * 0.72 + 14); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.name = 'forest'; this.blocks.push(m); this.group.add(m);
-    });
+    const block = (tiles: Float32Array[], a: number[], i: number) => {
+      const n = a.length / 2; const I = new Float32Array(n * 4), J = new Uint8Array(n * 8); let lo = 1e9, hi = -1e9; for (let q = 0; q < n; q++) { const T = tiles[a[q * 2]], o = a[q * 2 + 1], t = T[o + 5]; I[q * 4] = T[o]; I[q * 4 + 1] = T[o + 1]; I[q * 4 + 2] = T[o + 2]; I[q * 4 + 3] = T[o + 4]; J[q * 8] = T[o + 6]; J[q * 8 + 1] = (t >> 16) & 255; J[q * 8 + 2] = (t >> 8) & 255; J[q * 8 + 3] = t & 255; J[q * 8 + 4] = (T[o + 3] / 6.2832) * 255; J[q * 8 + 5] = (T[o + 7] - 0.75) * 400; J[q * 8 + 6] = 128 + T[o + 8] * 500; J[q * 8 + 7] = 128 + T[o + 9] * 500; lo = Math.min(lo, T[o + 1]); hi = Math.max(hi, T[o + 1]); }
+      const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('normal', base.attributes.normal); g.setAttribute('uv', base.attributes.uv); g.setAttribute('aI', new THREE.InstancedBufferAttribute(I, 4)); const jb = new THREE.InstancedInterleavedBuffer(J, 8); g.setAttribute('aJ', new THREE.InterleavedBufferAttribute(jb, 4, 0)); g.setAttribute('aK', new THREE.InterleavedBufferAttribute(jb, 4, 4)); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(((i % nb[0]) + 0.5) * B - HX, (lo + hi) / 2 + 9, (Math.floor(i / nb[0]) + 0.5) * B - HZ), B * 0.72 + 14); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.name = 'forest'; this.blocks.push(m); this.group.add(m); return m;
+    }; bl.forEach((a, i) => { if (a.length) block(this.tiles, a, i); });
+    this.one = (T) => { const m = block([T], [0, 0, 0, TS], 0); m.geometry.boundingSphere!.center.set(T[0], T[1] + 6, T[2]); m.geometry.boundingSphere!.radius = 14; return m; };
     this.colours();
   }
   /** crown cover as a map: grass grows thinner below, leaves fall there, birds look for it */
@@ -94,8 +101,8 @@ export class Forest {
     const f = new THREE.Vector3(); cam.getWorldDirection(f); const P = cam.position; if (!this.dirty && P.distanceToSquared(this.lp) < STEP * STEP && f.dot(this.lf) > 0.97) return; this.dirty = false; this.lp.copy(P); this.lf.copy(f); this.pits.update(P);
     const K = this.set.kinds, n = K.map(() => [0, 0, 0, 0]); const qk = uDetail.value, D = REACH.map((v, i) => (i === 3 ? v : v * qk)); const hf = ((cam.fov * Math.PI) / 360) * Math.max(1, cam.aspect) * 1.3 + 0.22; const cf = Math.cos(Math.min(3.1, hf)); const flat = Math.abs(f.y) < 0.75; const fl = Math.hypot(f.x, f.z) || 1, fx = f.x / fl, fz = f.z / fl; let np = 0; const col = [0, 0, 0];
     const i0 = Math.max(0, Math.floor((P.x - FAR + HX) / TILE)), i1 = Math.min(NX - 1, Math.floor((P.x + FAR + HX) / TILE)), j0 = Math.max(0, Math.floor((P.z - FAR + HZ) / TILE)), j1 = Math.min(NZ - 1, Math.floor((P.z + FAR + HZ) / TILE)); this.count = 0;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const a = this.tiles[j * NX + i]; if (!a) continue;
+    const near = this.guest ? [this.guest] : []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (this.tiles[j * NX + i]) near.push(this.tiles[j * NX + i]);
+    for (const a of near) {
       for (let o = 0; o < a.length; o += TS) {
         const dx = a[o] - P.x, dz = a[o + 2] - P.z; if (dx > FAR || dx < -FAR || dz > FAR || dz < -FAR) continue; const dy = (a[o + 1] - P.y) * 0.8, kd = a[o + 6], k = K[kd]; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) / (k.bush ? KBUSH : 1); let l = 0; while (l < 4 && d > D[l]) l++; if (l > 3) continue; if (flat && d > 40) { const q = Math.sqrt(dx * dx + dz * dz); const w = (dx * fx + dz * fz) / q; if (w < cf && !(this.behind && w < -0.94 && d < 190)) continue; }
         const s = a[o + 4], g = s * a[o + 7], cy = Math.cos(a[o + 3]) * g, sy = Math.sin(a[o + 3]) * g, t = a[o + 5]; leafCol(k.S, h(a[o] + a[o + 2]), col); const cr = (((t >> 16) & 255) / 255) * col[0], cg = (((t >> 8) & 255) / 255) * col[1], cb = ((t & 255) / 255) * col[2];

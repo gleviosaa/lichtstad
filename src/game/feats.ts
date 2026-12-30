@@ -5,7 +5,7 @@ import { STEPS } from './story';
 
 type Pair = [string, string];
 /** running totals, kept with the save */
-export type Tally = Partial<Record<'walk' | 'ride' | 'drive' | 'glide' | 'far' | 'hang' | 'wall' | 'rope' | 'lamp' | 'clean' | 'hard' | 'cars' | 'wreck' | 'high' | 'storm' | 'late' | 'pass' | 'photo' | 'train' | 'bus' | 'cab' | 'all' | 'one' | 'bail' | 'poles' | 'smile' | 'slip' | 'board' | 'hoop' | 'hunt', number>>;
+export type Tally = Partial<Record<'walk' | 'ride' | 'drive' | 'glide' | 'far' | 'hang' | 'wall' | 'rope' | 'lamp' | 'clean' | 'hard' | 'cars' | 'wreck' | 'high' | 'storm' | 'late' | 'pass' | 'photo' | 'train' | 'bus' | 'cab' | 'all' | 'one' | 'bail' | 'poles' | 'smile' | 'slip' | 'board' | 'hoop' | 'hunt' | 'gifts' | 'midnight', number>>;
 export interface Feat { id: string; group: 0 | 1 | 2 | 3; name: Pair; how: Pair; goal: number; /** km and so on, for the counter */ unit?: string; val: (g: Game, t: Tally) => number }
 const bits = (n: number) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
 const done = (g: Game, f: (p: Game['quest']['list'][number]) => boolean) => g.quest.list.filter((p) => f(p) && p.done).length;
@@ -26,6 +26,8 @@ export const FEATS: Feat[] = [
   { id: 'storm', group: 1, name: ['Fırtına yürüyüşü', 'Storm walker'], how: ['Fırtınada bir dakika yürü', 'Walk through a storm for a minute'], goal: 60, unit: 's', val: (_g, t) => t.storm ?? 0 },
   { id: 'photo', group: 1, name: ['Işık avcısı', 'Light hunter'], how: ['On fotoğraf çek (P)', 'Take ten photographs (P)'], goal: 10, val: (_g, t) => t.photo ?? 0 },
   { id: 'train', group: 1, name: ['Spoorzoeker', 'Spoorzoeker'], how: ['Trenle bir istasyondan ötekine git', 'Take the train from one station to the other'], goal: 1, val: (_g, t) => t.train ?? 0 },
+  { id: 'gifts', group: 1, name: ['On iki kurdele', 'Twelve ribbons'], how: ['Yılbaşı meydanında saklı on iki hediyeyi bul', 'Find the twelve gifts hidden for New Year'], goal: 1, val: (_g, t) => t.gifts ?? 0 },
+  { id: 'midnight', group: 1, name: ['Gelukkig nieuwjaar', 'Gelukkig nieuwjaar'], how: ['Markt’ta gece yarısına geri say', 'Count down to midnight on the Markt'], goal: 1, val: (_g, t) => t.midnight ?? 0 },
   { id: 'cab', group: 1, name: ['Buyurun, nereye?', 'Where to, please?'], how: ['Telefondan taksi çağır ve gideceğin yere kadar git', 'Call a taxi by phone and ride it to where you are going'], goal: 1, val: (_g, t) => t.cab ?? 0 },
   { id: 'bus', group: 1, name: ['Volgende halte', 'Volgende halte'], how: ['Şehir otobüsüyle beş kez durak değiştir', 'Ride a city bus to another stop five times'], goal: 5, val: (_g, t) => t.bus ?? 0 },
   { id: 'pass', group: 1, name: ['Mahalle maçı', 'Street football'], how: ['Top oynayan bir grupla on kez paslaş', 'Swap ten passes with people playing football'], goal: 10, val: (_g, t) => t.pass ?? 0 },
