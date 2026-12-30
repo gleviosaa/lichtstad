@@ -13,7 +13,11 @@ const PZ: Record<string, [string, string]> = {
   tue: ['Işının Yolu', 'Tek bir ışın dört ampulün hepsinden geçmeli. Bir aynanın yanında E’ye basıp onu çevir.'], licht: ['Lamba Testi', 'Bu cepheyi tamir edenler merdiven kullanmıyor. Onların bıraktıklarına bak.'], evoluon: ['Yörünge', 'Şehrin en güzel manzarası camcılarındır. Sepetleri yalnız gezegenler doğru dizilince yürür.'], hoven: ['Kablo Çemberi', 'Yetmiş metrelik direk. Montajcılar da bir yerden çıkıyordu ve basamaklarını sökmediler.'], church: ['Çanlar', 'Duvarcılar taşın kendisine tırmanırdı. İki payandanın arasına gir ve yukarı bak.'],
   klok: ['Makine Dairesi', 'Fabrika hâlâ nefes alıyor: kanallar, fanlar, yük asansörleri. Havayı izle, saate kadar çık.'], mirror: ['Ayna Yolu', 'Yol suyun üstünde değil, içinde. Yansımaya bak.'], starry: ['Yıldızlı Gece', 'Çocuklar yaşlı meşede bir kulübe yapmış. Basamakları hâlâ yaprakların arasında.'], mill: ['Değirmencinin Çarkı', 'Kütük yüzer, kazık durur, çark döner. Değirmenci çatıya çıkmak için merdiven aramazdı.'], h_dark: ['Karanlık Oda', 'Elindeki deneme ampulü on dört saniye yanar. Prizleri kırmızı ışıklarından tanırsın. Parlayan her şeye kanma.'], h_clock: ['On İkiye Beş Kala', 'Altındaki karanlık yükselir, seni beklemez. Tik: bir kapak açılır. Tak: sıradaki.'], h_river: ['Dommel’in Altı', 'Önünde bir ışık oynuyor. Onun geçtiği yerden sen de geçersin, duvar ne derse desin.'], h_bag: ['Unutulmuş Bagaj Tüneli', 'Her kol, üstünde işareti olan kapıları tersine çevirir: açık kapanır, kapalı açılır. Kaydırak seni hep başa indirir.'], h_crane: ['Vinç', 'Rüzgâr esmeden önce nefes alır. Onunla birlikte say, arada bir de aşağı bak.'],
 };
-export let lang: Lang = (localStorage.getItem('lichtstad.lang') as Lang) || (navigator.language.startsWith('tr') ? 'tr' : 'en');
+export let lang: Lang = navigator.language.startsWith('tr') ? 'tr' : 'en';
+try {
+  const saved = localStorage.getItem('lichtstad.lang');
+  if (saved === 'en' || saved === 'tr') lang = saved;
+} catch { /* Storage may be disabled in an embedded browser. */ }
 export const setLang = (l: Lang) => { lang = l; localStorage.setItem('lichtstad.lang', l); };
 export const tx = (tr: string, en: string) => (lang === 'tr' ? tr : en);
 /** On a touch screen there are no keys: the same sentence with the names of the buttons. */

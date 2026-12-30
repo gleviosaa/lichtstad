@@ -1,4 +1,4 @@
-import { Collection, type CollectionSave } from './collection';
+import { PuzzleProgress } from './progress';
 import { Companion } from './companion';
 import * as THREE from 'three';
 import type { Game } from '../game';
@@ -11,7 +11,7 @@ import { ENIGMAS, type Enigma } from './list';
 import { L } from './board';
 import { tx } from '../../ui/text';
 
-export interface EnigmaSave extends CollectionSave { done: string[]; /** puzzles that were left half finished */ at: Record<string, object> }
+export type { EnigmaSave } from './progress';
 export interface Cabinet { e: Enigma; x: number; y: number; z: number; yaw: number }
 const SEE = 260, UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 
@@ -46,24 +46,14 @@ export class Stands {
 }
 
 /** The puzzle cabinets of the city: thirty-two of them, each beside a place that has something to do with what is inside. */
-export class Enigmas {
-  album=new Collection();
-  private companion=new Companion();
-  private nextDayCheck=0;
-  special(e:Enigma){return this.album.slots.includes(ENIGMAS.indexOf(e));}
-  follow(key:string){this.album.companion=key;this.on.store?.();}
-  moon(e:Enigma,day:number){
-    const first=this.album.record(e.id,day);
-    this.lamps();this.on.store?.();return first;
-  }
-  list: Cabinet[] = []; done = new Set<string>(); at: Record<string, object> = {}; private stands: Stands | null = null; private halo: Halos | null = null;
-  on: { open?: (e: Enigma) => void; store?: () => void } = {};
-  constructor(private g: Game) {}
-  load(s?: Partial<EnigmaSave>) { this.done = new Set((Array.isArray(s?.done) ? s!.done : []).filter((id) => ENIGMAS.some((e) => e.id === id))); this.at = s?.at && typeof s.at === 'object' ? { ...s.at } : {}; this.album.load(s,this.done); this.lamps(); }
-  save(): EnigmaSave { return { done: [...this.done], at: this.at, ...this.album.save() }; }
-  pay(e: Enigma) { return 5 + e.stars * 5; }
-  /** solved for the first time: true */
-  finish(e: Enigma) { delete this.at[e.id]; if (this.done.has(e.id)) { this.on.store?.(); return false; } this.done.add(e.id); if(this.done.size===1&&!this.album.companion)this.album.companion=e.id; this.g.wallet.earn(this.pay(e)); this.lamps(); this.on.store?.(); return true; }
+export class Enigmas extends PuzzleProgress {
+  private companion = new Companion();
+  private nextDayCheck = 0;
+  list: Cabinet[] = [];
+  private stands: Stands | null = null;
+  private halo: Halos | null = null;
+  constructor(private g: Game) { super(amount => g.wallet.earn(amount)); }
+  protected changed() { this.lamps(); }
   private init() {
     const g = this.g;
     for (const e of ENIGMAS) this.list.push({ e, ...plant(g, e.x, e.z) });

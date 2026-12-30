@@ -8,7 +8,7 @@ const C = 128;
 export class Roads {
   E: Edge[] = []; at: Edge[][] = []; nx!: Float32Array; private cell = new Map<number, Edge[]>();
   constructor(b: Uint8Array) {
-    const u = b.slice().buffer, hd = new Uint32Array(u, 0, 3), [n, m, p] = hd; let o = 12; const N = (this.nx = new Float32Array(u, o, n * 3)); o += n * 12; const E = new Int32Array(u, o, m * 10); o += m * 40; const P = new Float32Array(u, o, p * 2); void N;
+    const u = b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer, hd = new Uint32Array(u, 0, 3), [n, m, p] = hd; let o = 12; const N = (this.nx = new Float32Array(u, o, n * 3)); o += n * 12; const E = new Int32Array(u, o, m * 10); o += m * 40; const P = new Float32Array(u, o, p * 2); void N;
     for (let i = 0; i < n; i++) this.at.push([]);
     for (let i = 0; i < m; i++) { const q = E.subarray(i * 10, i * 10 + 10); const pts = P.subarray(q[2] * 2, (q[2] + q[3]) * 2), D = new Float32Array(q[3]); for (let k = 1; k < q[3]; k++) D[k] = D[k - 1] + Math.hypot(pts[k * 2] - pts[k * 2 - 2], pts[k * 2 + 1] - pts[k * 2 - 1]); const h = q[3] >> 1; const e: Edge = { i, a: q[0], b: q[1], k: q[4] & 15, br: !!(q[4] & 16), uni: !!q[5], nf: q[6], nb: q[7], wid: q[8] / 100, sp: q[9] / 3.6, P: pts, D, L: D[q[3] - 1], mx: pts[h * 2], mz: pts[h * 2 + 1] }; this.E.push(e); this.at[q[0]].push(e); if (q[1] !== q[0]) this.at[q[1]].push(e); const key = this.key(e.mx, e.mz); (this.cell.get(key) || this.cell.set(key, []).get(key)!).push(e); }
   }

@@ -35,10 +35,10 @@ export const keyed = (k: string, s: string, go: () => void, c = 'bt') => { const
 export function card(b: string, s: string, go: () => void, on = false, pic?: HTMLElement) { const c = btn('', go, on ? 'cd on' : 'cd'); if (pic) c.append(pic); c.append(el('b', '', b), el('small', '', s)); return c; }
 
 /** One window over the game that takes the pointer and the keys while it is open. */
-export abstract class Sheet {
+export abstract class Sheet<T extends {wallet: {balance: number}} = Game> {
   root = el('section', 'sh'); body = el('div', 'bd'); foot = el('div', 'ac'); private money = el('i'); private nav = el('nav'); private name = el('b');
   /** set by whoever shows it */ close: () => void = () => {};
-  constructor(protected g: Game, kind: 'side' | 'low' | 'phone' | 'desk', title: string) {
+  constructor(protected g: T, kind: 'side' | 'low' | 'phone' | 'desk', title: string) {
     this.root.classList.add(kind); this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-label', title); this.name.textContent = title;
     const h = el('header'); h.append(this.name, this.money, btn(touchMode ? tx('Kapat', 'Close') : tx('Esc  Kapat', 'Esc  Close'), () => this.leave(), 'x')); this.root.append(h, this.nav, this.body, this.foot);
   }

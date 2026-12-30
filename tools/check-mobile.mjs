@@ -20,8 +20,17 @@ try {
   assert.ok(used < survey.byteLength);
   console.log('Verified', n, 'water levels in', (used / 2**20).toFixed(1), 'MiB');
 
+  const { WX, WZ, HX, HZ } = await vite.ssrLoadModule('/src/render/globals.ts');
+  const surfaces = gunzipSync(readFileSync('public/world/ids.bin'));
+  hf.ids = surfaces;
+  hf.packSurfaces();
+  assert.ok(hf.ids.byteLength + hf.surfaceIndex.byteLength < surfaces.length);
+  for (let z = 0; z < WZ; z++) for (let x = 0; x < WX; x++)
+    if (hf.id(x-HX, z-HZ) !== surfaces[z*WX+x]) assert.fail('Changed surface at ' + [x,z]);
+  console.log('Verified', surfaces.length, 'surface classes');
+
   const { Ground } = await vite.ssrLoadModule('/src/world/ground.ts');
-  const { NX, HX, HZ, TILE } = await vite.ssrLoadModule('/src/render/globals.ts');
+  const { NX, TILE } = await vite.ssrLoadModule('/src/render/globals.ts');
   const layer = new Uint8Array(512 * 512 * 4);
   const ground = new Ground({run: async job => {
     assert.equal(job.half, true);

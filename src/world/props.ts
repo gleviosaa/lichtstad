@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { G, L_DETAIL, L_TRANS, HX, HZ, WX, WZ, YB } from '../render/globals';
 import { makeMat } from '../render/material';
@@ -59,12 +60,13 @@ export function furniture() {
 }
 
 // ---- lamp light ------------------------------------------------------------
-export const LW = WX / 4, LH = WZ / 4;
+const lampStep = touchMode ? 8 : 4;
+export const LW = WX / lampStep, LH = WZ / lampStep;
 /** world-space light map: 37 212 real lamp posts splatted into 4 m texels, plus coloured landmark floods */
 export class LampMap {
   buf = new Float32Array(LW * LH * 3); tex: THREE.DataTexture; glow!: THREE.Mesh;
   constructor() { this.tex = new THREE.DataTexture(new Uint8Array(LW * LH * 4), LW, LH, THREE.RGBAFormat, THREE.UnsignedByteType); this.tex.minFilter = this.tex.magFilter = THREE.LinearFilter; G.uLampMap.value = this.tex; }
-  add(x: number, z: number, r: number, i: number, c: THREE.Color) { const R = Math.ceil((r * 2) / 4), u = (x + HX) / 4 - 0.5, v = (z + HZ) / 4 - 0.5, cx = Math.round(u), cy = Math.round(v); for (let y = cy - R; y <= cy + R; y++) for (let q = cx - R; q <= cx + R; q++) { if (q < 0 || y < 0 || q >= LW || y >= LH) continue; const d2 = ((q - u) ** 2 + (y - v) ** 2) * 16; const f = i * Math.exp(-d2 / (r * r)); if (f < 0.004) continue; const k = (y * LW + q) * 3; this.buf[k] += c.r * f; this.buf[k + 1] += c.g * f; this.buf[k + 2] += c.b * f; } }
+  add(x: number, z: number, r: number, i: number, c: THREE.Color) { const R = Math.ceil((r * 2) / lampStep), u = (x + HX) / lampStep - 0.5, v = (z + HZ) / lampStep - 0.5, cx = Math.round(u), cy = Math.round(v); for (let y = cy - R; y <= cy + R; y++) for (let q = cx - R; q <= cx + R; q++) { if (q < 0 || y < 0 || q >= LW || y >= LH) continue; const d2 = ((q - u) ** 2 + (y - v) ** 2) * lampStep * lampStep; const f = i * Math.exp(-d2 / (r * r)); if (f < 0.004) continue; const k = (y * LW + q) * 3; this.buf[k] += c.r * f; this.buf[k + 1] += c.g * f; this.buf[k + 2] += c.b * f; } }
   lamps(b: Uint8Array) {
     const D = new DataView(b.buffer), n = b.length / 8; const W = new THREE.Color(1.0, 0.70, 0.40), C = new THREE.Color(0.92, 0.86, 0.72); const P0 = new Float32Array(n * 4), hh = [4.4, 8.1, 5.7], arm = [0, 1.8, 0.75];
     for (let i = 0; i < n; i++) { const x = D.getInt16(i * 8, true) / 5 - 2048, y = D.getInt16(i * 8 + 2, true) * 0.01 - YB, z = D.getInt16(i * 8 + 4, true) / 8, v = b[i * 8 + 6], a = (b[i * 8 + 7] / 255) * Math.PI * 2; const X = x + Math.sin(a) * arm[v], Z = z + Math.cos(a) * arm[v]; this.add(X, Z, [6.5, 12, 9][v], [0.55, 0.62, 0.60][v], v === 1 ? C : W); P0.set([X, y + hh[v], Z, v], i * 4); }
@@ -76,7 +78,7 @@ export class LampMap {
   kill(x: number, z: number) {
     const at = this.glow.geometry.getAttribute('aP') as THREE.InstancedBufferAttribute, P = at.array as Float32Array; let k = -1, bd = 2.1 * 2.1; for (let i = 0; i < P.length; i += 4) { const d = (P[i] - x) ** 2 + (P[i + 2] - z) ** 2; if (d < bd && P[i + 1] > -500) { bd = d; k = i; } } if (k < 0) return null;
     const X = P[k], Y = P[k + 1], Z = P[k + 2], v = P[k + 3], r = [6.5, 12, 9][v]; this.add(X, Z, r, -[0.55, 0.62, 0.60][v], v === 1 ? new THREE.Color(0.92, 0.86, 0.72) : new THREE.Color(1.0, 0.70, 0.40)); P[k + 1] = -9999; at.clearUpdateRanges(); at.addUpdateRange(k, 4); at.needsUpdate = true;
-    const o = this.tex.image.data as Uint8Array, R = Math.ceil((r * 2) / 4) + 1, cx = Math.round((X + HX) / 4 - 0.5), cy = Math.round((Z + HZ) / 4 - 0.5); for (let y = Math.max(0, cy - R); y <= Math.min(LH - 1, cy + R); y++) for (let q = Math.max(0, cx - R); q <= Math.min(LW - 1, cx + R); q++) { const i = y * LW + q; for (let c = 0; c < 3; c++) o[i * 4 + c] = Math.min(255, Math.sqrt(Math.max(0, this.buf[i * 3 + c])) * 160); } this.tex.needsUpdate = true; return new THREE.Vector3(X, Y, Z);
+    const o = this.tex.image.data as Uint8Array, R = Math.ceil((r * 2) / lampStep) + 1, cx = Math.round((X + HX) / lampStep - 0.5), cy = Math.round((Z + HZ) / lampStep - 0.5); for (let y = Math.max(0, cy - R); y <= Math.min(LH - 1, cy + R); y++) for (let q = Math.max(0, cx - R); q <= Math.min(LW - 1, cx + R); q++) { const i = y * LW + q; for (let c = 0; c < 3; c++) o[i * 4 + c] = Math.min(255, Math.sqrt(Math.max(0, this.buf[i * 3 + c])) * 160); } this.tex.needsUpdate = true; return new THREE.Vector3(X, Y, Z);
   }
   bake() { const o = this.tex.image.data as Uint8Array; for (let i = 0; i < LW * LH; i++) for (let c = 0; c < 3; c++) o[i * 4 + c] = Math.min(255, Math.sqrt(this.buf[i * 3 + c]) * 160); this.tex.needsUpdate = true; }
 }

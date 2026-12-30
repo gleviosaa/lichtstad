@@ -1,4 +1,4 @@
-import type { Game } from '../game/game';
+import type { PuzzleProgress } from '../game/enigma/progress';
 import type { Enigma } from '../game/enigma/list';
 import { H, L, W, type Board } from '../game/enigma/board';
 import { ENIGMAS } from '../game/enigma/list';
@@ -34,13 +34,19 @@ export const ENIGMA_CSS = `
 @media(max-width:600px) and (min-height:521px){#ui .sh.desk{width:97vw}.sh.desk .bd{overflow:auto}#ui .sh.desk .bt{padding:7px 10px;font-size:14px}.sh.desk .tl,.sh.desk .hw,.sh.desk .nt{font-size:13px}}
 `;
 /** The window in which a puzzle from a cabinet is played: mouse, finger or keyboard. */
-export class EnigmaSheet extends Sheet {
+interface PuzzleHost {
+  wallet: { balance: number };
+  enigmas: PuzzleProgress;
+  snd?: { ping(key: string): void; found(): void };
+  mapMode?: boolean;
+}
+export class EnigmaSheet<T extends PuzzleHost> extends Sheet<T> {
   private b: Board; private cv = el('canvas'); private c: CanvasRenderingContext2D; private nt = el('p', 'nt'); private hw = el('p', 'hw'); private box = el('div', 'cv'); private t = 0; private dirty = true; private at: [number, number] = [W / 2, H / 2]; private byKey = false; private hold = false; private over = -1; private last = ''; private undoB!: HTMLButtonElement;
   private day=dayNumber();
   private pointer:number|null=null;
   private timer?:number;
   private savePage=()=>this.saveProgress();
-  constructor(g:Game,private e:Enigma){
+  constructor(g:T,private e:Enigma){
     super(g,'desk',L(e.name));
     this.c=this.cv.getContext('2d')!;
     this.b=e.make();
@@ -83,10 +89,10 @@ export class EnigmaSheet extends Sheet {
     });
     this.foot.replaceChildren(this.undoB,btn(tx('Baştan','Reset'),()=>{this.b.reset();this.dirty=true;}),hint);
   }
-  open(){
+  open(night?: boolean){
     const E=this.g.enigmas;
     E.album.refresh();
-    this.setup(E.done.has(this.e.id)&&!E.album.completed(this.e.id));
+    this.setup(night ?? (E.done.has(this.e.id)&&!E.album.completed(this.e.id)));
     window.addEventListener('pagehide',this.savePage);
     const at = (v: PointerEvent): [number, number] => { const r = this.cv.getBoundingClientRect(); return [((v.clientX - r.left) / r.width) * W, ((v.clientY - r.top) / r.height) * H]; };
     this.cv.onpointerdown = (v) => { if (this.over >= 0 || this.pointer!==null) return; this.pointer=v.pointerId; v.preventDefault(); this.byKey = false; this.cv.setPointerCapture(v.pointerId); this.hold = v.button !== 2; this.at = at(v); this.b.down(...this.at, v.button === 2); this.dirty = true; };
@@ -139,7 +145,7 @@ export class EnigmaSheet extends Sheet {
     const reward=moon?' · '+'✦'.repeat(Math.min(3,count)):first?' · €'+E.pay(e):'';
     this.nt.textContent=this.last=moon?tx(`Bu kelebekle uçuş sayısı · ${count}`,`Flights with this moth · ${count}`):tx(`Dolaplar · ${E.done.size} / ${ENIGMAS.length}`,`Cabinets · ${E.done.size} / ${ENIGMAS.length}`);
     f.append(portrait(i,moon,count),el('b','',title+reward),
-      el('span','',first?tx('Koleksiyona eklendi · Telefon › Bulmacalar › Kelebekler','Collected · Phone › Puzzles › Moths'):tx('Çözüldü','Solved')));
+      el('span','',first&&this.g.mapMode?tx('Koleksiyona eklendi','Added to Moths'):first?tx('Koleksiyona eklendi · Telefon › Bulmacalar › Kelebekler','Collected · Phone › Puzzles › Moths'):tx('Çözüldü','Solved')));
     const go=btn(tx('Şehre dön','Back to the city'),()=>this.close(),'bt go');
     f.append(go);
     this.timer=window.setTimeout(()=>{this.box.append(f);go.focus({preventScroll:true});},450);

@@ -1,24 +1,31 @@
-import { Game } from './game/game';
-import { UI } from './ui/ui';
 import { touchMode } from './core/touch-mode';
-import { mobilePreset } from './render/quality';
-if (touchMode) {
-  mobilePreset();
-  document.documentElement.classList.add('touch');
+
+const url = new URL(location.href);
+const mode = url.searchParams.get('mode');
+const appleTouch = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const pocket = mode === 'map' || (appleTouch && mode !== '3d');
+const fallback = new URL(url);
+fallback.searchParams.set('mode', 'map');
+
+// The map must work even when iOS terminates the entire WebGL process. Keep the
+// renderer, terrain, traffic and asset loaders out of this entry point.
+async function launch() {
+  if (pocket) {
+    await import('./pocket/city');
+    return;
+  }
+  // An automatic browser reload during the 3D boot should recover to the map.
+  if (touchMode || appleTouch) history.replaceState(null, '', fallback);
+  const { started } = await import('./full-game');
+  await started;
+  if (touchMode || appleTouch) history.replaceState(null, '', url);
 }
-const canvas = document.getElementById('c') as HTMLCanvasElement;
-canvas.addEventListener('webglcontextlost', () => {
-  const panel = document.createElement('div');
-  panel.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#11151a;color:#fff;display:grid;place-content:center;gap:20px;text-align:center;padding:24px;font:18px system-ui;pointer-events:auto';
-  panel.textContent = 'Lichtstad lost its graphics connection.';
-  const retry = document.createElement('button');
-  retry.textContent = 'Reload game';
-  retry.style.cssText = 'padding:14px;background:#ffe4a3;color:#15151a;border-radius:12px;font:inherit;pointer-events:auto';
-  retry.onclick = () => location.reload();
-  panel.append(retry);
-  document.body.append(panel);
-}, { once: true });
-const g = new Game(canvas);
-(window as any).game = g;
-const ui = g.params.has('headless') ? null : new UI(g); (window as any).ui = ui; g.ui = ui;
-g.start((p, s) => ui?.progress(p, s)).then(() => ui?.ready()).catch((e) => { console.error(e); const d = document.createElement('pre'); d.style.cssText = 'position:fixed;inset:20px;color:#fbb;white-space:pre-wrap;font:14px monospace;z-index:99'; d.textContent = 'Lichtstad could not start.\n\n' + (e?.stack || e); document.body.append(d); });
+launch().catch(error => {
+  console.error(error);
+  const link = document.createElement('a');
+  link.href = fallback.href;
+  link.textContent = pocket ? 'Reload puzzle map' : 'Open the puzzle map';
+  link.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;z-index:2147483647;color:#ffd18b;background:#10181f;font:20px system-ui';
+  document.body.append(link);
+});

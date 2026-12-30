@@ -23,7 +23,7 @@ export class Heightfield {
       const q = new THREE.DataTexture(o, mw, mh, THREE.RedFormat, THREE.UnsignedByteType); q.minFilter = q.magFilter = THREE.LinearFilter; q.unpackAlignment = 1; q.needsUpdate = true; G.uMistMap.value = q; }
     // coarse index of water bodies: culls the mirror pass and picks its plane
     const C = 16; for (let cz = 0; cz < GH - 1; cz += C) for (let cx = 0; cx < GW - 1; cx += C) { let s = 0, n = 0; for (let j = 0; j < C; j += 2) for (let q = 0; q < C; q += 2) { const v = this.wl[(cz + j) * GW + cx + q]; if (v !== NOWATER) { s += v; n++; } } if (n > 3) this.cells.push({ x: cx * 2 - HX + C, z: cz * 2 - HZ + C, y: (s / n) * 0.01 - YB, n }); }
-    if (touchMode) this.packWater();
+    if (touchMode) { this.packWater(); this.packSurfaces(); }
   }
   private waterOffsets?: Int32Array;
   // Preserve the full survey at the shoreline. Most 64-sample runs are dry.
@@ -61,7 +61,36 @@ export class Heightfield {
   /** ground height for something whose feet are at y */
   ground(x: number, z: number, y: number) { if (y < this.at(x, z) - DEEP) return -1e3; /* closed rooms far below the city */ for (const h of this.holes) { const dx = x - h.x, dz = z - h.z; if (Math.abs(dx) + Math.abs(dz) > 60) continue; if (Math.abs(dx * h.ux + dz * h.uz) < h.a && Math.abs(-dx * h.uz + dz * h.ux) < h.b && y < h.below) return -1e3; } const l = lidAt(x, z); const f = this.floor(x, z); return l > f && y > l - 0.6 ? l : f; }
   normal(x: number, z: number, o = new THREE.Vector3()) { const e = 1; return o.set(this.floor(x - e, z) - this.floor(x + e, z), 2 * e, this.floor(x, z - e) - this.floor(x, z + e)).normalize(); }
-  id(x: number, z: number) { const i = Math.floor(x + HX), j = Math.floor(z + HZ); return i < 0 || j < 0 || i >= WX || j >= WZ ? ID.meadow : this.ids[j * WX + i]; }
+  // The metre grid is mostly contiguous pavement, roofs or vegetation. Index
+  // short spans so walking and collision queries still have bounded cost.
+  private surfaceIndex?: Uint32Array;
+  private packSurfaces() {
+    const data = this.ids, index = new Uint32Array(Math.ceil(data.length / 32));
+    let runs = 0;
+    for (let k = 0; k < data.length; k++)
+      if (!(k & 31) || data[k] !== data[k - 1]) runs++;
+    if (runs * 2 + index.byteLength >= data.length) return;
+    const packed = new Uint8Array(runs * 2);
+    let offset = 0;
+    for (let k = 0; k < data.length; k++) {
+      if (!(k & 31)) index[k >> 5] = offset;
+      if ((k & 31) === 31 || data[k] !== data[k + 1]) {
+        packed[offset++] = k & 31; // inclusive end of run
+        packed[offset++] = data[k];
+      }
+    }
+    this.surfaceIndex = index;
+    this.ids = packed;
+  }
+  id(x: number, z: number) {
+    const i = Math.floor(x + HX), j = Math.floor(z + HZ);
+    if (i < 0 || j < 0 || i >= WX || j >= WZ) return ID.meadow;
+    const k = j * WX + i;
+    if (!this.surfaceIndex) return this.ids[k];
+    let offset = this.surfaceIndex[k >> 5];
+    while (this.ids[offset] < (k & 31)) offset += 2;
+    return this.ids[offset + 1];
+  }
   /** water surface height at this spot, or -Infinity on dry land */
   water(x: number, z: number) { const i = Math.floor((x + HX) * 0.5), j = Math.floor((z + HZ) * 0.5); let m = -Infinity; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const q = i + a, r = j + b; if (q < 0 || r < 0 || q >= GW || r >= GH) continue; const v = this.waterAt(r * GW + q); if (v !== NOWATER) m = Math.max(m, v * 0.01 - YB); } return m; }
 }
