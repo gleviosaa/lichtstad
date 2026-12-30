@@ -25,7 +25,7 @@ void wallMat(int st,vec3 c,out int L,out vec3 t){
   else if(st==3&&c.y>.86){ L=${T.concrete}; t=vec3(.62,.60,.55); } else if(st==4&&c.y>.84){ L=${T.plaster}; t=mix(vec3(.75,.72,.62),vec3(.78,.79,.80),c.z); }
   else if(st==5){ if(c.y>.80){ L=${T.plaster}; t=vec3(.76,.76,.75); } else if(c.y>.70){ L=${T.zinc}; t=vec3(.16,.17,.18); } }
   else if(st==6){ if(c.y<.48){ L=${T.zinc}; t=mix(vec3(.42,.44,.46),vec3(.60,.61,.60),c.z); if(c.x>.72) t=vec3(.10,.13,.17); } else if(c.y>.80){ L=${T.concrete}; t=vec3(.60,.59,.56); } }
-  else if(st==7){ L=c.y<.5?${T.concrete}:(c.y<.8?${T.plaster}:${T.brick}); if(L!=${T.brick}) t=mix(vec3(.50,.49,.46),vec3(.70,.70,.68),c.z); }
+  else if(st==7){ L=c.y<.5?${T.concrete}:(c.y<.8?${T.plaster}:${T.brick}); if(L!=${T.brick}) t=mix(vec3(.50,.49,.46),vec3(.70,.70,.68),c.z); if(c.z>.997&&c.y>.6) t=vec3(.92,.92,.90); /* the white factories: Witte Dame, Lichttoren */ }
   else if(st==9){ L=${T.slate}; t=vec3(1.); }
   else if(st==10){ L=${T.zinc}; t=c.x<.33?vec3(.62,.65,.67):(c.x<.66?vec3(.50,.52,.53):vec3(.115,.12,.125)); }
   else if(st==11){ L=${T.concrete}; t=vec3(.80,.78,.73); }
