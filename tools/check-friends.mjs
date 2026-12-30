@@ -19,7 +19,11 @@ class Page {
   static async open() {
     const p = new Page();
     p.ws = new WebSocket(url.replace('http', 'ws'));
-    p.ws.onmessage = (e) => p.got.push(JSON.parse(e.data));
+    p.ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.t === 'ping') { p.send({ t:'pong' }); return; }
+      p.got.push(m);
+    };
     p.ws.onclose = () => (p.closed = true);
     await new Promise((ok, no) => { p.ws.onopen = ok; p.ws.onerror = () => no(Error('no connection')); });
     p.ws.onerror = null;
@@ -86,6 +90,16 @@ const seed = (await b.next((m) => m.t === 'hunt')).seed;
 assert.equal((await a.next((m) => m.t === 'hunt')).seed, seed);
 b.send({ t: 'hunt', i: 4 });
 await a.silent((m) => m.t === 'found');
+
+// The hosted Worker sends application heartbeats. Keep two players idle long
+// enough to cross the timeout before checking that they can still talk.
+if (process.env.LICHTSTAD_CHECK_IDLE === '1') {
+  await wait(14000);
+  assert(!a.closed && !b.closed);
+  a.send({t:'say',s:'Still here'});
+  await b.next(m=>m.t==='say' && m.s==='Still here');
+  console.log('Both players stayed connected while idle.');
+}
 
 // the same name, a full room, another room
 assert.equal((await Page.join('ece')).first.why, 'name');

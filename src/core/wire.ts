@@ -74,6 +74,7 @@ export class Wire {
       } catch {
         return;
       }
+      if (m.t === 'ping') { if (ws.readyState === WebSocket.OPEN) ws.send('{"t":"pong"}'); return; }
       if (m.t === 'no') {
         // after a break the old place may still be held for a moment
         if (m.why === 'name' && this.tries) return;
