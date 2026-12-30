@@ -7,7 +7,7 @@ export const HERO=[['evoluon',51.44351,5.44686],['church',51.43686,5.47925]].map
 // 10 glass curtain wall (colour byte 0 picks the framing: silver, coloured panels, dark steel) · 11 the 1956 station's concrete raster · 12 hand-made brick museum · 13 slate-clad museum wing
 const oldMuseum=(x,z)=>x<613.5&&z-770>(x-580.8)*.453-1.5;
 const STYLE=[[9,250,-20],[7,86,211,[200,165,255]],[7,72,170,[200,165,255]],[11,440,-80,[120,120,190],(x,z)=>z<-104?[10,[150,60,200]]:x>474?[10,[230,60,120]]:null],[12,600,790,[70,40,150],(x,z)=>oldMuseum(x,z)?null:x<641?[13,[90,60,120]]:[3,[60,90,140]]],
-[10,877,-695,[20,60,200]],[10,802,-511,[120,60,200]],[10,976,-658,[230,60,150]],[7,913,-536,[210,90,170]],[10,1102,-654,[230,60,200]],[7,983,-826,[90,90,220]],[10,1114,-942,[120,140,220]]];
+[10,976,-658,[230,60,150]],[7,913,-536,[210,90,170]],[10,1102,-654,[230,60,200]],[7,983,-826,[90,90,220]],[10,1114,-942,[120,140,220]]];
 // facades read off photographs, and by what the register says a building is for: an office does not get the balconies of a flat
 const REAL=JSON.parse(fs.readFileSync(new URL('../../src/world/real.json',import.meta.url))),row=(n)=>REAL.rows.findIndex((r)=>r.n===n);
 const kindOf=(b,s,y,hh,A,sd)=>{ const[u,n]=useOf(b.id); if(!u||s===8)return[s]; const home=/woon/.test(u); if(home)return[(s===6&&!/industrie|winkel/.test(u))||s===7&&n>20?(y<1920?0:y<1946?1:y<1966?2:y<1986?3:y<2006?4:5):s]; if(A<170&&hh<13||s===6&&/industrie/.test(u))return[s]; const pick=(l)=>[15,[row(l[sd%l.length]),(sd>>4)&255,(sd>>9)&255]];
@@ -16,6 +16,7 @@ const kindOf=(b,s,y,hh,A,sd)=>{ const[u,n]=useOf(b.id); if(!u||s===8)return[s]; 
   if(/winkel/.test(u))return hh<8?[6]:y<1940?[s]:y<1962?pick(['shop-old']):pick(['shop-panel','shop-old','office-brown']); if(/logies/.test(u)&&y>1950)return pick(['holiday','office-white','office-brick']); if(/industrie/.test(u))return[hh<16?6:s]; return[s]; };
 // the Parktheater, part by part: which wall belongs to what follows from where it stands and between which heights
 STYLE.push([15,783,1423,[row('park-side'),90,60],(x,z,g)=>{ x-=SX; const p=(n)=>[15,[row(n),90,60]]; if(!g)return null; return g.tp>46||x>772&&g.lo>31?p('park-tower'):x<773&&g.lo>28?p('park-hall'):x<764&&z>1411&&g.lo<22?p('park-green'):z<1413&&g.lo<20?p('park-foot'):null; }]);
+STYLE.push([15,802,-511,[row('vertigo-low'),90,60],(x,z,g)=>{ if(!g||g.tp<40)return null; return [15,[row(Math.abs(g.N[2])>.7?'vertigo-end':'vertigo'),90,60]]; }]);
 const inside=(r,x,z)=>{let c=false;for(let i=0,j=r.length-2;i<r.length;j=i,i+=2)if((r[i+1]>z)!==(r[j+1]>z)&&x<(r[j]-r[i])*(z-r[i+1])/(r[j+1]-r[i+1])+r[i])c=!c;return c;};
 /** register number -> [uses, homes and offices in it]; see uses.mjs */ const USES=fs.existsSync(CACHE+'uses.json')?JSON.parse(fs.readFileSync(CACHE+'uses.json')):{}; const useOf=(id)=>USES[id.replace(/^NL\.IMBAG\.Pand\./,'')]||['',0];
 const seen=new Set(); const area=(r)=>{let s=0;for(let i=0;i<r.length;i+=2){const j=(i+2)%r.length;s+=r[i]*r[j+1]-r[j]*r[i+1];}return Math.abs(s/2);};
