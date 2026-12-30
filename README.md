@@ -267,8 +267,9 @@ LANES=.cache/geo-west/lanes-world.txt node tools/check-roads.mjs   # geliştirme
 MAP=west node tools/geo/decks.mjs && node tools/geo/merge.mjs
 node tools/geo/airfield.mjs            # src/world/airfield-data.ts
 node tools/geo/quays.mjs               # kanal duvarları (public/world/quays.json)
-node tools/geo/lids.mjs                # tünel üstünden geçen sokaklar, köprü ucu çukurları (public/world/lids.json)
 node tools/geo/abut.mjs                # köprü ayağı duvarları yolun altında kalır (public/world/o)
+node tools/geo/banks.mjs               # istinat duvarları düz, önlerindeki yol düz (height.bin); lids.mjs'ten önce
+node tools/geo/lids.mjs                # tünel üstünden geçen sokaklar, köprü ucu çukurları (public/world/lids.json)
 node tools/geo/buslines.mjs            # otobüs hatları ve durak direkleri; yol numaraları değiştiği için her merge.mjs'ten sonra
 ```
 
