@@ -1,3 +1,6 @@
+import { touchMode } from '../core/touch-mode';
+import { free } from '../core/free';
+import { leanTexture } from '../render/lean';
 import * as THREE from 'three';
 import { makeMat } from '../render/material';
 import { labels } from './shopfronts';
@@ -49,12 +52,12 @@ ${WALL_GLSL}float lk(int L){ return L==${T.slate}?.5:L==${T.brick}?${tl('brick')
 `;
 // An R8 glyph atlas keeps 1,200+ individual businesses in the existing building draw call.
 // The first ten cells are reserved for address digits. The rest are indexed by streamed geometry.
-const columns=13,cellW=312,cellH=40,rows=Math.ceil((labels.length+10)/columns);
+const half=touchMode?.5:1,columns=13,cellW=312,cellH=40,rows=Math.ceil((labels.length+10)/columns);
 let _s: THREE.Texture | null = null;
 export function signs() {
   if (_s) return _s;
-  const c=document.createElement('canvas'); c.width=columns*cellW;c.height=rows*cellH;
-  const x=c.getContext('2d')!;x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';
+  const c=document.createElement('canvas'); c.width=columns*cellW*half;c.height=rows*cellH*half;
+  const x=c.getContext('2d')!;x.scale(half,half);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';
   const fonts=['700 31px Helvetica Neue, Arial','bold 31px Georgia','500 32px Futura, Arial','italic bold 30px Georgia','600 30px Gill Sans, Arial'];
   [...'0123456789',...labels].forEach((name,i)=>{
     const brand=['C&A','HEMA','De Bijenkorf','Primark','Albert Heijn'].includes(name);
@@ -64,7 +67,8 @@ export function signs() {
   });
   const a=x.getImageData(0,0,c.width,c.height).data,mask=new Uint8Array(a.length/4);
   for(let i=0;i<mask.length;i++)mask[i]=a[4*i+3];
-  const t=new THREE.DataTexture(mask,c.width,c.height,THREE.RedFormat); t.anisotropy=4;
+  free(a);
+  const t=leanTexture(new THREE.DataTexture(mask,c.width,c.height,THREE.RedFormat)); t.anisotropy=4;
   t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.needsUpdate=true;
   return _s=t;
 }

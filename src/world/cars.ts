@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import { relist, thin } from '../render/thin';
 import * as THREE from 'three';
 import { makeMat } from '../render/material';
@@ -233,7 +234,7 @@ function printPlate(x: CanvasRenderingContext2D, k: number, t: string) {
 export function ownPlate(i: number, t: string) { OWN[i] = PLATES[16 + i] = t; if (!plates) return; printPlate((plates.image as HTMLCanvasElement).getContext('2d')!, 16 + i, t); plates.needsUpdate = true; }
 /** sixteen printed Dutch plates (matte yellow, EU band, black characters), six for the player and one row of lettering: taxi sign, parcel van */
 export function plateTex() {
-  if (plates) return plates; const c = document.createElement('canvas'); c.width = 1024; c.height = 12 * PH; const x = c.getContext('2d')!, r = mulberry(404); const LT = 'BDFGHJKLNPRSTVXZ', L = () => LT[Math.floor(r() * 16)], D = () => String(Math.floor(r() * 10));
+  if (plates) return plates; const c = document.createElement('canvas'); const half = touchMode ? 0.5 : 1; c.width = 1024 * half; c.height = 12 * PH * half; const x = c.getContext('2d')!; x.scale(half, half); const r = mulberry(404); const LT = 'BDFGHJKLNPRSTVXZ', L = () => LT[Math.floor(r() * 16)], D = () => String(Math.floor(r() * 10));
   for (let i = 0; i < 16; i++) printPlate(x, i, (PLATES[i] = [`${L()}-${D()}${D()}${D()}-${L()}${L()}`, `${D()}${D()}-${L()}${L()}${L()}-${D()}`, `${L()}${L()}-${D()}${D()}${D()}-${L()}`, `${D()}-${L()}${L()}${L()}-${D()}${D()}`][i % 4]));
   for (let i = 0; i < 6; i++) printPlate(x, 16 + i, OWN[i] ?? '');
   const y = 11 * PH; x.fillStyle = '#000'; x.fillRect(0, y, 1024, PH); x.fillStyle = '#fff'; x.font = '900 104px Arial'; x.textAlign = 'center'; x.fillText('TAXI', 256, y + 102, 440); x.font = 'italic 900 84px Arial'; x.fillText('brabantpost', 768, y + 90, 490);

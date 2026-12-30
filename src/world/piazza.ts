@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { makeMat } from '../render/material';
 import type { Geo } from './geo';
 
+/** Kept outside the builders: a function made inside one would hold its whole raw model for as long as the material lives. */
+const keyOf = (s: string) => () => s;
+
 /**
  * What hangs and stands round the Piazza on 18 Septemberplein: the lit banner under the glass roof, the loose letters
  * along its western edge, the folded steel columns, and the stone pier, box windows and awning of the green store.
@@ -37,7 +40,7 @@ export class Banner {
   mesh: THREE.Group; private x: CanvasRenderingContext2D; private t: THREE.CanvasTexture; private at = -1;
   constructor(readonly w: number, readonly h: number) {
     const c = document.createElement('canvas'); c.width = 768; c.height = Math.round((768 * h) / w); this.x = c.getContext('2d')!; this.t = new THREE.CanvasTexture(c); this.t.colorSpace = THREE.SRGBColorSpace; this.t.anisotropy = 8; this.draw(0);
-    const m = makeMat({ name: 'banner', params: { map: this.t }, surface: 'gRough=.35; gAO=1.; gEmi=diffuseColor.rgb*(.42+uNight*.75);' }); m.customProgramCacheKey = () => 'banner'; const q = new THREE.PlaneGeometry(w, h); this.mesh = new THREE.Group(); for (const s of [0, 1]) { const o = new THREE.Mesh(q, m); o.rotation.y = s * Math.PI; o.position.z = s ? -0.17 : 0.17; this.mesh.add(o); }
+    const m = makeMat({ name: 'banner', params: { map: this.t }, surface: 'gRough=.35; gAO=1.; gEmi=diffuseColor.rgb*(.42+uNight*.75);' }); m.customProgramCacheKey = keyOf('banner'); const q = new THREE.PlaneGeometry(w, h); this.mesh = new THREE.Group(); for (const s of [0, 1]) { const o = new THREE.Mesh(q, m); o.rotation.y = s * Math.PI; o.position.z = s ? -0.17 : 0.17; this.mesh.add(o); }
   }
   private draw(i: number) {
     const x = this.x, W = x.canvas.width, H = x.canvas.height, text = (s: string, y: number, size: number, c: string, weight = 700, fit = 0.86) => { x.font = `${weight} ${size}px "Avenir Next Condensed", "Helvetica Neue", Arial`; const k = Math.min(1, (W * fit) / x.measureText(s).width); x.font = `${weight} ${Math.round(size * k)}px "Avenir Next Condensed", "Helvetica Neue", Arial`; x.fillStyle = c; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, W / 2, y); };

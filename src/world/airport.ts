@@ -1,3 +1,4 @@
+import { leanTexture } from '../render/lean';
 import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { G } from '../render/globals';
@@ -10,6 +11,9 @@ import { Geo } from './geo';
 import { LIVERIES, plane, wheels } from './plane';
 import { Glass } from './square';
 import { airpark } from './airpark';
+
+/** Kept outside the builders: a function made inside one would hold its whole raw model for as long as the material lives. */
+const keyOf = (s: string) => () => s;
 
 /**
  * Eindhoven Airport as it stands since the end of 2026: the terminal of 1993 with its raised hall, the hotel slab on top
@@ -96,8 +100,8 @@ function court(g: Geo, gl: Glass, lamp: (x: number, y: number, z: number, c: num
 }
 /** a board as the airport has them: yellow with black, or blue with flight times */
 function board(w: number, h: number, draw: (x: CanvasRenderingContext2D, W: number, H: number) => void, glow = 0.55) {
-  const c = document.createElement('canvas'); c.width = touchMode ? 512 : 1024; c.height = Math.max(1, Math.round((c.width * h) / w)); const t = new THREE.CanvasTexture(c); draw(c.getContext('2d')!, c.width, c.height); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const m = makeMat({ name: 'airboard', params: { map: t, transparent: true, alphaTest: 0.4 }, surface: `gRough=.4; gAO=1.; gEmi=diffuseColor.rgb*(${glow.toFixed(2)}*(.35+uNight));` }); m.customProgramCacheKey = () => 'airboard' + glow; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+  const c = document.createElement('canvas'); c.width = touchMode ? 512 : 1024; c.height = Math.max(1, Math.round((c.width * h) / w)); const t = leanTexture(new THREE.CanvasTexture(c)); draw(c.getContext('2d')!, c.width, c.height); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const m = makeMat({ name: 'airboard', params: { map: t, transparent: true, alphaTest: 0.4 }, surface: `gRough=.4; gAO=1.; gEmi=diffuseColor.rgb*(${glow.toFixed(2)}*(.35+uNight));` }); m.customProgramCacheKey = keyOf('airboard' + glow); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
 }
 const FONT = '"Helvetica Neue", Arial, sans-serif';
 const FLIGHTS = [['06:25', 'Málaga'], ['06:40', 'Budapest'], ['07:05', 'İstanbul'], ['07:30', 'Lisboa'], ['08:10', 'Milano'], ['09:15', 'Kraków'], ['10:20', 'Dublin'], ['11:45', 'Alicante'], ['12:30', 'Sofia'], ['13:55', 'Porto']];

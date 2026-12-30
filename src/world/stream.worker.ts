@@ -4,6 +4,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { buildLines } from './lines';
 import { addDetail } from './detail';
 import { repairEdges } from './edges';
+import { free } from '../core/free';
 /** the claude.ai artifact build ships 2×2 tiles per file, because an upload takes few files; a pack is [u32 header length][json name -> [offset, length]][gzip members] */
 const PACKED = !!import.meta.env.VITE_PACKS, packs = new Map<string, Promise<{ ix: Record<string, [number, number]>; b: ArrayBuffer; o: number }>>();
 const grab = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r; };
@@ -32,7 +33,7 @@ const bvh = (pos: Float32Array, idx: Uint32Array) => { const g = new THREE.Buffe
 const J: Record<string, (m: any) => Promise<[any, Transferable[]]>> = {
   async raw(m) { const b = await gun(m.url, m.bytes); return [{ b }, [b.buffer as ArrayBuffer]]; },
   /** byte planes of delta coded int16 -> int16 grid */
-  async grid(m) { const b = await gun(m.url, m.bytes); const n = b.length / 2, W = m.w; const o = new Int16Array(n); for (let i = 0; i < n; i++) o[i] = b[i] | (b[n + i] << 8); if (m.delta) for (let k = 0; k < n; k++) { const i = k % W; if (i) o[k] += o[k - 1]; else if (k) o[k] += o[k - W]; } return [{ o }, [o.buffer]]; },
+  async grid(m) { const b = await gun(m.url, m.bytes); const n = b.length / 2, W = m.w; const o = new Int16Array(n); for (let i = 0; i < n; i++) o[i] = b[i] | (b[n + i] << 8); free(b); if (m.delta) for (let k = 0; k < n; k++) { const i = k % W; if (i) o[k] += o[k - 1]; else if (k) o[k] += o[k - W]; } return [{ o }, [o.buffer]]; },
   async ground(m) { const b = await gun(m.url); const n = b.length / 4, o = new Uint8Array(b.length); for (let i = 0; i < n; i++) { o[i * 4] = b[i]; o[i * 4 + 1] = b[n + i]; o[i * 4 + 2] = b[n * 2 + i]; o[i * 4 + 3] = b[n * 3 + i]; } if (m.i !== undefined) repairEdges(o, m.i, m.j);
     if (m.half) {
       // Select a whole sample. Interpolating the class byte would invent new surfaces.

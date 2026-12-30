@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { touchMode } from '../core/touch-mode';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Geo } from '../world/geo';
 import { T } from '../render/textures';
@@ -30,9 +31,12 @@ class Studio {
 }
 const drop = (o: THREE.Object3D) => o.traverse((m) => { const q = m as THREE.Mesh; if (q.isMesh) { q.geometry.dispose(); (q.material as THREE.Material).dispose(); } });
 let pics: Record<string, string> | null = null;
-/** draws every item once into a small picture for the bag */
+/** Draws every item once into a small picture for the bag. A phone loads pictures made with tools/bake-icons.mjs:
+ *  a second WebGL context beside the city, just when loading ends, was part of what made Safari give up. */
 export function itemIcons(): Record<string, string> {
-  if (pics) return pics; pics = {}; let st: Studio; try { st = new Studio(undefined, 160); } catch { return pics; }
+  if (pics) return pics; pics = {};
+  if (touchMode) { for (const id of Object.keys(ITEMS)) pics[id] = import.meta.env.BASE_URL + 'items/' + id + '.webp'; return pics; }
+  let st: Studio; try { st = new Studio(undefined, 160); } catch { return pics; }
   for (const id of Object.keys(ITEMS) as ItemId[]) { const m = model(id); m.rotation.y = 0.45; st.s.add(m); st.r.render(st.s, st.c); pics[id] = st.r.domElement.toDataURL('image/png'); st.s.remove(m); drop(m); } st.end(); return pics;
 }
 /** One item, large, to turn round with the mouse or the arrow keys. */

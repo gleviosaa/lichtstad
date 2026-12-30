@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { touchMode } from '../core/touch-mode';
+import { free } from '../core/free';
 
 // A phone stops a page that holds the whole city twice. Once the graphics card has a
 // building, puzzle or railway, the copy in main memory serves nobody: collision has its own.
 const seen = new WeakSet<THREE.BufferGeometry>();
 function drop(this: { array: unknown }) { this.array = null; }
+function dropNow(this: { array: any }) { const a = this.array; this.array = null; free(a); }
 
 /** Lets a finished geometry give up its arrays as soon as they are uploaded. Never use it for shapes that are read, cloned or changed later. */
-export function leanGeometry(g: THREE.BufferGeometry) {
+export function leanGeometry(g: THREE.BufferGeometry, /** nobody else reads its arrays */ own = false) {
   if (!touchMode || seen.has(g)) return false;
   seen.add(g);
   if (!g.boundingSphere) g.computeBoundingSphere();
@@ -15,7 +17,7 @@ export function leanGeometry(g: THREE.BufferGeometry) {
   const all = [...Object.values(g.attributes), ...(g.index ? [g.index] : [])];
   for (const a of all) {
     const b = (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute).data : (a as THREE.BufferAttribute);
-    if (b.usage === THREE.StaticDrawUsage) b.onUpload(drop as any);
+    if (b.usage === THREE.StaticDrawUsage) b.onUpload((own ? dropNow : drop) as any);
   }
   return true;
 }
@@ -28,11 +30,23 @@ export function lean(r: THREE.WebGLRenderer, root: THREE.Object3D) {
   const { scene, cam, mat, rt } = bench;
   root.traverse((o) => {
     const m = o as THREE.Mesh, g = m.geometry;
-    if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || !g?.attributes.aMat || !leanGeometry(g)) return;
+    if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh /* its bounds are measured from the vertices */ || (m as THREE.InstancedMesh).isInstancedMesh || !g?.attributes.aMat || !leanGeometry(g, true)) return;
     const q = new THREE.Mesh(g, mat); q.frustumCulled = false; scene.add(q);
   });
   if (!scene.children.length) return;
   const was = r.getRenderTarget();
   r.setRenderTarget(rt); r.render(scene, cam); r.setRenderTarget(was);
   scene.clear();
+}
+
+/** A picture that is drawn once and never changes: after its upload the canvas or the pixels in main memory are let go. */
+export function leanTexture<T extends THREE.Texture>(t: T): T {
+  if (!touchMode) return t;
+  t.onUpdate = () => {
+    t.onUpdate = null;
+    const im = t.image as any;
+    if (im instanceof HTMLCanvasElement) im.width = im.height = 0;
+    else if (im?.data) { free(im.data); im.data = null; }
+  };
+  return t;
 }

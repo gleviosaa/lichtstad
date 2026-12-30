@@ -1,3 +1,4 @@
+import { leanTexture } from '../render/lean';
 import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { L_TRANS } from '../render/globals';
@@ -8,6 +9,9 @@ import type { Heightfield } from './heightfield';
 import type { Physics } from '../game/physics';
 import type { LampMap } from './props';
 import { Banner, column, frame, girder, letters, spots, store } from './piazza';
+
+/** Kept outside the builders: a function made inside one would hold its whole raw model for as long as the material lives. */
+const keyOf = (s: string) => () => s;
 
 /**
  * 18 Septemberplein as it really is: the two white teardrop shells (Fuksas, 2010) over the moving walkways to the
@@ -69,7 +73,7 @@ function dome(g: Geo, gl: Glass, x: number, y: number, z: number) {
     g.solid = false; g.use('metal', 0xd6dcda); for (let e = 0; e < 3; e++) { const u = T[e], w = T[(e + 1) % 3]; const kk = [key(u), key(w)].sort().join('|'); if (seen.has(kk) || (u[1] < y + 0.02 && w[1] < y + 0.02)) continue; seen.add(kk); g.strut(u, w, 0.035, 4); } }
   g.solid = true; g.use('plaster', 0xa8a8a3); g.lathe; g.push().at(x, y, z); g.lathe([[R + 0.25, -0.3], [R + 0.25, 0.16], [R - 0.2, 0.16]], 64, 2.86, 2.86 + 5.94, { hard: true }); g.pop(); g.solid = s0;
 }
-function sign(text: string, w: number, h: number, bg: string) { const c = document.createElement('canvas'); c.width = touchMode ? 512 : 1024; c.height = Math.max(1, Math.round((c.width * h) / w)); const x = c.getContext('2d')!; x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; const H = c.height; x.lineWidth = H * 0.045; x.strokeStyle = '#fff'; const cx = H * 0.75, cy = H * 0.60, r = H * 0.19; for (const s of [-1, 1]) { x.beginPath(); x.arc(cx + s * H * 0.30, cy, r, 0, 7); x.stroke(); } x.beginPath(); x.moveTo(cx - H * 0.3, cy); x.lineTo(cx - H * 0.12, cy - H * 0.30); x.lineTo(cx + H * 0.2, cy - H * 0.30); x.lineTo(cx + H * 0.3, cy); x.moveTo(cx - H * 0.12, cy - H * 0.30); x.lineTo(cx, cy); x.lineTo(cx + H * 0.2, cy - H * 0.30); x.lineTo(cx + H * 0.17, cy - H * 0.42); x.lineTo(cx + H * 0.27, cy - H * 0.42); x.stroke(); x.font = `600 ${H * 0.5}px "Helvetica Neue", Arial`; x.textBaseline = 'middle'; x.fillText(text, H * 1.55, H * 0.52, c.width - H * 1.75); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = makeMat({ name: 'sign-lit', params: { map: t }, surface: 'gRough=.5; gAO=1.; gEmi=diffuseColor.rgb*(.25+uNight*.5);' }); m.customProgramCacheKey = () => 'sign-lit'; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); }
+function sign(text: string, w: number, h: number, bg: string) { const c = document.createElement('canvas'); c.width = touchMode ? 512 : 1024; c.height = Math.max(1, Math.round((c.width * h) / w)); const x = c.getContext('2d')!; x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; const H = c.height; x.lineWidth = H * 0.045; x.strokeStyle = '#fff'; const cx = H * 0.75, cy = H * 0.60, r = H * 0.19; for (const s of [-1, 1]) { x.beginPath(); x.arc(cx + s * H * 0.30, cy, r, 0, 7); x.stroke(); } x.beginPath(); x.moveTo(cx - H * 0.3, cy); x.lineTo(cx - H * 0.12, cy - H * 0.30); x.lineTo(cx + H * 0.2, cy - H * 0.30); x.lineTo(cx + H * 0.3, cy); x.moveTo(cx - H * 0.12, cy - H * 0.30); x.lineTo(cx, cy); x.lineTo(cx + H * 0.2, cy - H * 0.30); x.lineTo(cx + H * 0.17, cy - H * 0.42); x.lineTo(cx + H * 0.27, cy - H * 0.42); x.stroke(); x.font = `600 ${H * 0.5}px "Helvetica Neue", Arial`; x.textBaseline = 'middle'; x.fillText(text, H * 1.55, H * 0.52, c.width - H * 1.75); const t = leanTexture(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = makeMat({ name: 'sign-lit', params: { map: t }, surface: 'gRough=.5; gAO=1.; gEmi=diffuseColor.rgb*(.25+uNight*.5);' }); m.customProgramCacheKey = keyOf('sign-lit'); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); }
 
 export function buildSquare(hf: Heightfield, ph: Physics, lm: LampMap): { group: THREE.Group; steps: (() => void)[]; update: (cam: THREE.Vector3) => void } {
   const group = new THREE.Group(); const G0 = hf.at(250, 42), banner = new Banner(3.5, 8.6); let bikes: THREE.InstancedMesh[] = []; const col = new THREE.Color(0xeaf2ff);

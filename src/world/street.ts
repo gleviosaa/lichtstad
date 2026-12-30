@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { HX, HZ, TILE } from '../render/globals';
 import { makeMat } from '../render/material';
@@ -113,7 +114,7 @@ export function* dress(k: number, X: number, Z: number, I: Float32Array, hf: Hei
 export function solidGeo(b: number[]) { const p: number[] = [], ix: number[] = []; for (let o = 0; o < b.length; o += 7) { const [x, y, z, a, hx, h, hz] = b.slice(o, o + 7), c = Math.cos(a), s = Math.sin(a), k = p.length / 3; for (const v of [-0.2, h]) for (const [u, w] of [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]]) p.push(x + c * u + s * w, y + v, z - s * u + c * w); for (const f of [[4, 7, 6, 5], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]) ix.push(k + f[0], k + f[1], k + f[2], k + f[0], k + f[2], k + f[3]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; }
 
 // ---------------------------------------------------------------- name plates: one layer of a small text texture for each loaded tile
-const W = 512, H = 768, ROW = 32, LAY = 32; let _tx: THREE.DataArrayTexture | null = null, _pm: THREE.Material | null = null, _cv: CanvasRenderingContext2D; const spare = Array.from({ length: LAY }, (_, i) => i);
+const W = 512, H = 768, ROW = 32, LAY = touchMode ? 16 : 32; let _tx: THREE.DataArrayTexture | null = null, _pm: THREE.Material | null = null, _cv: CanvasRenderingContext2D; const spare = Array.from({ length: LAY }, (_, i) => i);
 export function plateMesh(list: Plate[], ox: number, oz: number): THREE.Mesh | null {
   if (!list.length || !spare.length) return null; if (!_tx) { _tx = new THREE.DataArrayTexture(new Uint8Array(W * H * LAY), W, H, LAY); _tx.format = THREE.RedFormat; _tx.minFilter = THREE.LinearMipmapLinearFilter; _tx.magFilter = THREE.LinearFilter; _tx.generateMipmaps = true; _tx.anisotropy = 8; const c = document.createElement('canvas'); c.width = W; c.height = H; _cv = c.getContext('2d', { willReadFrequently: true })!; }
   const L = spare.pop()!, x = _cv; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.fillStyle = '#fff'; x.font = '600 21px Helvetica Neue, Arial, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left'; const row = new Map<string, [number, number]>(); const p: number[] = [], n: number[] = [], uv: number[] = [], st: number[] = [], ix: number[] = [];

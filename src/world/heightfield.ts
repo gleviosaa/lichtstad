@@ -1,4 +1,5 @@
 import { touchMode } from '../core/touch-mode';
+import { free } from '../core/free';
 import { lidAt, loadLids } from './lids';
 import { sinkQuays } from './quays';
 import * as THREE from 'three';
@@ -19,7 +20,7 @@ export class Heightfield {
     const t = (this.tex = new THREE.DataTexture(f, GW, GH, THREE.RedFormat, THREE.HalfFloatType)); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; G.uHeightMap.value = t;
     // The full-resolution CPU survey stays in h. The half-float staging copy
     // is only needed until WebGL has consumed it. Context loss reloads the game.
-    if (touchMode) t.onUpdate = () => { t.image.data = null; t.onUpdate = null; };
+    if (touchMode) t.onUpdate = () => { t.image.data = null; t.onUpdate = null; free(f); };
     // where cold air gathers in the morning: over water, and thinner over meadows and reeds (32 m cells, blurred)
     { const Q = 32, mw = Math.ceil(WX / Q), mh = Math.ceil(WZ / Q), a = new Float32Array(mw * mh), o = new Uint8Array(mw * mh); for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { let s = 0; for (let j = 4; j < Q; j += 8) for (let k = 4; k < Q; k += 8) { const v = this.ids[Math.min(WZ - 1, y * Q + j) * WX + Math.min(WX - 1, x * Q + k)]; s += v === ID.water ? 2.4 : v === ID.reed ? 1.6 : v === ID.meadow || v === ID.crop ? 0.75 : v === ID.grass ? 0.3 : 0; } a[y * mw + x] = s / 16; }
       for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { let s = 0, w = 0; for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const X = x + k, Y = y + j; if (X < 0 || Y < 0 || X >= mw || Y >= mh) continue; const g = (2 - Math.abs(j)) * (2 - Math.abs(k)); s += a[Y * mw + X] * g; w += g; } o[y * mw + x] = Math.min(255, (s / w) * 200); }
@@ -44,6 +45,7 @@ export class Heightfield {
       used += end - k;
     }
     this.wl = data.slice(0, used);
+    free(data);
     this.waterOffsets = offsets;
   }
   private waterAt(k: number) {
@@ -84,6 +86,7 @@ export class Heightfield {
     }
     this.surfaceIndex = index;
     this.ids = packed;
+    free(data);
   }
   id(x: number, z: number) {
     const i = Math.floor(x + HX), j = Math.floor(z + HZ);

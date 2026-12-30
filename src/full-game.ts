@@ -1,6 +1,7 @@
 import { Game } from './game/game';
 import { UI } from './ui/ui';
 import { touchMode } from './core/touch-mode';
+import { bootStep } from './core/boot-log';
 import { mobilePreset } from './render/quality';
 if (touchMode) {
   mobilePreset();
@@ -26,4 +27,4 @@ canvas.addEventListener('webglcontextlost', () => {
 const g = new Game(canvas);
 (window as any).game = g;
 const ui = g.params.has('headless') ? null : new UI(g); (window as any).ui = ui; g.ui = ui;
-export const started = g.start((p, s) => ui?.progress(p, s)).then(() => ui?.ready());
+export const started = g.start((p, s) => { bootStep(s); ui?.progress(p, s); }).then(() => ui?.ready());

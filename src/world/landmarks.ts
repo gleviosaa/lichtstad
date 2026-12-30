@@ -1,3 +1,4 @@
+import { leanTexture } from '../render/lean';
 import { touchMode } from '../core/touch-mode';
 import { cityHall } from './cityhall';
 import { STN, station } from './station';
@@ -19,6 +20,9 @@ import { lerp } from '../core/noise';
 import type { Physics } from '../game/physics';
 import type { Heightfield } from './heightfield';
 import type { LampMap } from './props';
+
+/** Kept outside the builders: a function made inside one would hold its whole raw model for as long as the material lives. */
+const keyOf = (s: string) => () => s;
 
 type V3 = [number, number, number];
 export { EVO, EVO_DOME } from './evoluon';
@@ -116,7 +120,7 @@ export function wheel(g: Geo, R: number, w: number) { for (const s of [-1, 1]) {
 export function flyingPins(g: Geo, lamp: LampFn) { const pin = (x: number, y: number, z: number, rx: number, ry: number, k = 1) => g.with(x, y, z, ry, () => { g.use('plaster', 0xf0c21a); g.lathe([[0.55, 0], [0.75, 0.3], [1.15, 2.0], [1.22, 2.9], [0.95, 4.4], [0.55, 5.6], [0.46, 6.2], [0.58, 6.9], [0.66, 7.4], [0.5, 8.0], [0.05, 8.35]], 24); noCol(g, () => { g.use('plaster', 0xc4212a); g.lathe([[0.60, 5.55], [0.52, 5.85]], 24); g.lathe([[0.50, 6.15], [0.50, 6.4]], 24); }); }, rx, 0, k); pin(0, -0.3, 0, 0.12, 0.3); pin(4.5, -0.4, 2.5, 0.5, 1.4); pin(-4, 0.4, 3.2, 1.25, 2.6); pin(3.5, 0.9, -4.8, -1.4, 0.7); pin(-5.5, -0.5, -3.4, -0.35, 0.2); pin(8.5, 1.0, -2, 1.5, 0.4); pin(-9.5, 0.8, 1, 1.46, 5.2); pin(0.5, 1.2, 8.8, 1.62, 1.0); pin(-8.6, -0.5, 6.4, 0.3, 3.9); pin(7.2, 0.9, 6.2, 1.42, 2.2); g.use('plaster', 0x1b2a6b); g.sphere(-2.5, 0.4, -10.5, 2.5, 32); for (let i = 0; i < 4; i++) lamp(Math.cos(i * 1.57) * 8, 0.5, Math.sin(i * 1.57) * 8, 0xffe9a8, 9, 1); }
 
 /** flat lettering, lit from within after dark */
-export function lettering(text: string, w: number, h: number, bg: string | null, fg: string, glow = 0.5) { const c = document.createElement('canvas'); c.width = touchMode ? 512 : 2048; c.height = Math.max(32, Math.round((c.width * h) / w)); const x = c.getContext('2d')!; if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); } x.fillStyle = fg; x.font = `700 ${Math.round(c.height * 0.72)}px "Helvetica Neue", Arial`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, c.width / 2, c.height * 0.53, c.width * 2000 / 2048); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = makeMat({ name: 'lettering', params: { map: t, alphaTest: bg ? 0 : 0.4 }, surface: `gRough=.5; gAO=1.; gEmi=diffuseColor.rgb*(.05+uNight*${glow.toFixed(2)});` }); m.customProgramCacheKey = () => 'lettering' + (bg ? 1 : 0) + glow; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); }
+export function lettering(text: string, w: number, h: number, bg: string | null, fg: string, glow = 0.5) { const c = document.createElement('canvas'); c.width = touchMode ? 512 : 2048; c.height = Math.max(32, Math.round((c.width * h) / w)); const x = c.getContext('2d')!; if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); } x.fillStyle = fg; x.font = `700 ${Math.round(c.height * 0.72)}px "Helvetica Neue", Arial`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, c.width / 2, c.height * 0.53, c.width * 2000 / 2048); const t = leanTexture(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = makeMat({ name: 'lettering', params: { map: t, alphaTest: bg ? 0 : 0.4 }, surface: `gRough=.5; gAO=1.; gEmi=diffuseColor.rgb*(.05+uNight*${glow.toFixed(2)});` }); m.customProgramCacheKey = keyOf('lettering' + (bg ? 1 : 0) + glow); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); }
 /** the clock on the little tower above the old museum's entrance (Kropholler, 1936), its copper bell cage and stone doorway */
 export function museumClock(g: Geo, lamp: LampFn) { clockFace(g, 1.25); noCol(g, () => { g.with(0, 0, 0.24, 0, () => hand(g, 0.7, 0.13), 0, 0.94); g.with(0, 0, 0.30, 0, () => hand(g, 1.02, 0.09), 0, -1.05); g.use('plaster', 0xbdb5a3); g.box(0, -2.0, 0.05, 4.2, 0.22, 0.25); g.box(0, 1.75, 0.05, 4.2, 0.22, 0.25); }); lamp(0, -13, 5, 0xffdca0, 11, 0.8); }
 

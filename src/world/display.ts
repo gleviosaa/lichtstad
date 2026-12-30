@@ -1,3 +1,4 @@
+import { leanTexture } from '../render/lean';
 import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 
@@ -108,5 +109,5 @@ export function displays() {
     for (let i = 0; i < 9; i++) line(0.008 + r() * 0.008, line2, X - 1.1 + r() * 2.2, 0.78, X - 1.1 + r() * 0.01 + i * 0.25, 0.70 - r() * 0.35); };
   cell(0, 3456, 1024, 384, 41, () => { piece(1.6, 'GLOEI', ['#f6c33c', '#e4572e'], '#f4ead2', 92, -0.03); piece(4.8, '040', ['#57c4b8', '#1f6f8b'], '#e8f2ee', 128, 0.03); });
   cell(1024, 3456, 1024, 384, 43, () => { piece(1.6, 'LICHT', ['#e9e4f2', '#8f7ac0'], '#2c2540', 90, 0.02); x.lineCap = 'round'; for (const [X, col] of [[4.2, '#1d1f24'], [5.4, '#a3322c']] as [number, string][]) { line(0.035, col, X - 0.35, 1.2, X - 0.2, 1.5, X - 0.05, 1.18, X + 0.1, 1.52, X + 0.22, 1.2, X + 0.5, 1.42); line(0.022, col, X - 0.4, 1.06, X + 0.55, 1.12); } });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = true; t.anisotropy = 4; t.minFilter = THREE.LinearMipmapLinearFilter; return (_t = t);
+  const t = leanTexture(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = true; t.anisotropy = 4; t.minFilter = THREE.LinearMipmapLinearFilter; return (_t = t);
 }

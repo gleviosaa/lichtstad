@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { touchMode } from '../core/touch-mode';
 import { G } from '../render/globals';
 import { cloudLen, crownGeo, crownMat, grow, leafCloud, LS, nearLeafMat, SPEC, uDetail, woodGeo, woodMat, type Spec } from '../world/trees';
 import type { Puzzle } from './kit';
@@ -6,7 +7,7 @@ import type { Puzzle } from './kit';
 const CELL = 4.4;
 /** One very old oak, grown with the same rules as every other tree in the city, only four times as heavy. Its crown is cut in blocks, so the leaves around the climber are complete while the far side stays cheap. */
 export function bigOak(k: Puzzle, x: number, y: number, z: number, h = 25, r = 1.2) {
-  const S: Spec = { ...SPEC.oak, h, r, clear: 6.2, crown: [11.5, 9.6, 11.5], seed: 47, fork: 0, limbs: 34, subs: 14, twigs: 11, twigLen: 0.95, leaves: 170000, gnarl: 0.17, lobes: 0.14, gap: 0.22, dead: 3, roots: 9 }; const t = grow(S); const trunk = t.T[0]; const g = new THREE.Group(); g.position.set(x, y, z); g.userData.dyn = true; const tint = new THREE.Color().setRGB(S.col[0], S.col[1], S.col[2], THREE.LinearSRGBColorSpace);
+  const S: Spec = { ...SPEC.oak, h, r, clear: 6.2, crown: [11.5, 9.6, 11.5], seed: 47, fork: 0, limbs: 34, subs: 14, twigs: 11, twigLen: 0.95, leaves: 170000, gnarl: 0.17, lobes: 0.14, gap: 0.22, dead: 3, roots: 9 }; /* fewer, larger leaves on a phone */ if (touchMode) { const f = 0.2; S.leaves = Math.ceil(S.leaves * f); S.leaf = { ...S.leaf, L: S.leaf.L / Math.sqrt(f) }; } const t = grow(S); const trunk = t.T[0]; const g = new THREE.Group(); g.position.set(x, y, z); g.userData.dyn = true; const tint = new THREE.Color().setRGB(S.col[0], S.col[1], S.col[2], THREE.LinearSRGBColorSpace);
   const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, shadow: boolean) => { const m = new THREE.InstancedMesh(geo, mat, 1); m.setMatrixAt(0, k.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))); m.matrixWorldAutoUpdate = false; m.matrixAutoUpdate = false; m.matrixWorld.identity(); m.setColorAt(0, tint); m.castShadow = shadow; m.frustumCulled = false; m.userData.dyn = true; return m; };
   const wood = new THREE.Mesh(woodGeo(t, 0), woodMat()); wood.castShadow = true; wood.userData.dyn = true; g.add(wood);
   // the crown from further off, and the shadow it throws from nearby (the player stands inside, so its size cannot follow the distance to the trunk)

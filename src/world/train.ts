@@ -1,3 +1,4 @@
+import { leanTexture } from '../render/lean';
 import * as THREE from 'three';
 import { Hull, rideLods, rideMat, ringsZ, wallProf, type Ride } from './coach';
 import { YB } from '../render/globals';
@@ -28,7 +29,7 @@ function geo(k: number, lod: number) {
   return H.build();
 }
 let board: THREE.CanvasTexture | null = null;
-const boardTex = () => { if (board) return board; const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d')!; x.fillStyle = '#000'; x.fillRect(0, 0, 512, 256); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.font = '700 44px Arial, sans-serif'; ['Den Haag C.', 'Maastricht', 'Weert', 'Deurne'].forEach((s, i) => x.fillText(s, 256, i * 64 + 34, 480)); board = new THREE.CanvasTexture(c); board.colorSpace = THREE.NoColorSpace; board.anisotropy = 4; return board; };
+const boardTex = () => { if (board) return board; const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d')!; x.fillStyle = '#000'; x.fillRect(0, 0, 512, 256); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.font = '700 44px Arial, sans-serif'; ['Den Haag C.', 'Maastricht', 'Weert', 'Deurne'].forEach((s, i) => x.fillText(s, 256, i * 64 + 34, 480)); board = leanTexture(new THREE.CanvasTexture(c)); board.colorSpace = THREE.NoColorSpace; board.anisotropy = 4; return board; };
 const f1 = (v: number) => v.toFixed(3);
 function set(k: number): Ride {
   const ic = k < 2, cab = k % 2 === 0, h = TRAIN_L[k] / 2, [d0, d1] = TRAIN_DOOR[k], B = TRAIN_B[k]; const za = cab ? -h + (ic ? 3.1 : 3.5) : -h + 0.5, zb = h - 0.5; // passenger room
