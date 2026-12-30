@@ -1,3 +1,4 @@
+import { trudoPlants } from './trudo';
 import { inStop } from './stop-data';
 import * as THREE from 'three';
 import { G, HX, HZ, WX, WZ, WEST, L_MIRROR, L_NOREFLECT, L_SHADOW, NX, NZ, TILE } from '../render/globals';
@@ -39,6 +40,8 @@ export class Forest {
       }
       this.tiles[k] = A; pits[k] = pit;
     }
+    // the trees in the troughs of the Trudo tower
+    { const add = new Map<number, number[]>(); let q = 5e5; for (const [x, y, z, H, sp] of trudoPlants()) { q++; const k = Math.floor((z + HZ) / TILE) * NX + Math.floor((x + HX) / TILE), kd = pick(sp, H, q), S = K[kd].S, v = Math.round((0.8 + 0.2 * h(q)) * 255); let l = add.get(k); if (!l) add.set(k, (l = [])); const b = Math.floor((z + HZ) / B) * nb[0] + Math.floor((x + HX) / B); bl[b].push(k, this.tiles[k].length + l.length); l.push(x, y, z, h(q) * 6.283, H / S.h, (v << 16) | (v << 8) | Math.round(v * 0.9), kd, 0.95 + 0.2 * h(q + 0.4), 0, 0); } for (const [k, l] of add) { const A = new Float32Array(this.tiles[k].length + l.length); A.set(this.tiles[k]); A.set(l, this.tiles[k].length); this.tiles[k] = A; } }
     this.canopy(K);
     this.pits = new TreePits(pits); this.group.add(this.pits.mesh);
     const mat = this.impostor(); const base = new THREE.PlaneGeometry(2, 1); base.translate(0, 0.5, 0);
