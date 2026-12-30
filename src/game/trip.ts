@@ -6,7 +6,7 @@ import { rowsOf, SEAT, trainCabin } from '../world/cabin';
 import { damp } from '../core/noise';
 import { BusRide } from './busride';
 import { Lift } from './lift';
-import { tx } from '../ui/text';
+import { byHand, tx } from '../ui/text';
 
 const FLIP = new THREE.Matrix4().makeRotationY(Math.PI), _v = new THREE.Vector3();
 /** A ride on the Sprinter between Eindhoven Centraal and Strijp-S: get in at an open door, look out of the window or watch from outside, get off at the next stop. */
@@ -33,7 +33,7 @@ export class Trip {
   use() { const g = this.g; if (this.lift.who || (!this.t && !this.bus.a && !this.cand && this.lift.ready)) return this.lift.use(); if (this.bus.a || (!this.t && !this.cand)) return this.bus.use(); if (this.t) { g.rooms.fade(() => this.leave()); return true; } const q = this.cand; if (!q || g.rooms.busy) return false; q.t.dwell = Math.max(q.t.dwell, 4); g.rooms.fade(() => this.board(q.t, q.c)); return true; }
   private board(t: Train, c: number) {
     const g = this.g, P = g.player; if (P.biking) P.mount(false); this.t = t; this.c = c; this.from = t.stops[0]?.halt.name ?? ''; this.said = 0; t.dwell = Math.min(t.dwell, 5); P.driving = true; P.vel.set(0, 0, 0); const R = rowsOf(t.kinds[c]); this.row = R[0] ?? 0; this.sd = -(c === t.kinds.length - 1 ? -t.side : t.side); this.h = t.h; g.rig.dist = 8; this.rides++; this.look(); this.follow();
-    this.on.toast?.(tx('C ile dışarıdan bak, Enter ile yolu atla', 'C looks from outside, Enter skips the ride'));
+    this.on.toast?.(byHand(tx('C ile dışarıdan bak, Enter ile yolu atla', 'C looks from outside, Enter skips the ride')));
   }
   /** turn the eyes: out of the window and a little ahead, or from behind the train */
   private look() { const g = this.g, t = this.t!, r = g.rig; if (this.view) { this.frame(t, this.c, this.m); const s = _v.set(this.sd * 0.86, 0, -0.5).transformDirection(this.m); r.yaw = Math.atan2(-s.x, -s.z); r.pitch = 0.04; } else { r.yaw = t.h + Math.PI + 0.45; r.pitch = 0.16; } r.snap(); }

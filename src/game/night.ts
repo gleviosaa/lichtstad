@@ -2,7 +2,7 @@ import {StreetLife} from './street-life';
 import {Wardrobe} from './wardrobe';
 import {errands} from './errands';
 import type { Game } from './game';
-import { tx } from '../ui/text';
+import { byHand, tx } from '../ui/text';
 import type { Reply, Talk } from '../ui/conversation';
 import type { Walker } from './people';
 import { destination,stores } from './venues';
@@ -35,7 +35,7 @@ export class Night {
   }
   get hint(){
     const i=this.current,v=stores[i];if(!v)return '';
-    if(this.flags.has('tape:'+v.id))return !this.next&&!this.ending?tx('Kayıt cihazında kararını ver','Choose an ending at the tape deck'):tx('Kapıdan çık veya M ile haritaya bak','Leave by the double doors or open M');
+    if(this.flags.has('tape:'+v.id))return !this.next&&!this.ending?tx('Kayıt cihazında kararını ver','Choose an ending at the tape deck'):byHand(tx('Kapıdan çık veya M ile haritaya bak','Leave by the double doors or open M'));
     return this.flags.has('heard:'+v.id)?tx('Sağdaki kayıt cihazını incele','Inspect the tape deck on the right'):tx('Tezgahtaki görevliyle konuş','Talk to the person behind the counter');
   }
   prompt(){

@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 export type Lang = 'tr' | 'en';
 type S = Record<string, [string, string]>; // [tr, en]
 const D: S = {
@@ -15,8 +16,14 @@ const PZ: Record<string, [string, string]> = {
 export let lang: Lang = (localStorage.getItem('lichtstad.lang') as Lang) || (navigator.language.startsWith('tr') ? 'tr' : 'en');
 export const setLang = (l: Lang) => { lang = l; localStorage.setItem('lichtstad.lang', l); };
 export const tx = (tr: string, en: string) => (lang === 'tr' ? tr : en);
+/** On a touch screen there are no keys: the same sentence with the names of the buttons. */
+const HANDS: [RegExp, string][] = [
+  [/E’ye basıp/g, 'Kullan’a dokunup'], [/E’ye bas/g, 'Kullan’a dokun'], [/\bE ile/g, 'Kullan düğmesiyle'], [/\bB ile/g, 'Bisiklet düğmesiyle'], [/\bC ile/g, 'Kamera düğmesiyle'], [/\bC görüşü/g, 'Kamera düğmesi görüşü'], [/\bEnter ile/g, 'Geç ile'], [/M ile haritaya bak/g, 'haritayı aç'],
+  [/Press E\b/g, 'Tap Use'], [/press E\b/g, 'tap Use'], [/Press B\b/g, 'Tap Bike'], [/\bE (gets|puts)/g, 'Use $1'], [/\bC (changes|looks)/g, 'View $1'], [/Enter skips/g, 'Skip skips'], [/open M\b/g, 'open the map'],
+];
+export const byHand = (s: string) => (touchMode ? HANDS.reduce((a, [r, w]) => a.replace(r, w), s) : s);
 export const t = (k: string) => D[k]?.[lang === 'tr' ? 0 : 1] ?? k;
 /** hidden places have no landmark name of their own */
 const PLACE_TR: Record<string, string> = { 'Under the Lichttoren': 'Lichttoren’in altı', 'Behind the Klokgebouw': 'Klokgebouw’un arkası', 'Under the Dommel': 'Dommel’in altı', 'Under the station': 'İstasyonun altı', 'Eindhoven Centraal': 'Eindhoven Centraal', 'Strijp-S': 'Strijp-S' };
 export const placeText = (s: string) => (lang === 'tr' ? PLACE_TR[s] ?? s : s);
-export const puzzleText = (p: { id: string; title: string; hint: string }): [string, string] => (lang === 'tr' && PZ[p.id] ? PZ[p.id] : [p.title, p.hint]);
+export const puzzleText = (p: { id: string; title: string; hint: string }): [string, string] => (lang === 'tr' && PZ[p.id] ? [PZ[p.id][0], byHand(PZ[p.id][1])] : [p.title, byHand(p.hint)]);

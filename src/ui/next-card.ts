@@ -14,6 +14,7 @@ export const NEXT_CSS=`
 .hud.imm .nx{opacity:0}.hud.imm.peek .nx:not(.off){opacity:1}
 .t1 .nx{font-size:17px}.t2 .nx{font-size:19px}
 @media(max-width:760px){.nx{max-width:70vw}}
+#ui:has(.sw8:not(.off)) .nx{opacity:0!important;pointer-events:none}
 .touch #ui .nx{left:var(--left);bottom:auto;max-width:min(330px,62vw);font-size:13px;padding:2px 2px 2px 10px}.touch #ui .nx button{min-height:44px;min-width:40px}
 @media(max-height:500px){.touch #ui .nx{max-width:290px}}
 `;

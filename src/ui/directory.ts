@@ -1,7 +1,8 @@
+import { kindName } from './kinds';
 import {touchMode} from '../core/touch-mode';
 import type { Game } from '../game/game';
 import { stores,search,distance,destination,byId,type Venue } from '../game/venues';
-import { tx } from './text';
+import { byHand, tx } from './text';
 import type { WorldMap } from './minimap';
 import { JOBS,type JobId } from '../game/orders';
 import { jobName } from '../game/work';
@@ -76,14 +77,14 @@ export class Directory{
     const items=search(this.input.value,this.filter,this.g.hpos);
     const old=this.list.scrollTop;this.list.replaceChildren();
     if(this.filter==='story'){
-      const d=make('p',tx('Altı dükkân, altı tanık. Kayıp yayını bul. İçeri girmek için kapıda E’ye bas.','Six shops, six witnesses. Piece together the lost broadcast. Press E at a shop entrance.'));d.className='compact';this.list.append(d);
+      const d=make('p',byHand(tx('Altı dükkân, altı tanık. Kayıp yayını bul. İçeri girmek için kapıda E’ye bas.','Six shops, six witnesses. Piece together the lost broadcast. Press E at a shop entrance.')));d.className='compact';this.list.append(d);
     }
     if(!items.length)this.list.append(make('aside',tx('Sonuç bulunamadı','No places found')));
     for(const v of items.slice(0,this.count)){
       const b=btn('',()=>this.select(v)); b.dataset.id=v.id;
       const i=stores.indexOf(v),done=this.g.story.flags.has('tape:'+v.id);
       const symbol=make('i',i>=0?done?'✓':'0'+(i+1):v.name.charAt(0).toUpperCase());symbol.style.color=tint(v);symbol.style.background=tint(v)+'20';
-      const text=make('div');text.append(make('b',v.name),make('small',v.address||v.type.replaceAll('_',' ')));
+      const text=make('div');text.append(make('b',v.name),make('small',v.address||kindName(v.type)));
       b.append(symbol,text,make('em',meters(distance(v,this.g.hpos))));b.classList.toggle('selected',this.selected===v);this.list.append(b);
     }
     if(items.length>this.count)this.list.append(btn(tx('Daha fazla','Show more')+' · '+items.length,()=>{this.count+=20;this.refresh()}));
@@ -109,7 +110,7 @@ export class Directory{
       const go=btn(tx('Yolu göster','Show the way'),()=>{this.g.work.guide(this.job);this.close();});go.className='primary';this.detail.append(go);
     }const v=this.selected;
     if(v){
-      this.detail.append(make('b',v.name),make('small',v.address||v.type.replaceAll('_',' ')));
+      this.detail.append(make('b',v.name),make('small',v.address||kindName(v.type)));
       const route=btn(tx('Yol tarifi','Route'),()=>{this.g.route.pin=destination(v);this.g.route.update(9,null);this.close()});route.className='primary';
       if(!this.g.route.job&&!this.g.work.run.active)this.detail.append(route);
       if(!this.g.drive.in&&!this.g.trip.riding&&(!this.g.rooms.inside||this.g.night.current>=0))this.detail.append(btn(tx('Yakına git','Travel nearby'),()=>this.travel(v)));

@@ -3,7 +3,7 @@ import type { Game } from './game';
 import type { Friend } from './friend';
 import { CARS } from '../world/cars';
 import { seated, seatsOf } from './seat';
-import { tx } from '../ui/text';
+import { byHand, tx } from '../ui/text';
 
 const V = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
 
@@ -61,7 +61,7 @@ export class Lift {
     this.h = f.yaw;
     this.look();
     this.follow();
-    this.o.toast(tx('C görüşü değiştirir, E ile inersin', 'C changes the view, E gets you out'));
+    this.o.toast(byHand(tx('C görüşü değiştirir, E ile inersin', 'C changes the view, E gets you out')));
   }
   look() {
     const r = this.g.rig;

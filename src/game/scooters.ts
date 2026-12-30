@@ -3,7 +3,7 @@ import type { Game } from './game';
 import { whole } from './bike';
 import { openSpot, PLACES } from './places';
 import { archMat } from '../world/geo';
-import { tx } from '../ui/text';
+import { byHand, tx } from '../ui/text';
 
 interface Parked { x: number; y: number; z: number; yaw: number; tag: string; solid: boolean }
 /** euros to unlock, and for every further stretch of so many seconds */
@@ -34,7 +34,7 @@ export class Scooters {
   }
   private rent(s: Parked) {
     const g = this.g, P = g.player; if (!g.wallet.spend(FARE.start)) return; this.g.ph.dropStatic(s.tag); this.list.splice(this.list.indexOf(s), 1); this.dirty = true; const F = Math.sin(s.yaw), K = Math.cos(s.yaw), out = [1.3, 0].find((d) => !g.ph.overlaps(new THREE.Vector3(s.x + F * d, s.y + 0.4, s.z + K * d), 0.3, 1.2)) ?? 0; P.teleport(new THREE.Vector3(s.x + F * out, s.y + 0.02, s.z + K * out), s.yaw); P.grounded = true; g.rig.yaw = s.yaw + Math.PI;
-    g.bike.use('scooter'); if (!P.mount(true)) { g.wallet.earn(FARE.start); this.put(s.x, s.z, s.yaw, s.y); return; } P.motor = true; this.riding = { t: 0, paid: FARE.start }; g.quest.on.toast?.(tx('Scooter senin. Durunca E ile bırakırsın.', 'The scooter is yours. Stop and press E to end the ride.')); g.life.store();
+    g.bike.use('scooter'); if (!P.mount(true)) { g.wallet.earn(FARE.start); this.put(s.x, s.z, s.yaw, s.y); return; } P.motor = true; this.riding = { t: 0, paid: FARE.start }; g.quest.on.toast?.(byHand(tx('Scooter senin. Durunca E ile bırakırsın.', 'The scooter is yours. Stop and press E to end the ride.'))); g.life.store();
   }
   /** the ride is over; the scooter stays here */
   end() {
