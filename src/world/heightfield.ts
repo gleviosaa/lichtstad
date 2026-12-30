@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import { lidAt, loadLids } from './lids';
 import { sinkQuays } from './quays';
 import * as THREE from 'three';
@@ -13,7 +14,7 @@ export const DEEP = 14;
 export class Heightfield {
   h!: Int16Array; wl!: Int16Array; ids!: Uint8Array; tex!: THREE.DataTexture; cells: { x: number; z: number; y: number; n: number }[] = [];
   async load(L: Loader) {
-    const [h, w, i] = await Promise.all([L.run({ k: 'grid', url: 'world/height.bin', w: GW, delta: true }, -9), L.run({ k: 'grid', url: 'world/wlevel.bin', w: GW, delta: false }, -9), L.run({ k: 'raw', url: 'world/ids.bin' }, -9)]);
+    const [h, w, i] = await Promise.all([L.run({ k: 'grid', url: 'world/height.bin', w: GW, bytes: 2 * GW * GH, delta: true }, -9), L.run({ k: 'grid', url: 'world/wlevel.bin', w: GW, bytes: 2 * GW * GH, delta: false }, -9), L.run({ k: 'raw', url: 'world/ids.bin', bytes: WX * WZ }, -9)]);
     this.h = h.o; this.wl = w.o; this.ids = i.b; await sinkQuays(L.base, this.h, this.ids); await loadLids(L.base, this.h); const f = new Uint16Array(this.h.length); for (let k = 0; k < f.length; k++) f[k] = THREE.DataUtils.toHalfFloat(this.h[k] * 0.01 - YB);
     const t = (this.tex = new THREE.DataTexture(f, GW, GH, THREE.RedFormat, THREE.HalfFloatType)); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; G.uHeightMap.value = t;
     // where cold air gathers in the morning: over water, and thinner over meadows and reeds (32 m cells, blurred)
@@ -22,6 +23,30 @@ export class Heightfield {
       const q = new THREE.DataTexture(o, mw, mh, THREE.RedFormat, THREE.UnsignedByteType); q.minFilter = q.magFilter = THREE.LinearFilter; q.unpackAlignment = 1; q.needsUpdate = true; G.uMistMap.value = q; }
     // coarse index of water bodies: culls the mirror pass and picks its plane
     const C = 16; for (let cz = 0; cz < GH - 1; cz += C) for (let cx = 0; cx < GW - 1; cx += C) { let s = 0, n = 0; for (let j = 0; j < C; j += 2) for (let q = 0; q < C; q += 2) { const v = this.wl[(cz + j) * GW + cx + q]; if (v !== NOWATER) { s += v; n++; } } if (n > 3) this.cells.push({ x: cx * 2 - HX + C, z: cz * 2 - HZ + C, y: (s / n) * 0.01 - YB, n }); }
+    if (touchMode) this.packWater();
+  }
+  private waterOffsets?: Int32Array;
+  // Preserve the full survey at the shoreline. Most 64-sample runs are dry.
+  private packWater() {
+    const data = this.wl;
+    const offsets = new Int32Array(Math.ceil(data.length / 64)).fill(-1);
+    let used = 0;
+    for (let k = 0; k < data.length; k += 64) {
+      const end = Math.min(data.length, k + 64);
+      let i = k;
+      while (i < end && data[i] === NOWATER) i++;
+      if (i === end) continue;
+      offsets[k >> 6] = used;
+      data.copyWithin(used, k, end);
+      used += end - k;
+    }
+    this.wl = data.slice(0, used);
+    this.waterOffsets = offsets;
+  }
+  private waterAt(k: number) {
+    if (!this.waterOffsets) return this.wl[k];
+    const start = this.waterOffsets[k >> 6];
+    return start < 0 ? NOWATER : this.wl[start + (k & 63)];
   }
   /** height of the street: over a tunnel that is the lid on it */
   at(x: number, z: number) { const y = lidAt(x, z), f = this.floor(x, z); return y > f ? y : f; }
@@ -38,5 +63,5 @@ export class Heightfield {
   normal(x: number, z: number, o = new THREE.Vector3()) { const e = 1; return o.set(this.floor(x - e, z) - this.floor(x + e, z), 2 * e, this.floor(x, z - e) - this.floor(x, z + e)).normalize(); }
   id(x: number, z: number) { const i = Math.floor(x + HX), j = Math.floor(z + HZ); return i < 0 || j < 0 || i >= WX || j >= WZ ? ID.meadow : this.ids[j * WX + i]; }
   /** water surface height at this spot, or -Infinity on dry land */
-  water(x: number, z: number) { const i = Math.floor((x + HX) * 0.5), j = Math.floor((z + HZ) * 0.5); let m = -Infinity; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const q = i + a, r = j + b; if (q < 0 || r < 0 || q >= GW || r >= GH) continue; const v = this.wl[r * GW + q]; if (v !== NOWATER) m = Math.max(m, v * 0.01 - YB); } return m; }
+  water(x: number, z: number) { const i = Math.floor((x + HX) * 0.5), j = Math.floor((z + HZ) * 0.5); let m = -Infinity; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const q = i + a, r = j + b; if (q < 0 || r < 0 || q >= GW || r >= GH) continue; const v = this.waterAt(r * GW + q); if (v !== NOWATER) m = Math.max(m, v * 0.01 - YB); } return m; }
 }

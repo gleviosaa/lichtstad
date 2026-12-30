@@ -60,7 +60,7 @@ void iron(vec2 q,float r,float w,inout vec3 A,inout float R,inout vec2 N,inout f
 void gully(vec2 q,float w,inout vec3 A,inout float R,inout float O){ // street drain, q.x along the kerb
   vec2 h=vec2(.23,.15); vec2 e=h-abs(q); float d=min(e.x,e.y); float in1=smoothstep(-w,w,d); if(in1<=0.) return; float fr=smoothstep(.028+w,.028-w,d); float bar=smoothstep(.22,.30,abs(fract(q.x*15.)-.5)); bar=mix(bar,.45,smoothstep(.01,.03,w)); vec3 c=mix(vec3(.085,.078,.072),mix(vec3(.004),vec3(.095,.088,.08),bar),1.-fr); A=mix(A,c,in1); R=mix(R,.55,in1); O=mix(O,mix(.35,1.,max(bar,fr)),in1); }
 // signed distance to the border of one class, positive inside it
-float sdfAt(vec2 xz,int lay,int is){ vec2 p=gCell(xz)-.5; ivec2 c=ivec2(floor(p)); vec2 f=p-vec2(c); vec4 v; for(int q=0;q<4;q++){ vec4 g=texelFetch(uGround,ivec3(clamp(c+ivec2(q&1,q>>1),0,1023),lay),0); v[q]=(int(g.r*255.+.5)==is?1.:-1.)*g.b*.6375; } return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y); }
+float sdfAt(vec2 xz,int lay,int is){ vec2 p=gCell(xz)-.5; ivec2 c=ivec2(floor(p)); vec2 f=p-vec2(c); vec4 v; for(int q=0;q<4;q++){ vec4 g=texelFetch(uGround,ivec3(clamp(c+ivec2(q&1,q>>1),0,GROUND_LAST),lay),0); v[q]=(int(g.r*255.+.5)==is?1.:-1.)*g.b*.6375; } return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y); }
 bool hard(int i){ return i>=1&&i<=4||i==7; } bool side(int i){ return i==5||i==6||i==11||i==12||i==16||i==20||i==13||i==23; }
 `;
 const SURF = /* glsl */ `
@@ -84,11 +84,11 @@ vec3 ae=texture(uAerial,wUV(xz)).rgb; ae=ae*ae*vec3(.40,.41,.36); float far=lay<
 if(far<.995){
   // every cell knows its material and the exact distance to the surveyed border, so edges stay ruler-straight
   vec2 p=gCell(xz)-.5; ivec2 c=ivec2(floor(p)); vec2 f=p-vec2(c); ivec4 K; vec4 Dd,An4,Mk,Bw=vec4((1.-f.x)*(1.-f.y),f.x*(1.-f.y),(1.-f.x)*f.y,f.x*f.y);
-  for(int q=0;q<4;q++){ vec4 g=texelFetch(uGround,ivec3(clamp(c+ivec2(q&1,q>>1),0,1023),lay),0); K[q]=int(g.r*255.+.5); An4[q]=g.g; Dd[q]=g.b*.6375; Mk[q]=g.a; }
+  for(int q=0;q<4;q++){ vec4 g=texelFetch(uGround,ivec3(clamp(c+ivec2(q&1,q>>1),0,GROUND_LAST),lay),0); K[q]=int(g.r*255.+.5); An4[q]=g.g; Dd[q]=g.b*.6375; Mk[q]=g.a; }
   int ia=K.x; float fa=-9.,aa=0.; int ib=-1; float fb=-9.,ab=0.; for(int q=0;q<4;q++){ int id=K[q]; if(id==ia&&fa>-8.||id==ib) continue; float s=0.; for(int m=0;m<4;m++) s+=Bw[m]*(K[m]==id?Dd[m]:-Dd[m]); if(s>fa){ ib=ia; fb=fa; ab=aa; ia=id; fa=s; aa=An4[q]; } else if(s>fb){ ib=id; fb=s; ab=An4[q]; } }
   if(fb<-8.) ib=-1;
   if(ib<0&&camD<70.&&(side(ia)||hard(ia))){ // the border is close but outside these four cells: look across it, or stones and faces end where the raster does
-    float dn=dot(Bw,Dd); if(dn<.5){ vec2 gn=vec2((Dd.y-Dd.x)*(1.-f.y)+(Dd.w-Dd.z)*f.y,(Dd.z-Dd.x)*(1.-f.x)+(Dd.w-Dd.y)*f.x); float ln=length(gn); if(ln>.05){ vec4 g=texelFetch(uGround,ivec3(clamp(ivec2(p+.5-gn/ln*(dn+.17)*4.),0,1023),lay),0); int j=int(g.r*255.+.5); if(j!=ia&&(side(ia)?hard(j):side(j))){ ib=j; ab=g.g; fa=dn; fb=-dn; } } } }
+    float dn=dot(Bw,Dd); if(dn<.5){ vec2 gn=vec2((Dd.y-Dd.x)*(1.-f.y)+(Dd.w-Dd.z)*f.y,(Dd.z-Dd.x)*(1.-f.x)+(Dd.w-Dd.y)*f.x); float ln=length(gn); if(ln>.05){ vec4 g=texelFetch(uGround,ivec3(clamp(ivec2(p+.5-gn/ln*(dn+.17)*GROUND_DENSITY),0,GROUND_LAST),lay),0); int j=int(g.r*255.+.5); if(j!=ia&&(side(ia)?hard(j):side(j))){ ib=j; ab=g.g; fa=dn; fb=-dn; } } } }
   ivec2 I=ivec2(ia,ib); float ed=ib<0?1.:max(fa-fb,0.)*.5; float face=0.,fh=0.,kh=0.,low=0.; vec2 gd=vec2(0.),kt=vec2(0.); bool kerb=ib>=0&&((hard(I.x)&&side(I.y))||(side(I.x)&&hard(I.y)));
   if(kerb){ // signed distance to the border, positive on the pavement, and its slope inside this cell
     int is=side(ia)?ia:ib,ih=side(ia)?ib:ia; vec4 ev; for(int m=0;m<4;m++) ev[m]=((K[m]==is?Dd[m]:-Dd[m])-(K[m]==ih?Dd[m]:-Dd[m]))*.5; gd=4.*vec2((ev.y-ev.x)*(1.-f.y)+(ev.w-ev.z)*f.y,(ev.z-ev.x)*(1.-f.x)+(ev.w-ev.y)*f.x); float gl=length(gd); gd=gl>.2?gd/gl:vec2(0.); float d0=dot(Bw,ev); low=dot(Bw,Mk); { float ta=gl>.2?floor(atan(gd.x,-gd.y)*5.0929582+.5)*.19634954:-9.; kt=ta<-8.?vec2(0.):vec2(cos(ta),sin(ta)); }

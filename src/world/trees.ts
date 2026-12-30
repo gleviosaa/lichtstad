@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { makeMat } from '../render/material';
 import { G } from '../render/globals';
@@ -314,7 +315,7 @@ export function woodGeo(t: Grown, lod: number) {
 }
 
 // ------------------------------------------------------------------ the whole set
-export const VIEWS = 4, ATL = { c: 10, r: 8, s: 256 };
+export const VIEWS = 4, ATL = { c: 10, r: 8, s: touchMode ? 128 : 256 };
 export interface Kind { S: Spec; sp: number; R: number; bush: boolean; near: THREE.InstancedBufferGeometry[]; wood: THREE.BufferGeometry[]; crown: THREE.BufferGeometry[] }
 export interface TreeSet { kinds: Kind[]; atlas: THREE.Texture; atlasN: THREE.Texture; names: Species[] }
 export function buildTrees(r: THREE.WebGLRenderer): TreeSet {

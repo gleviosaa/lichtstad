@@ -1,0 +1,44 @@
+// Run with node tools/check-mobile.mjs. Uses the real survey and the production tile cache.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { createServer } from 'vite';
+globalThis.location = new URL('http://localhost/?touch=1');
+const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+try {
+  const { Heightfield, GW, GH } = await vite.ssrLoadModule('/src/world/heightfield.ts');
+  const hf = new Heightfield();
+  const raw = gunzipSync(readFileSync('public/world/wlevel.bin'));
+  const n = GW * GH;
+  assert.equal(raw.length, n * 2);
+  const survey = new Int16Array(n);
+  for (let i = 0; i < n; i++) survey[i] = raw[i] | (raw[n + i] << 8);
+  hf.wl = survey.slice();
+  hf.packWater();
+  for (let i = 0; i < n; i++) if (hf.waterAt(i) !== survey[i]) assert.fail('Changed water level at ' + i);
+  const used = hf.wl.byteLength + hf.waterOffsets.byteLength;
+  assert.ok(used < survey.byteLength);
+  console.log('Verified', n, 'water levels in', (used / 2**20).toFixed(1), 'MiB');
+
+  const { Ground } = await vite.ssrLoadModule('/src/world/ground.ts');
+  const { NX, HX, HZ, TILE } = await vite.ssrLoadModule('/src/render/globals.ts');
+  const layer = new Uint8Array(512 * 512 * 4);
+  const ground = new Ground({run: async job => {
+    assert.equal(job.half, true);
+    return { o: layer };
+  }});
+  assert.equal(ground.tex.image.data.byteLength, 11 * 2**20);
+  // Cross a boundary in both directions, then teleport with old requests in flight.
+  for (const [x, z] of [[-1, -1], [0, 0], [1, 1], [-1, -1], [2000, -1800]]) {
+    if (x === 2000) ground.update(-7000, 0);
+    ground.update(x, z);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(ground.ready);
+    const center = Math.floor((z + HZ) / TILE) * NX + Math.floor((x + HX) / TILE);
+    const slots = new Set();
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++)
+      slots.add(ground.ix.image.data[center + j * NX + i]);
+    assert.ok(!slots.has(0) && slots.size === 9);
+  }
+  console.log('Mobile terrain cache passed boundary and fast travel checks');
+} finally { await vite.close(); }

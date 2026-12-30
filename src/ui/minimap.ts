@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import { tint } from './directory';
 import { stores,type Venue } from '../game/venues';
 import type { Game } from '../game/game';
@@ -80,7 +81,7 @@ export class WorldMap {
   }
   el = document.createElement('canvas'); private c = this.el.getContext('2d')!; private img = new Image(); open = false; private x = 0; private z = 0; private k = 0.25; private drag: { x: number; y: number; m: number } | null = null; private hover: Place | null = null; onPick: (p: Place) => void = () => {};
   constructor(private g: Game, base: string, private state: (p: Place) => 'new' | 'seen' | 'done') {
-    this.img.src = base + 'world/map.jpg'; this.el.className = 'wm'; const pick = (e: MouseEvent) => { const r = this.scr(); return PLACES.map((p) => ({ p, d: Math.hypot(r.w / 2 + (p.x - this.x) * this.k - e.clientX, r.h / 2 + (p.z - this.z) * this.k - e.clientY) })).filter((q) => q.d < 24).sort((a, b) => a.d - b.d)[0]?.p || null; };
+    this.img.src = base + (touchMode ? 'world/map-mobile.jpg' : 'world/map.jpg'); this.el.className = 'wm'; const pick = (e: MouseEvent) => { const r = this.scr(); return PLACES.map((p) => ({ p, d: Math.hypot(r.w / 2 + (p.x - this.x) * this.k - e.clientX, r.h / 2 + (p.z - this.z) * this.k - e.clientY) })).filter((q) => q.d < 24).sort((a, b) => a.d - b.d)[0]?.p || null; };
     this.el.addEventListener('contextmenu', (e) => { e.preventDefault(); const r = this.scr(), x = (e.clientX - r.w / 2) / this.k + this.x, z = (e.clientY - r.h / 2) / this.k + this.z, R = this.g.route, q = R.pin; R.pin = q && Math.hypot(q.x - x, q.z - z) * this.k < 26 ? null : { x, z }; this.selection=undefined;this.onFlag?.();R.update(9, null); this.draw(); });
     // Track positions in CSS pixels. Pinch around the fingers, not the map centre.
     const pointers=new Map<number,PointerEvent>();
@@ -135,9 +136,9 @@ export class WorldMap {
     this.el.addEventListener('wheel', (e) => { e.preventDefault(); const r = this.scr(); const f = Math.exp(-e.deltaY * 0.0016), k2 = Math.max(0.12, Math.min(3, this.k * f)); const mx = (e.clientX - r.w / 2) / this.k + this.x, mz = (e.clientY - r.h / 2) / this.k + this.z; this.k = k2; this.x = mx - (e.clientX - r.w / 2) / k2; this.z = mz - (e.clientY - r.h / 2) / k2; this.draw(); }, { passive: false });
   }
   private scr() { return { w: innerWidth, h: innerHeight }; }
-  show() { this.open = true; this.x = this.g.hpos.x; this.z = this.g.hpos.z; this.k = Math.max(innerWidth / 8192, innerHeight / 6144) * 1.5; this.x *= 0.6; this.z *= 0.6; if (this.img.complete) this.draw(); else this.img.onload = () => this.draw(); }
+  show() { this.open = true; this.x = this.g.hpos.x; this.z = this.g.hpos.z; this.k = Math.max(innerWidth / 8192, innerHeight / 6144) * 1.5; this.x *= 0.6; this.z *= 0.6; if (this.img.naturalWidth) this.draw(); else this.img.onload = () => this.draw(); }
   draw() {
-    const { w, h } = this.scr(), d = Math.min(2, devicePixelRatio || 1); if (this.el.width !== w * d || this.el.height !== h * d) { this.el.width = w * d; this.el.height = h * d; } const c = this.c, k = this.k; c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#11151a'; c.fillRect(0, 0, w, h); const X = (x: number) => w / 2 + (x - this.x) * k, Y = (z: number) => h / 2 + (z - this.z) * k; c.imageSmoothingQuality = 'high'; if (this.img.complete) { c.filter = 'brightness(1.35) saturate(1.05)'; c.drawImage(this.img, X(-HX), Y(-HZ), WX * k, WZ * k); c.filter = 'none'; }
+    const { w, h } = this.scr(), d = Math.min(2, devicePixelRatio || 1); if (this.el.width !== w * d || this.el.height !== h * d) { this.el.width = w * d; this.el.height = h * d; } const c = this.c, k = this.k; c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#11151a'; c.fillRect(0, 0, w, h); const X = (x: number) => w / 2 + (x - this.x) * k, Y = (z: number) => h / 2 + (z - this.z) * k; c.imageSmoothingQuality = 'high'; if (this.img.naturalWidth) { c.filter = 'brightness(1.35) saturate(1.05)'; c.drawImage(this.img, X(-HX), Y(-HZ), WX * k, WZ * k); c.filter = 'none'; }
     this.g.route.draw(c, X, Y, 4.5); if (this.g.route.pin) flag(c, X(this.g.route.pin.x), Y(this.g.route.pin.z));
     cabinets(c, this.g, X, Y, 5.5, true); c.textAlign = 'center'; c.textBaseline = 'middle'; const boxes: [number, number, number, number][] = []; for (const p of PLACES) badge(c, X(p.x), Y(p.z), p === this.hover ? 19 : 15, p, this.state(p)); for (const p of [...PLACES].sort((a, b) => (b === this.hover ? 1 : 0) - (a === this.hover ? 1 : 0))) { const x = X(p.x); c.font = `600 ${p === this.hover ? 15 : 13}px ui-sans-serif, system-ui`; const tw = c.measureText(p.name).width; for (const s of [1, -1]) { const y = Y(p.z) + 28 * s; const b: [number, number, number, number] = [x - tw / 2 - 4, y - 9, x + tw / 2 + 4, y + 9]; if (p !== this.hover && boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue; boxes.push(b); c.lineWidth = 4; c.strokeStyle = 'rgba(12,15,19,.9)'; c.lineJoin = 'round'; c.strokeText(p.name, x, y); c.fillStyle = p === this.hover ? '#ffd08a' : '#f6f1e6'; c.fillText(p.name, x, y); break; } }
     this.points=[];

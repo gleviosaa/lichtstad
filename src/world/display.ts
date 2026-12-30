@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 
 // What stands in the shop windows. Twelve kinds of shop, each drawn at three depths (goods by the pane, furniture, back wall) on one sheet; every picture is 6.4 x 2.4 m.
@@ -49,7 +50,7 @@ export function pen(x: CanvasRenderingContext2D, r: () => number) {
 }
 let _t: THREE.CanvasTexture | null = null;
 export function displays() {
-  if (_t) return _t; const c = document.createElement('canvas'); c.width = SHOW_W; c.height = SHOW_H; const x = c.getContext('2d')!; let s0 = 7; const r = () => { s0 = (s0 * 16807) % 2147483647; return s0 / 2147483647; };
+  if (_t) return _t; const c = document.createElement('canvas'); const scale = touchMode ? 0.5 : 1; c.width = SHOW_W * scale; c.height = SHOW_H * scale; const x = c.getContext('2d')!; x.scale(scale, scale); let s0 = 7; const r = () => { s0 = (s0 * 16807) % 2147483647; return s0 / 2147483647; };
   const { pick, sh, round, fall, box, cyl, line, txt, oval, figure, bag, shoe, book, spines, loaf, basket, card, screen, pot, leaves, bunch, bottle, pack, table, chair, lamp, cup, desk, seat, frame } = pen(x, r);
   const cell = (px: number, py: number, w: number, h: number, seed: number, f: () => void) => { s0 = seed; x.save(); x.beginPath(); x.rect(px, py, w, h); x.clip(); x.translate(px, py + h); x.scale(w / 6.4, h / 2.4); f(); x.restore(); };
   const deck = (hex: string, h = 0.34) => { x.fillStyle = fall(0, h, hex, 0.05, -0.5); x.fillRect(0, -h, 6.4, h); x.fillStyle = sh(hex, 0.35); x.fillRect(0, -h - 0.03, 6.4, 0.035); };

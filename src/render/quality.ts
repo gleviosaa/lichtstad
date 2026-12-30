@@ -17,6 +17,10 @@ export const PRESETS: Record<'low' | 'medium' | 'high' | 'ultra', Preset> = {
   high: { scale: 0.85, shadows: 2, reflections: 2, ao: 2, clouds: 2, aa: 2, grass: 1, trees: 1, people: 1, traffic: 1, weather: 1, fx: 2 },
   ultra: { scale: 1, shadows: 3, reflections: 3, ao: 2, clouds: 3, aa: 3, grass: 1, trees: 1.35, people: 1.3, traffic: 1.25, weather: 1, fx: 3 },
 };
+export function mobilePreset() {
+  usePreset('low');
+  Object.assign(QUALITY, {fps: 30, aa: 0, dof: false, film: false});
+}
 export const QUALITY: Quality = { preset: 'high', ...PRESETS.high, dynamic: true, tone: 'natural', dof: true, bloom: 1, film: true, exposure: 0, fps: 0 };
 
 export interface Control { key: keyof Quality; label: [string, string]; kind: 'range' | 'switch' | 'choice'; min?: number; max?: number; step?: number; options?: { v: number | string; label: [string, string] }[]; /** short help */ hint?: [string, string] }

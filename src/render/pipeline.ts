@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { RearView } from './rearview';
 import { WORLD_GLSL, G, L_DETAIL, L_LATE, L_MAIN, L_NOREFLECT, L_TRANS } from './globals';
@@ -145,7 +146,7 @@ export class Pipeline {
   private q: Quality = QUALITY;
   /** takes over the player's graphics settings */
   configure(q: Quality) {
-    this.q = q; G.uFx.value = Math.max(0, q.fx - this.fxDrop); this.aoOn = q.ao > 0; this.cloudsOn = q.clouds > 0; this.clouds.steps = [0, 26, 44, 64][q.clouds]; this.water.scale = [0.3, 0.4, 0.5, 0.75][q.reflections]; const m = q.aa & 1 ? (q.aa === 3 ? 2 : 4) : 0, taa = q.aa > 1; G.uShQ.value = q.shadows; this.shadows.size([1024, 1536, 2048, 3072][q.shadows]); this.overhead.on = q.shadows > 0; this.grade.value.set(Math.pow(2, q.exposure), 1, q.bloom, q.film ? 1 : 0);
+    this.q = q; G.uFx.value = Math.max(0, q.fx - this.fxDrop); this.aoOn = q.ao > 0; this.cloudsOn = q.clouds > 0; this.clouds.steps = [0, 26, 44, 64][q.clouds]; this.water.scale = [0.3, 0.4, 0.5, 0.75][q.reflections]; const m = !touchMode && (q.aa & 1) ? (q.aa === 3 ? 2 : 4) : 0, taa = q.aa > 1; G.uShQ.value = q.shadows; this.shadows.size([touchMode ? 512 : 1024, 1536, 2048, 3072][q.shadows]); this.overhead.on = q.shadows > 0; this.grade.value.set(Math.pow(2, q.exposure), 1, q.bloom, q.film ? 1 : 0);
     if (m !== this.msaa || taa !== this.taa) { this.msaa = m; this.taa = taa; this.w = 0; } this.water.resize(this.w || 16, this.h || 16);
   }
   /** photo mode sets the lens itself */ lens = false;
