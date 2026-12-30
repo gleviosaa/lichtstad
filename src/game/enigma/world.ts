@@ -25,9 +25,27 @@ function cabinet(g: Geo) {
   g.use('plaster', 0xffd9a0, 200); g.box(0, 1.462, 0.02, 0.36, 0.014, 0.05);
 }
 
+/** where a thing on a post can stand: open ground, its front towards the most room */
+export function plant(g: Game, X: number, Z: number) {
+  const hf = g.hf, [x, z] = openSpot(g, X, Z, 60); let yaw = 0, far = -1;
+  for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; let d = 0; while (d < 9) { const u = x + Math.sin(a) * (d + 0.6), v = z + Math.cos(a) * (d + 0.6), i = hf.id(u, v); if (i === ID.building || i === ID.water || Math.abs(hf.at(u, v) - hf.at(x, z)) > 0.5) break; d += 0.6; } if (d > far + 0.1) { far = d; yaw = a; } }
+  return { x, y: hf.at(x, z), z, yaw };
+}
+export interface Spot { x: number; y: number; z: number; yaw: number }
+/** the same small thing at many places: drawn and solid only near the player */
+export class Stands {
+  private mesh: THREE.InstancedMesh; private solid = new Set<number>(); private at = new THREE.Vector2(1e9, 0);
+  constructor(private g: Game, private list: Spot[], build: (b: Geo) => void, private size: [number, number, number], private tag: string) { const b = new Geo(); build(b); const m = (this.mesh = new THREE.InstancedMesh(Geo.mk(b.arch), archMat(), list.length)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = tag; m.count = 0; g.scene.add(m); }
+  update(out: boolean) {
+    const g = this.g, h = g.hpos, m = this.mesh; m.visible = out; if (!out || Math.hypot(h.x - this.at.x, h.z - this.at.y) < 15) return; this.at.set(h.x, h.z); let k = 0; const [w, t, d] = this.size;
+    this.list.forEach((c, i) => { const tag = this.tag + i; if (Math.hypot(c.x - h.x, c.z - h.z) < SEE) { const M = new THREE.Matrix4().compose(new THREE.Vector3(c.x, c.y, c.z), new THREE.Quaternion().setFromAxisAngle(UP, c.yaw), ONE); m.setMatrixAt(k++, M); if (!this.solid.has(i)) { this.solid.add(i); g.ph.addStatic(new THREE.BoxGeometry(w, t, d).translate(0, t / 2, 0).applyMatrix4(M), tag); } } else if (this.solid.delete(i)) g.ph.dropStatic(tag); });
+    m.count = k; m.instanceMatrix.needsUpdate = true;
+  }
+}
+
 /** The puzzle cabinets of the city: thirty-two of them, each beside a place that has something to do with what is inside. */
 export class Enigmas {
-  list: Cabinet[] = []; done = new Set<string>(); at: Record<string, object> = {}; private mesh: THREE.InstancedMesh | null = null; private halo: Halos | null = null; private solid = new Set<number>(); private seen = new THREE.Vector2(1e9, 0);
+  list: Cabinet[] = []; done = new Set<string>(); at: Record<string, object> = {}; private stands: Stands | null = null; private halo: Halos | null = null;
   on: { open?: (e: Enigma) => void; store?: () => void } = {};
   constructor(private g: Game) {}
   load(s?: Partial<EnigmaSave>) { this.done = new Set((Array.isArray(s?.done) ? s!.done : []).filter((id) => ENIGMAS.some((e) => e.id === id))); this.at = s?.at && typeof s.at === 'object' ? { ...s.at } : {}; }
@@ -36,14 +54,9 @@ export class Enigmas {
   /** solved for the first time: true */
   finish(e: Enigma) { delete this.at[e.id]; if (this.done.has(e.id)) { this.on.store?.(); return false; } this.done.add(e.id); this.g.wallet.earn(this.pay(e)); this.lamps(); this.on.store?.(); return true; }
   private init() {
-    const g = this.g, hf = g.hf;
-    for (const e of ENIGMAS) {
-      const [x, z] = openSpot(g, e.x, e.z, 60); let yaw = 0, far = -1;
-      // the door looks to where there is most room to stand
-      for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; let d = 0; while (d < 9) { const i = hf.id(x + Math.sin(a) * (d + 0.6), z + Math.cos(a) * (d + 0.6)); if (i === ID.building || i === ID.water || Math.abs(hf.at(x + Math.sin(a) * (d + 0.6), z + Math.cos(a) * (d + 0.6)) - hf.at(x, z)) > 0.5) break; d += 0.6; } if (d > far + 0.1) { far = d; yaw = a; } }
-      this.list.push({ e, x, y: hf.at(x, z), z, yaw });
-    }
-    const b = new Geo(); cabinet(b); const m = (this.mesh = new THREE.InstancedMesh(Geo.mk(b.arch), archMat(), this.list.length)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = 'puzzle-cabinets'; m.count = 0; g.scene.add(m);
+    const g = this.g;
+    for (const e of ENIGMAS) this.list.push({ e, ...plant(g, e.x, e.z) });
+    this.stands = new Stands(g, this.list, cabinet, [0.6, 1.75, 0.42], 'cabinet');
     this.halo = new Halos(this.list.length); g.scene.add(this.halo.mesh); this.list.forEach((c) => this.halo!.add(c.x + Math.sin(c.yaw) * 0.12, c.y + 1.3, c.z + Math.cos(c.yaw) * 0.12, 0.8, 0xffc46b, 0)); this.lamps();
   }
   private lamps() { const n = G.uNight.value; this.list.forEach((c, i) => this.halo?.set(i, this.done.has(c.e.id) ? 0.05 + 0.1 * n : 0.16 + 0.42 * n)); }
@@ -55,9 +68,6 @@ export class Enigmas {
   }
   private n = -1;
   update() {
-    if (!this.mesh) this.init(); const g = this.g, h = g.hpos, m = this.mesh!, out = !g.rooms.inside; m.visible = this.halo!.mesh.visible = out; if (!out) return; const n = Math.round(G.uNight.value * 20); if (n !== this.n) { this.n = n; this.lamps(); }
-    if (Math.hypot(h.x - this.seen.x, h.z - this.seen.y) < 15) return; this.seen.set(h.x, h.z); let k = 0; this.list.forEach((c, i) => {
-      const near = Math.hypot(c.x - h.x, c.z - h.z) < SEE, tag = 'cabinet' + i; if (near) { const M = new THREE.Matrix4().compose(new THREE.Vector3(c.x, c.y, c.z), new THREE.Quaternion().setFromAxisAngle(UP, c.yaw), ONE); m.setMatrixAt(k++, M); if (!this.solid.has(i)) { this.solid.add(i); g.ph.addStatic(new THREE.BoxGeometry(0.6, 1.75, 0.42).translate(0, 0.875, 0).applyMatrix4(M), tag); } } else if (this.solid.delete(i)) g.ph.dropStatic(tag);
-    }); m.count = k; m.instanceMatrix.needsUpdate = true;
+    if (!this.stands) this.init(); const out = !this.g.rooms.inside; this.halo!.mesh.visible = out; this.stands!.update(out); const n = Math.round(G.uNight.value * 20); if (out && n !== this.n) { this.n = n; this.lamps(); }
   }
 }

@@ -339,6 +339,10 @@ Walk up and press `E`. Play with the mouse, a finger, or the arrow keys with `Sp
 
 `node tools/check-puzzles.mjs` plays every one of them to the end.
 
+## Notice boards
+
+Eight wooden notice boards carry a side quest each, and no two are played the same way: find a cat by its meow, dig where a shadow ends at two o'clock, take three postcards, follow a man without being noticed, count things in the city for a child's homework, balance six pie boxes on your head, pace out a map drawn on a napkin, race a bottle down the Dommel. Read the note with `E` and take it on, or give it up at any time. The boards are on the map as small sheets of paper and on the phone (`O`) under Puzzles, Notice boards.
+
 ## Playing on a phone
 
 Start **Multiplayer-Lichtstad.command** on a Mac with the dependencies installed, or run `npm run build` and `npm run coop`. Keep the host awake on the same trusted Wi-Fi. Open the **Network** URL in a WebGL2-capable phone browser. Landscape gives the widest view. Touch controls appear automatically, and adding `?touch=1` forces them on. Use `?touch=0` for keyboard controls. Phone mode starts at a lower texture resolution, with a 30 fps target and low graphics by default.

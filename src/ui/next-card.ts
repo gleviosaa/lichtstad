@@ -59,7 +59,7 @@ export class NextCard {
     const g=this.g,q=g.quest;
     // the search for the radio is played in the bicycle park below: up on the square nobody is searching yet
     const a=q.active,riddle=!!a&&!a.done&&!(a.kind==='find'&&g.hpos.y-a.start.y>2.5);
-    return this.off||riddle||q.talking||!!q.focus||!!g.story.queue.length||g.police.state!=='off'||!!g.jobs.kind||g.work.run.active||g.drive.in||g.trip.riding||g.rooms.inside||g.rooms.busy||g.lampRun.n>0||g.player.gliding||g.night.active||!!g.route.pin;
+    return this.off||riddle||q.talking||!!q.focus||!!g.story.queue.length||g.police.state!=='off'||!!g.jobs.kind||g.work.run.active||g.drive.in||g.trip.riding||g.rooms.inside||g.rooms.busy||g.lampRun.n>0||g.player.gliding||g.night.active||!!g.tales.on||!!g.route.pin;
   }
   update(dt:number,busy:boolean){
     const g=this.g,p=g.hpos;

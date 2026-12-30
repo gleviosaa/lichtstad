@@ -136,7 +136,7 @@ const VERT = /* glsl */ `
 
 // ------------------------------------------------------------------ behaviour
 type Mode = 'stand' | 'walk' | 'peck' | 'fly' | 'swim' | 'dabble' | 'perch' | 'circle' | 'flit' | 'hop' | 'sit' | 'flee';
-interface Animal {
+export interface Animal {
   curious?:number;
   k: string; x: number; y: number; z: number; yaw: number; pitch: number; roll: number; open: number; wing: number; ph: number; head: number; turn: number; leg: number; s: number; c: V; m: Mode; t: number; age: number; r: Rng; f: Flock | null; hx: number; hz: number; hr: number; v: number; say: number; want: number; gone: boolean; aim: number;
   /** the flight under way */ a?: V; b?: V; up?: number; side?: number; u?: number; dur?: number; then?: Mode; cx?: number; cz?: number; cy?: number; rad?: number; w?: number;
@@ -209,6 +209,9 @@ export class Wildlife {
 
   // ---- one step of one animal
   private squareCat?:Animal;
+  /** animals that another part of the game leads: drawn, never stepped */ private led: Animal[] = [];
+  adopt(k: string, x: number, z: number, c: V) { const e = this.make(k, x, z, mulberry(Math.floor(x * 7 + z)), 'sit'); e.c = c; e.s = 1.1; e.v = 0; this.led.push(e); return e; }
+  release(e: Animal) { this.led = this.led.filter((a) => a !== e); }
   nearby(){
     if(!this.g)return;
     const P=this.g.hpos;
@@ -318,6 +321,7 @@ export class Wildlife {
       cat.c=[1.56,1.02,.58];cat.s=1.13;
       this.step(cat,dt);draw(cat);
     }
+    for (const e of this.led) { e.age += dt; const go = e.v > 0.1; e.y = this.g.hf.at(e.x, e.z) + (e.v > 3 ? 0.05 * Math.abs(Math.sin(e.ph * Math.PI)) : 0); e.ph += dt * Math.min(7, e.v / 0.2); e.leg = Math.min(1, e.v * 0.95); e.open += ((go ? 0 : 1) - e.open) * Math.min(1, dt * 4); e.turn = go ? 0 : 0.5 * Math.sin(e.age * 0.7); draw(e); }
     for (const c of this.cells.values()) for (const e of c.a) { if (!e.k) continue; if (e.m !== 'fly' && Math.hypot(e.x - P.x, e.z - P.z) > 105) continue; this.step(e, dt); draw(e); } for (const e of this.air) { this.step(e, dt); draw(e); }
     for (const k in this.sets) { const s = this.sets[k]; s.m.visible = s.n > 0; (s.m.geometry as THREE.InstancedBufferGeometry).instanceCount = s.n; if (!s.n) continue; for (const a of [s.P, s.R, s.A, s.C]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; } }
     const w = this.wake; w.m.visible = w.n > 0; (w.m.geometry as THREE.InstancedBufferGeometry).instanceCount = w.n; w.P.needsUpdate = true; w.A.needsUpdate = true;

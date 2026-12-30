@@ -1,6 +1,7 @@
 import { archMat } from '../world/geo';
 import { Tables } from './tables';
 import { Enigmas } from './enigma/world';
+import { Tales } from './tales';
 import { Hoops } from './hoop';
 import { Hunt } from './hunt';
 import { Signs } from './signs';
@@ -110,7 +111,7 @@ export class Game {
   /** a window nobody looks at must not keep the graphics card busy: 4 frames a second without focus, 30 behind a menu */
   private rest(t: number) { if (/headless/.test(location.search)) return 0; if (document.hasFocus()) { this.away = 0; return this.calm ? 32 : QUALITY.fps ? 1000 / QUALITY.fps - 1.5 : 0; } this.away ||= t; return t - this.away > 2500 ? 250 : 0; }
   /** the camera looks where a sliding car goes, not where it points */ private slide = 0; calm = false; /** photo mode: the world waits, only the camera moves */ still = false; private raf = 0; again() { cancelAnimationFrame(this.raf); this.last = performance.now(); this.raf = requestAnimationFrame(this.loop); }
-  signs = new Signs(this); tables = new Tables(this); enigmas = new Enigmas(this); hoops = new Hoops(this); hunt = new Hunt(this); company = new Company(this); poles = new Poles(this); radar = new Radar(this); police = new Police(this);
+  signs = new Signs(this); tables = new Tables(this); enigmas = new Enigmas(this); tales = new Tales(this); hoops = new Hoops(this); hunt = new Hunt(this); company = new Company(this); poles = new Poles(this); radar = new Radar(this); police = new Police(this);
   loop = (t: number) => { if (!this.manual) this.raf = requestAnimationFrame(this.loop); const gap = this.rest(t); if (gap && t - this.last < gap) return; const dt = Math.min(0.05, (t - this.last) / 1000 || 0.016); if (this.ui) this.tuner.tick((t - this.last) / 1000, !gap && !this.away && !this.ui.busy); this.last = t; this.frame(dt); };
   /** pots, bins and hedges beside the front doors */ steps!: Doorsteps; /** leaves, dust, breath, steam, spray */ air = new Air(this);
   /** the prize of the starry night course: a tail of light behind a running lamplighter */
@@ -137,7 +138,7 @@ export class Game {
     if (this.hold) { P.pos.copy(this.hold); P.prev.copy(this.hold); P.vel.set(0, 0, 0); } else { P.update(dt, inp, this.rig.yaw); if (this.drive.in) this.drive.update(dt); } for (const m of this.ph.movers) if (m.center.distanceToSquared(this.cam.position) < 1.4e6) m.sync(); P.render(this.hpos); G.uPlayer.value.copy(this.hpos);
     const s = this.hs; s.anim = P.anim; s.speed = P.speed(); s.vy = P.vel.y; s.yawRate = P.yawRate; s.t = this.clock; s.dt = dt; s.grounded = P.grounded; s.vel.copy(P.vel); s.bank = P.gliding ? -P.yawRate * 0.42 : 0; s.pitch = P.gliding ? sat(-P.vel.y / 14) : 0; s.side = P.moves.hang?.side ?? 0; s.aim = P.moves.aim; { const c = P.climb, on = !!c?.out && !c.mover; s.vault = on ? c!.t : -1; if (on) { const q = Math.cos(P.yaw), w = Math.sin(P.yaw); (s.hand ??= new THREE.Vector3()).set(c!.to.x + q * 0.34 - w * 0.06, c!.to.y - 0.02, c!.to.z - w * 0.34 - q * 0.06); } } this.lampRun.update(dt); this.jobs.update(dt); this.work.update(dt); this.stunts.update(dt); this.feats.update(dt); this.ropeLine();
     this.rooms.update(dt); const out = !this.rooms.inside; this.quest.update(dt); this.comet(dt); this.moths(dt); this.air.update(dt); if (out) this.steps.update(this.hpos); else this.steps.group.visible = false; this.touch.update(dt); this.friends?.step(dt); if (out) { this.traffic.update(dt); this.trip.update(); this.scooters.update(dt); this.police.update(dt); this.boarding.update(dt); this.people.update(dt); this.kickabout.update(dt); this.radar.update(dt); this.wildlife.update(dt, this); } else { this.night.inside(dt); this.homes.update(dt); } this.fx.update(dt, G.uWind.value);
-    this.hero.root.position.copy(this.hpos); this.hero.root.rotation.y = P.yaw; if (inp.enabled && !this.rooms.inside && inp.hit('KeyB')) this.ride(); if (!P.driving) this.bike.update(dt, P, this.hero); else this.bike.group.visible = false; this.sit.update(dt); this.cafe.update(dt); this.life.update(dt); this.outfit.update();this.trip.lift.pose();this.signs.update(dt,s);this.company.update(dt);this.tables.update(dt);this.enigmas.update();this.hoops.update(dt);this.hunt.update(dt);this.hero.update(s);this.friends?.update(s);
+    this.hero.root.position.copy(this.hpos); this.hero.root.rotation.y = P.yaw; if (inp.enabled && !this.rooms.inside && inp.hit('KeyB')) this.ride(); if (!P.driving) this.bike.update(dt, P, this.hero); else this.bike.group.visible = false; this.sit.update(dt); this.cafe.update(dt); this.life.update(dt); this.outfit.update();this.trip.lift.pose();this.signs.update(dt,s);this.company.update(dt);this.tables.update(dt);this.enigmas.update();this.tales.update(dt);this.hoops.update(dt);this.hunt.update(dt);this.hero.update(s);this.friends?.update(s);
     for(let i=0;i<2;i++){
       const b=this.hero.boneWorld(i?'foot.L':'foot.R'),sole=G.uSoles.value[i];
       sole.set(b.x+.055*Math.sin(P.yaw),b.z+.055*Math.cos(P.yaw),P.yaw,

@@ -30,6 +30,7 @@ export const FEATS: Feat[] = [
   { id: 'pass', group: 1, name: ['Mahalle maçı', 'Street football'], how: ['Top oynayan bir grupla on kez paslaş', 'Swap ten passes with people playing football'], goal: 10, val: (_g, t) => t.pass ?? 0 },
   { id: 'riddle', group: 1, name: ['Puzzelaar', 'Puzzelaar'], how: ['Sokaktaki bulmaca dolaplarından 10 tanesini çöz', 'Solve ten of the puzzle cabinets in the streets'], goal: 10, val: (g) => g.enigmas.done.size },
   { id: 'riddles', group: 1, name: ['Meesterpuzzelaar', 'Meesterpuzzelaar'], how: ['Bütün bulmaca dolaplarını çöz', 'Solve every puzzle cabinet'], goal: 32, val: (g) => g.enigmas.done.size },
+  { id: 'tales', group: 1, name: ['Mededelingenbord', 'Mededelingenbord'], how: ['İlan panolarındaki sekiz notu tamamla', 'Finish the eight notes on the notice boards'], goal: 8, val: (g) => g.tales.done.size },
   { id: 'board', group: 1, name: ['Damkampioen', 'Damkampioen'], how: ['Üç kez satranç ya da dama kazan', 'Win three games of chess or draughts'], goal: 3, val: (_g, t) => t.board ?? 0 },
   { id: 'hoop', group: 1, name: ['Buzzer beater', 'Buzzer beater'], how: ['Bir dakikada basketten 20 sayı at', 'Score 20 at the basket in one minute'], goal: 20, val: (_g, t) => t.hoop ?? 0 },
   { id: 'hunt', group: 1, name: ['Lichtjesjacht', 'Lichtjesjacht'], how: ['Işık avında toplam 30 ışık bul', 'Find 30 lights in light hunts'], goal: 30, val: (_g, t) => t.hunt ?? 0 },
