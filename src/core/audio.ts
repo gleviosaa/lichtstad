@@ -100,6 +100,13 @@ export class Sound {
   tuner(beat: number, v: number) { const c = this.c; if (!c || !this.osc.length) return; const t = c.currentTime, on = beat >= 0; this.osc.forEach((q, i) => { q.g.gain.setTargetAtTime(on ? 0.05 * v : 0, t, 0.06); if (on && i) q.o.frequency.setTargetAtTime(220 + beat * 1.4, t, 0.04); }); if (this.L.crackle && on) { this.crk = 0.10 + 0.5 * sat(beat / 12); this.crkT = 0.2; } }
   note(f: number, v = 0.1, d = 0.8) { const t = this.ok(); if (t) this.strike(t, f, v, d, 'glass'); }
   bellNote(f: number, v: number, far: boolean) { const t = this.ok(); if (t) this.strike(t, f, v, far ? 3.4 : 2.0, 'bell'); }
+  /** the small sounds of a puzzle window */
+  ping(w: string) {
+    const t = this.ok(); if (!t) return;
+    if (w === 'tick') this.tone(t, 900, 0.03, 0.04, { type: 'triangle', to: 620 }); else if (w === 'good') { this.strike(t, 660, 0.07, 0.5, 'glass'); this.strike(t + 0.09, 990, 0.07, 0.7, 'glass'); } else if (w === 'bad') this.tone(t, 170, 0.07, 0.16, { type: 'triangle', to: 110 });
+    else if (w === 'slide') this.hiss(t, 2400, 0.7, 0.05, 0.4, 'bandpass', 0.04, 1200); else if (w.startsWith('di') || w.startsWith('da')) this.tone(t, 640, 0.07, (w.startsWith('di') ? 0.17 : 0.55) * (w.endsWith('2') ? 1.7 : 1), { a: 0.008 });
+    else if (w === 'kick') this.tone(t, 150, 0.3, 0.2, { to: 48 }); else if (w === 'snare') { this.hiss(t, 1900, 0.7, 0.16, 0.12, 'highpass'); this.tone(t, 210, 0.08, 0.07, { type: 'triangle' }); } else if (w === 'hat') this.hiss(t, 8200, 0.8, 0.06, 0.04, 'highpass'); else if (w === 'bell') this.strike(t, 1046, 0.09, 0.6, 'glass');
+  }
   /** short pieces of the sounds of a trade; called again and again while the work goes on, v = how far it is */
   craft(kind: 'fry' | 'steam' | 'drip' | 'grind' | 'pump', v: number) {
     const t = this.ok(); if (!t) return;

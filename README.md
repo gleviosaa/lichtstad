@@ -211,6 +211,7 @@ Test sürümü kısayolları:
 - **`tools/perf.mjs`**: hazır ayarların gerçek kare sürelerini ölçer, örneğin `node tools/perf.mjs low,high plein 6 1600 900`.
 - **`tools/check-courses.mjs`**: tırmanışları her seviyede kendi kendine oynayan deneme oyuncusu, örneğin `node tools/check-courses.mjs klok,mill easy,normal,hard`.
 - **`tools/check-story.mjs`**: hikâye sırasını, eşyaları, kaydı ve iki sonu gerçek sayfada denetler; bulmacaları çözmez, çözülmüş sayar. `PORT=5180 END=all node tools/check-story.mjs`
+- **`tools/check-puzzles.mjs`**: sokaktaki dolapların 32 bulmacasını oyuncunun dokunuşlarıyla sonuna kadar oynar; çözülemeyen ya da birden çok cevabı olan mantık bulmacası varsa hata verir. `node tools/check-puzzles.mjs`
 - **`tools/check-work.mjs`**: cüzdanı ve vardiyaları tarayıcısız dener: eski kayıt bir kez taşınır, hiçbir ödül iki kez ödenmez, her sipariş bitirilebilir. `node tools/check-work.mjs`
 - **`tools/check-roads.mjs`**: trafiğin kullandığı bütün şeritleri oyuncunun arabası boyutunda sürer; takılan, düşen ya da trafikten farklı yükseklikte kalan yerleri listeler. Geliştirme sunucusu açık olmalı. Bütün şehir iki yarıya bölünüp yan yana çalıştırılabilir: `SHARD=0/2 OUT=/tmp/a PARTS=40 node tools/check-roads.mjs` ve `SHARD=1/2 OUT=/tmp/b PARTS=40 node tools/check-roads.mjs`
 
@@ -329,6 +330,14 @@ This is a small trusted-group preview. A room code is not an account or access c
 ## Street life and outfits
 
 Open **J → Wardrobe** to check your balance and change owned coats. At HEMA and De Bijenkorf talk to the clerk for fittings. Earn in-game euros from tape recovery, deliveries, wildlife encounters, circuits, and main quest milestones. Approach benches, sculpture, bike racks, cabinets or streetlights on foot and press **E** when prompted.
+
+## Puzzle cabinets
+
+Thirty-two small wooden cabinets stand beside real places in the city, each with a different kind of puzzle inside: a jammed bus yard at Neckerspoel, a skyline at De Regent, a shunting yard, a robot to program at the TU/e, a sculpture with two shadows, a drum machine at the Effenaar. Together with the large puzzles in the city itself that makes 55. The people on the notes are made up, the places are real.
+
+Walk up and press `E`. Play with the mouse, a finger, or the arrow keys with `Space` and `Enter`; `Z` takes a move back, `Esc` closes. A puzzle you leave half finished waits as you left it. The phone (`O`) lists them under Puzzles and shows the way, and the turquoise pieces on the map are the ones still waiting. The first time you solve one earns a few euros.
+
+`node tools/check-puzzles.mjs` plays every one of them to the end.
 
 ## Playing on a phone
 
