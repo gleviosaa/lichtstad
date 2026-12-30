@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import type { Game } from './game';
 import { QUALITY } from '../render/quality';
 
@@ -26,8 +27,10 @@ export class Tuner {
   /** dt: seconds since the last frame. Pauses, menus and loading are not judged. */
   tick(dt: number, judge: boolean) {
     if (!this.g.pipe.game) this.apply(); if (!this.on) return; if (!judge || dt > 0.4) { this.rest = 1.5; return; } if ((this.rest -= dt) > 0) return; this.ms += (dt * 1000 - this.ms) * 0.06;
-    if (this.ms > 21.5) { this.good = 0; this.slow += dt; const hurry = this.ms > 40 ? 0.7 : 1.6; if (this.slow > hurry && this.step < STEPS.length - 1) { if (this.up) this.wait = Math.min(240, this.wait * 2); this.up = false; this.set(this.step + (this.ms > 45 ? 2 : 1)); } }
-    else { this.slow = Math.max(0, this.slow - dt * 2); if (this.ms < 18 && this.step > 0) { this.good += dt; if (this.good > this.wait) { this.up = true; this.set(this.step - 1); } } else this.good = 0; if (this.up && this.good > 6) this.up = false; }
+    // Deliberate frame pacing on phones is not a GPU stall.
+    const ms = touchMode && QUALITY.fps === 30 ? this.ms * .54 : this.ms;
+    if (ms > 21.5) { this.good = 0; this.slow += dt; const hurry = ms > 40 ? 0.7 : 1.6; if (this.slow > hurry && this.step < STEPS.length - 1) { if (this.up) this.wait = Math.min(240, this.wait * 2); this.up = false; this.set(this.step + (ms > 45 ? 2 : 1)); } }
+    else { this.slow = Math.max(0, this.slow - dt * 2); if (ms < 18 && this.step > 0) { this.good += dt; if (this.good > this.wait) { this.up = true; this.set(this.step - 1); } } else this.good = 0; if (this.up && this.good > 6) this.up = false; }
   }
   private up = false;
 }

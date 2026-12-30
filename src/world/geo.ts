@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { SLAB } from './slab';
 import { T, TILE_M, LAYERS, type TexName } from '../render/textures';
@@ -6,6 +7,12 @@ import { L_SHADOW } from '../render/globals';
 
 type V3 = [number, number, number];
 const c0 = new THREE.Color();
+// Small material codes and emission weights need no more than half precision.
+// Keep positions, UVs and collision data at their original precision.
+export function surfaceAttribute(values: number[] | Float32Array) {
+  if (!touchMode) return new THREE.Float32BufferAttribute(values, 4);
+  return new THREE.Float16BufferAttribute(Uint16Array.from(values, THREE.DataUtils.toHalfFloat), 4);
+}
 class Buf {
   p: number[] = []; n: number[] = []; uv: number[] = []; c: number[] = []; m: number[] = []; i: number[] = [];
   get count() { return this.p.length / 3; }
@@ -125,10 +132,17 @@ export class Geo {
     const g = (k: number): V3 => [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]]; for (let i = 0; i < index.length; i += 3) this.colQuad([g(index[i]), g(index[i + 1]), g(index[i + 2])], o.solid ?? this.solid); return this;
   }
 
+  /** After all meshes and colliders have copied their data, drop the authoring arrays. */
+  releaseBuffers() {
+    this.arch = new Buf();
+    this.glass = new Buf();
+    this.colP = []; this.colI = [];
+    this.shP = []; this.shI = [];
+  }
   // --- output ------------------------------------------------------------
   static mk(b: Buf) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); const n8 = new Int8Array(b.count * 4); for (let i = 0; i < b.count; i++) { n8[i * 4] = Math.round(b.n[i * 3] * 127); n8[i * 4 + 1] = Math.round(b.n[i * 3 + 1] * 127); n8[i * 4 + 2] = Math.round(b.n[i * 3 + 2] * 127); }
-    const ib = new THREE.InterleavedBuffer(n8, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true)); g.setAttribute('aUv', new THREE.Float32BufferAttribute(b.uv, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(b.c), 4, true)); g.setAttribute('aMat', new THREE.Float32BufferAttribute(b.m, 4)); g.setIndex(b.i); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+    const ib = new THREE.InterleavedBuffer(n8, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true)); g.setAttribute('aUv', new THREE.Float32BufferAttribute(b.uv, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(b.c), 4, true)); g.setAttribute('aMat', surfaceAttribute(b.m)); g.setIndex(b.i); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }
   colliderGeometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.colP, 3)); g.setIndex(this.colI); return g; }
   build(o: { shadow?: 'visual' | 'proxy' | 'none' } = {}) {

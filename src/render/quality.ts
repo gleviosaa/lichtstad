@@ -1,3 +1,4 @@
+import { compact3D } from '../core/touch-mode';
 import type { Game } from '../game/game';
 
 /** Everything the player can turn in the graphics menu. Plain values: read them anywhere, change them through `set` or `usePreset`, then `apply(game)`. */
@@ -20,6 +21,7 @@ export const PRESETS: Record<'low' | 'medium' | 'high' | 'ultra', Preset> = {
 export function mobilePreset() {
   usePreset('low');
   Object.assign(QUALITY, {fps: 30, aa: 0, dof: false, film: false});
+  if (compact3D) Object.assign(QUALITY, {scale: .52, grass: .18, trees: .35});
 }
 export const QUALITY: Quality = { preset: 'high', ...PRESETS.high, dynamic: true, tone: 'natural', dof: true, bloom: 1, film: true, exposure: 0, fps: 0 };
 

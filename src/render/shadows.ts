@@ -1,4 +1,6 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
+import { SHADOW_CASCADES } from './glsl';
 import { G, L_SHADOW } from './globals';
 
 // Four stable cascades in one 4096 atlas. Near cascades refresh every frame, distant ones are time-sliced.
@@ -16,7 +18,7 @@ export class Shadows {
   private swapped: [THREE.Mesh, THREE.Material][] = [];
   private fallback = new THREE.MeshDepthMaterial();
   constructor(private renderer: THREE.WebGLRenderer) {
-    this.size(2048);
+    this.size(touchMode ? 512 : 2048);
     this.cams.forEach((c, i) => { c.layers.set(L_SHADOW); (c as any).userData.i = i; });
   }
   size(tile: number) {
@@ -55,7 +57,7 @@ export class Shadows {
   render(scene: THREE.Scene, view: THREE.Camera, dir: THREE.Vector3) {
     const R = this.renderer;
     this.frame++; const TILE = this.tile;
-    const todo = RATE.map((r, i) => i).filter((i) => this.force > 0 || (this.frame + i) % (RATE[i] * (i ? this.lazy : 1)) === 0);
+    const todo = RATE.slice(0, SHADOW_CASCADES).map((r, i) => i).filter((i) => this.force > 0 || (this.frame + i) % (RATE[i] * (i ? this.lazy : 1)) === 0);
     if (this.force > 0) this.force--;
     for (const m of this.casters) {
       if (!m.visible) continue;

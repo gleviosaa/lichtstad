@@ -1,10 +1,11 @@
-import { touchMode } from '../core/touch-mode';
+import { touchMode, compact3D } from '../core/touch-mode';
 import { regentSlab } from './regent';
 import { statueAt } from './statues';
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { G, HX, HZ, NX, NZ, TILE, tileName, WEST, YB } from '../render/globals';
-import { archMat } from './geo';
+import { archMat, surfaceAttribute } from './geo';
+import { leanGeometry } from '../render/lean';
 import { facadeDepth, facadeMat, farMat } from './facade';
 import { CARCOL, furniture, P } from './props';
 import { ST } from './field';
@@ -21,10 +22,10 @@ import type { Physics } from '../game/physics';
 import type { Pipeline } from '../render/pipeline';
 
 interface Tile { k: number; x: number; z: number; mesh?: THREE.Mesh; cut?: number[]; raw?: { pos: Int16Array; idx: Uint32Array }; objs?: THREE.Group; plates?: THREE.Mesh; st: number; ost: number; cst: number; last: number }
-const NEAR = touchMode ? 230 : 620, DROP = touchMode ? 335 : 860;
-const ONEAR = touchMode ? 210 : 300, ODROP = touchMode ? 310 : 460, CNEAR = 110;
+const NEAR = touchMode ? (compact3D ? 126 : 156) : 620, DROP = touchMode ? 200 : 860;
+const ONEAR = touchMode ? 120 : 300, ODROP = touchMode ? 175 : 460, CNEAR = 110;
 type SkylineTile = { name: string; x: number; z: number; mesh?: THREE.Mesh; pending?: boolean; retry?: number };
-export const archGeo = (a: any, x: number, y: number, z: number) => { const g = new THREE.BufferGeometry(); void x; void y; void z; g.setAttribute('position', new THREE.BufferAttribute(a.p, 3)); const ib = new THREE.InterleavedBuffer(a.n, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true)); g.setAttribute('aUv', new THREE.BufferAttribute(a.u, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(a.c, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(a.m, 4)); g.setIndex(new THREE.BufferAttribute(a.i, 1)); g.computeBoundingSphere(); return g; };
+export const archGeo = (a: any, x: number, y: number, z: number) => { const g = new THREE.BufferGeometry(); void x; void y; void z; g.setAttribute('position', new THREE.BufferAttribute(a.p, 3)); const ib = new THREE.InterleavedBuffer(a.n, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true)); g.setAttribute('aUv', new THREE.BufferAttribute(a.u, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(a.c, 4, true)); g.setAttribute('aMat', touchMode ? surfaceAttribute(a.m) : new THREE.BufferAttribute(a.m, 4)); g.setIndex(new THREE.BufferAttribute(a.i, 1)); g.computeBoundingSphere(); return g; };
 /** Streams the real city: detailed facades near the camera, extruded sheets to the horizon, street furniture and collision around the player. */
 export class City {
   group = new THREE.Group(); hedges = new Hedges(); props = furniture(); private bIx = new Set<string>(); private oIx = new Set<string>(); private tiles = new Map<number, Tile>(); private on: THREE.DataTexture; far: THREE.Mesh[] = []; private pl = new THREE.Vector3(); private camP = new THREE.Vector3(); shadows: Pipeline['shadows'] | null = null; /** collects the shop fronts of loaded tiles */ spill: Spill | null = null; /** bins, pots and hedges beside the front doors */ steps: Doorsteps | null = null; tris = 0;
@@ -52,7 +53,7 @@ export class City {
     g.setAttribute('aC', new THREE.BufferAttribute(r.col, 4, true));
     g.setAttribute('aS', new THREE.BufferAttribute(r.sty, 1));
     g.setIndex(new THREE.BufferAttribute(r.idx, 1));
-    this.bounds(g, r);
+    this.bounds(g, r); leanGeometry(g);
     const m = new THREE.Mesh(g, farMat());
     m.scale.setScalar(0.05);
     m.position.set(tile.x, -YB, tile.z);
@@ -87,7 +88,7 @@ export class City {
   private dist(t: Tile, p: THREE.Vector3) { return Math.hypot(Math.max(Math.abs(p.x - t.x) - TILE / 2, 0), Math.max(Math.abs(p.z - t.z) - TILE / 2, 0)); }
   private tile(k: number) { let t = this.tiles.get(k); if (!t) this.tiles.set(k, (t = { k, x: ((k % NX) + 0.5) * TILE - HX, z: (Math.floor(k / NX) + 0.5) * TILE - HZ, st: 0, ost: 0, cst: 0, last: 0 })); return t; }
   /** true once everything around `p` can be seen and stood on */
-  ready(p: THREE.Vector3, R = touchMode ? 125 : 200) { for (const t of this.around(p, R)) if (t.st === 1 || t.ost === 1 || t.st === 0 || t.ost === 0 || (this.dist(t, p) < 60 && t.cst !== 2)) return false; return true; }
+  ready(p: THREE.Vector3, R = touchMode ? 95 : 200) { for (const t of this.around(p, R)) if (t.st === 1 || t.ost === 1 || t.st === 0 || t.ost === 0 || (this.dist(t, p) < 60 && t.cst !== 2)) return false; return true; }
   private *around(p: THREE.Vector3, R: number) { const i0 = Math.max(0, Math.floor((p.x - R + HX) / TILE)), i1 = Math.min(NX - 1, Math.floor((p.x + R + HX) / TILE)), j0 = Math.max(0, Math.floor((p.z - R + HZ) / TILE)), j1 = Math.min(NZ - 1, Math.floor((p.z + R + HZ) / TILE)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const t = this.tile(j * NX + i); if (this.dist(t, p) <= R) yield t; } }
   update(cam: THREE.PerspectiveCamera, player: THREE.Vector3) {
     this.pl.copy(player); this.camP.copy(cam.position); const C = this.camP;
@@ -98,8 +99,8 @@ export class City {
   }
   private pr = (t: Tile) => () => this.dist(t, this.camP) / 100;
   private async loadB(t: Tile) {
-    const s = tileName(t.k); if (!this.bIx.has(s)) { t.st = 2; return; } t.st = 1; const r = await this.ld.run({ k: 'bld', url: `world/b/${s}.bin`, x: t.x, z: t.z }, this.pr(t)); if (Math.min(this.dist(t, this.camP), this.dist(t, this.pl)) > DROP) { t.st = 0; return; } openHall(r, t.x, t.z); regentSlab(r.pos, r.nrm, r.col, r.idx, 0.01, t.x, t.z, (i) => ((r.pos[i * 4 + 3] >> 8) & 15) === 15);
-    const g = new THREE.BufferGeometry(); const ib = new THREE.InterleavedBuffer(r.pos, 4); g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('aK', new THREE.InterleavedBufferAttribute(ib, 1, 3)); const nb = new THREE.InterleavedBuffer(r.nrm, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(nb, 3, 0, true)); g.setAttribute('aSeed', new THREE.InterleavedBufferAttribute(nb, 1, 3, true)); g.setAttribute('aW', new THREE.BufferAttribute(r.uv, 4)); g.setAttribute('aC', new THREE.BufferAttribute(r.col, 4, true)); g.setIndex(new THREE.BufferAttribute(r.idx, 1)); this.bounds(g, r);
+    const s = tileName(t.k); if (!this.bIx.has(s)) { t.st = 2; return; } t.st = 1; const r = await this.ld.run({ k: 'bld', mobile: touchMode, url: `world/b/${s}.bin`, x: t.x, z: t.z }, this.pr(t)); if (Math.min(this.dist(t, this.camP), this.dist(t, this.pl)) > DROP) { t.st = 0; return; } openHall(r, t.x, t.z); regentSlab(r.pos, r.nrm, r.col, r.idx, 0.01, t.x, t.z, (i) => ((r.pos[i * 4 + 3] >> 8) & 15) === 15);
+    const g = new THREE.BufferGeometry(); const ib = new THREE.InterleavedBuffer(r.pos, 4); g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('aK', new THREE.InterleavedBufferAttribute(ib, 1, 3)); const nb = new THREE.InterleavedBuffer(r.nrm, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(nb, 3, 0, true)); g.setAttribute('aSeed', new THREE.InterleavedBufferAttribute(nb, 1, 3, true)); g.setAttribute('aW', new THREE.BufferAttribute(r.uv, 4)); g.setAttribute('aC', new THREE.BufferAttribute(r.col, 4, true)); g.setIndex(new THREE.BufferAttribute(r.idx, 1)); this.bounds(g, r); leanGeometry(g);
     const m = new THREE.Mesh(g, facadeMat()); m.scale.setScalar(0.01); m.position.set(t.x, -YB, t.z); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.castShadow = true; (m as any).customShadow = facadeDepth(); m.name = 'buildings'; t.mesh = m; t.cut = [r.ni, r.nb, r.idx.length]; t.raw = { pos: r.pos, idx: r.idx.subarray(0, r.ni) }; // the added decoration stays out of the collision mesh
     t.st = 3; this.tris += r.idx.length / 3; this.group.add(m); this.shadows?.add(m); this.spill?.set(t.k, r.spill ?? null); this.steps?.set(t.k, r.spots ?? null); this.on.image.data![t.k] = 255; this.on.needsUpdate = true;
   }
@@ -113,7 +114,7 @@ export class City {
   private patch(t: Tile) { const o = new Int16Array(HP * HP), h = this.ph.hf.h, i0 = (t.x + HX) / 2 - HR / 2, j0 = (t.z + HZ) / 2 - HR / 2; for (let j = 0; j < HP; j++) for (let i = 0; i < HP; i++) o[j * HP + i] = h[Math.max(0, Math.min(GH - 1, j0 + j)) * GW + Math.max(0, Math.min(GW - 1, i0 + i))]; return o; }
   private async loadO(t: Tile) {
     const s = tileName(t.k); if (!this.oIx.has(s)) { t.ost = 2; return; } t.ost = 1; const r = await this.ld.run({ k: 'obj', url: `world/o/${s}.bin`, x: t.x, z: t.z, yb: YB, hs: this.patch(t), gs: this.kinds(t), mouths: mouthsNear(t.x, t.z, HR) }, () => this.dist(t, this.camP) / 100 + 0.5);
-    const grp = new THREE.Group(); grp.position.set(t.x, 0, t.z); for (const a of [r.arch, r.deck]) if (a) { const m = new THREE.Mesh(archGeo(a, 0, 0, 0), archMat()); m.castShadow = true; (m as any).customShadow = facadeDepth(); (m as any).maxCascade = a === r.deck ? 3 : 2; m.name = 'objects'; grp.add(m); } grp.updateMatrixWorld(true); this.group.add(grp); this.shadows?.add(grp); t.objs = grp; if (r.arch) this.hedges.add(t.k, r.arch, t.x, t.z); if (r.col) this.addBVH(r.col, 'o' + t.k); if (r.hed) this.addBVH(r.hed, 'h' + t.k);
+    const grp = new THREE.Group(); grp.position.set(t.x, 0, t.z); for (const a of [r.arch, r.deck]) if (a) { const m = new THREE.Mesh(archGeo(a, 0, 0, 0), archMat()); m.castShadow = true; (m as any).customShadow = facadeDepth(); (m as any).maxCascade = a === r.deck ? 3 : 2; m.name = 'objects'; grp.add(m); } grp.children.forEach((o) => leanGeometry((o as THREE.Mesh).geometry)); grp.updateMatrixWorld(true); this.group.add(grp); this.shadows?.add(grp); t.objs = grp; if (r.arch) this.hedges.add(t.k, r.arch, t.x, t.z); if (r.col) this.addBVH(r.col, 'o' + t.k); if (r.hed) this.addBVH(r.hed, 'h' + t.k);
     { const q = r.inst as Float32Array; for (let i = 0; i < q.length; i += 6) { const y = lidAt(q[i], q[i + 2]); if (q[i + 1] < y) q[i + 1] = y; } } // lamps and signs of a street over a tunnel
     const job = dress(t.k, t.x, t.z, r.inst as Float32Array, this.ph.hf); let st = job.next(); for (let t0 = performance.now(); !st.done; st = job.next()) if (performance.now() - t0 > 2) { await new Promise((q) => setTimeout(q, 0)); t0 = performance.now(); } const D = st.value, I = D.inst; if (D.solid.length) this.ph.addStatic(solidGeo(D.solid), 'd' + t.k); const pm = plateMesh(D.plates, t.x, t.z); if (pm) { grp.add(pm); pm.updateMatrixWorld(true); t.plates = pm; }
     for (const p of this.props) { const a: number[] = []; for (let o = 0; o < I.length; o += 6) { if (I[o + 4] !== p.t || (p.v && !p.v(I[o + 5]))) continue; const v = I[o + 5]; let tint = 0xffffff, sc = 1; if (p.t === P.art && statueAt(I[o], I[o + 2])) sc = 0; /* a figure of its own stands here (statues.ts) */ if (p.t === P.car) tint = CARCOL[(v * 7 + (Math.abs(I[o] * 13) | 0)) % 16]; else if (p.t === K.parasol) tint = CLOTH[v % 6]; else if (p.t === K.face) tint = v << 16; else if (p.t === K.litter) sc = 0.16 + v * 0.07; a.push(I[o], I[o + 1], I[o + 2], I[o + 3], sc, tint); } if (a.length) p.f.set(t.k, new Float32Array(a)); }

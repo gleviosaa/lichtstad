@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 globalThis.localStorage={getItem:()=>'en',setItem(){}};
-globalThis.document??={};globalThis.location??={search:'',href:'http://localhost/'};globalThis.matchMedia??=()=>({matches:false});
+globalThis.navigator??={language:'en'};globalThis.document??={};globalThis.location??={search:'',href:'http://localhost/'};globalThis.matchMedia??=()=>({matches:false});
 const dir=mkdtempSync(join(tmpdir(),'work-')),outfile=join(dir,'m.mjs');
 await build({stdin:{contents:`export {Wallet} from './src/game/wallet';export * from './src/game/orders';`,resolveDir:process.cwd(),loader:'ts'},bundle:true,format:'esm',platform:'browser',outfile,logLevel:'error',define:{'import.meta.env.BASE_URL':'"/"'},loader:{'.json':'json'}});
 const M=await import(pathToFileURL(outfile).href);rmSync(dir,{recursive:true});

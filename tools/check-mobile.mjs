@@ -51,3 +51,26 @@ try {
   }
   console.log('Mobile terrain cache passed boundary and fast travel checks');
 } finally { await vite.close(); }
+
+// Every reduced character keeps the original joint order, per-vertex inputs
+// and valid indices at all three distances.
+const binary = file => {
+  const data = readFileSync('public/people/' + file);
+  const end = 4 + data.readUInt32LE(0);
+  return { data, end, meta: JSON.parse(data.toString('utf8', 4, end)) };
+};
+const { readdirSync } = await import('node:fs');
+for (const file of readdirSync('public/people/v2').filter(f=>f.endsWith('.bin')&&!['nel.bin','dog.bin','anims.bin'].includes(f))) {
+  const original = binary('v2/' + file);
+  const { data, end, meta } = binary('mobile/' + file);
+  assert.deepEqual(meta.joints,original.meta.joints);
+  assert.ok(data.length < original.data.length);
+  const count = meta.attrs.find(a=>a.name==='position').len / 4;
+  for (const a of meta.attrs) {
+    if (a.name === 'index') {
+      assert.equal(a.len, meta.lod.reduce((a,b)=>a+b));
+      for (let k=0;k<a.len;k++) assert.ok(data.readUInt16LE(end+a.off+2*k)<count);
+    } else assert.equal(a.len,a.size*count);
+  }
+}
+console.log('Mobile character rigs and geometry passed');

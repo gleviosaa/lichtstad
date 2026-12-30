@@ -3,8 +3,17 @@
 import { readFileSync } from 'node:fs';
 import { assets, upload } from './assets.mjs';
 
-const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
-if(!/^[a-f0-9]{32}$/.test(account)||!token)throw Error('Missing CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN');
+const token=process.env.CLOUDFLARE_API_TOKEN;
+if(!token)throw Error('Missing CLOUDFLARE_API_TOKEN');
+// Workers Builds brings its own token. When it does not name the account, a token for one account settles it.
+async function onlyAccount(){
+  const r=await fetch('https://api.cloudflare.com/client/v4/accounts?per_page=2',{headers:{Authorization:'Bearer '+token},redirect:'error'});
+  const list=(await r.json()).result??[];
+  if(list.length!==1)throw Error('Set CLOUDFLARE_ACCOUNT_ID');
+  return list[0].id;
+}
+const account=process.env.CLOUDFLARE_ACCOUNT_ID||await onlyAccount();
+if(!/^[a-f0-9]{32}$/.test(account))throw Error('Unexpected CLOUDFLARE_ACCOUNT_ID');
 const base='https://api.cloudflare.com/client/v4/accounts/'+account+'/workers';
 const worker='/scripts/lichtstad';
 async function request(path,method='GET',body){

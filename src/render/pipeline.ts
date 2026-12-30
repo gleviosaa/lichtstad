@@ -4,7 +4,7 @@ import { RearView } from './rearview';
 import { WORLD_GLSL, G, L_DETAIL, L_LATE, L_MAIN, L_NOREFLECT, L_TRANS } from './globals';
 import { blit, fsMat, rt } from './fullscreen';
 import { Clouds } from './clouds';
-import { CLOUDSH_GLSL, FOG_GLSL, NOISE_GLSL, RAIN_GLSL, SHADOW_GLSL, WAVE_GLSL } from './glsl';
+import { CLOUDSH_GLSL, FOG_GLSL, NOISE_GLSL, RAIN_GLSL, SHADOW_CASCADES, SHADOW_GLSL, WAVE_GLSL } from './glsl';
 import { Shadows } from './shadows';
 import { Overhead } from './overhead';
 import { Motion } from './motion';
@@ -88,7 +88,7 @@ export class Pipeline {
     // light on its way through mist and rain: street lamps with a glow in the air, sunbeams between houses and trees
     this.mAir = fsMat(/* glsl */ `precision highp sampler2DShadow; uniform sampler2D uDepth,uLampMap,uHeightMap; uniform mat4 uInv; uniform vec3 uCam,uSunCol,uSunDir; uniform vec4 uFog; uniform float uLampI,uNight; uniform vec4 uGlowP[4]; uniform vec3 uGlowC[4]; uniform float uGlowN; ${WORLD_GLSL}${NOISE_GLSL}${SHADOW_GLSL}${CLOUDSH_GLSL}${WAVE_GLSL}${SPILL_GLSL}${FOG_GLSL.replace('uniform vec4 uFog;', '')}
       uniform float uFx,uPower,uBeamN; uniform vec4 uMist,uBeamP[6]; uniform vec3 uBeamD[6]; uniform sampler2D uMistMap; uniform sampler3D uNoise3;
-      float tap(vec3 p){ for(int i=1;i<4;i++){ vec3 q=(uShadowMat[i]*vec4(p,1.)).xyz; vec3 a=abs(q-.5)*2.; if(max(a.x,a.y)<.97&&q.z<1.) return shTap((q.xy+vec2(float(i&1),float(i>>1)))*.5,q.z); } return 1.; }
+      float tap(vec3 p){ for(int i=1;i<${SHADOW_CASCADES};i++){ vec3 q=(uShadowMat[i]*vec4(p,1.)).xyz; vec3 a=abs(q-.5)*2.; if(max(a.x,a.y)<.97&&q.z<1.) return shTap((q.xy+vec2(float(i&1),float(i>>1)))*.5,q.z); } return 1.; }
       void main(){ float d=texture(uDepth,vUv).r; vec4 q=uInv*vec4(vUv*2.-1.,d*2.-1.,1.); vec3 v=q.xyz/q.w-uCam; float D=length(v); v/=D; bool mist=uMist.x+uMist.y>.001; D=min(D,mist?340.:150.); float mu=dot(v,uSunDir); float g=.62; float ph=.0796*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5); float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*mod(uFrame,32.),vec2(.06711056,.00583715)))); vec3 S=vec3(0.); float T=1.,t0=0.; float cl=cloudShadow(uCam,uSunDir); bool sun=uSunCol.g*cl>.05&&uNight<.9; vec3 sky=mist?skyInscatter(v)*uFogTint:vec3(0.); float Te=1.;
         for(int i=0;i<14;i++){ float f=(float(i)+1.)/14.; float t1=D*f*f,dt=t1-t0; vec3 p=uCam+v*(t0+dt*j); t0=t1; float gr=texture(uHeightMap,hUV(p.xz)).r,h=max(p.y-gr,0.); float ex=uFog.x*exp(-uFog.y*max(p.y-uFog.z,0.))+uFog.w; float mx=0.;
           if(mist){ vec3 np=vec3(p.x-uMist.z,p.y*1.6,p.z-uMist.w); float n=texture(uNoise3,np*.0051).g*.62+texture(uNoise3,np*.021+.31).g*.38; /* banks of mist that the wind carries along: thicker here, thinner there */

@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { archMat } from '../world/geo';
 import { P as PROP } from '../world/props';
@@ -36,8 +37,11 @@ export class People {
   constructor(private g: Game) {}
   rnd = () => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
   async load(base: string) {
-    const dir = base + 'people/v2/'; await this.moves.load(dir + 'anims.bin'); this.moves.names.forEach((n, i) => (this.J[n] = i)); const hair = await new THREE.TextureLoader().loadAsync(dir + 'hair.webp'); hair.flipY = false; hair.anisotropy = 8; hair.colorSpace = THREE.NoColorSpace; hair.generateMipmaps = true; hair.minFilter = THREE.LinearMipmapLinearFilter;
-    this.folk = FOLK.map((id) => new Folk(id, id === 'nel' ? 6 : 20, this.moves)); const get = async (f: Folk) => { await f.load(dir, hair); this.group.add(f.group); }; await Promise.all(this.folk.slice(0, 7).map(get)); this.group.add(this.gear.group, this.dogs.group);
+    const dir = base + 'people/v2/'; await this.moves.load(dir + 'anims.bin'); this.moves.names.forEach((n, i) => (this.J[n] = i)); const hair = await new THREE.TextureLoader().loadAsync(touchMode ? base + 'people/mobile/hair.webp' : dir + 'hair.webp'); hair.flipY = false; hair.anisotropy = 8; hair.colorSpace = THREE.NoColorSpace; hair.generateMipmaps = true; hair.minFilter = THREE.LinearMipmapLinearFilter;
+    this.folk = FOLK.map((id) => new Folk(id, id === 'nel' ? 6 : 20, this.moves)); const get = async (f: Folk) => { await f.load(dir, hair); this.group.add(f.group); }; if (touchMode) {
+      // Bound the number of simultaneous mesh and image decodes at startup.
+      for (let i = 0; i < 7; i += 2) await Promise.all(this.folk.slice(i, Math.min(i + 2, 7)).map(get));
+    } else await Promise.all(this.folk.slice(0, 7).map(get)); this.group.add(this.gear.group, this.dogs.group);
     const c = new Bike().parts(); for (const m of c) { const im = new THREE.InstancedMesh(m.geometry, archMat(), m === c[1] ? 60 : 30); im.frustumCulled = false; im.count = 0; im.castShadow = true; (im as any).maxCascade = 1; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(im); this.bikes.push(im); } this.ready = true;
     void (async () => { await this.dogs.load(dir + 'dog.bin').catch((e) => console.warn('dog', e)); for (const f of this.folk.slice(7)) await get(f).catch((e) => console.warn('people', f.id, e)); })(); // the rest of the cast walks on while the game already runs
   }

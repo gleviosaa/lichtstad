@@ -1,4 +1,4 @@
-import { touchMode } from '../core/touch-mode';
+import { touchMode, compact3D } from '../core/touch-mode';
 import * as THREE from 'three';
 import { makeMat } from '../render/material';
 import { G } from '../render/globals';
@@ -323,11 +323,24 @@ export function buildTrees(r: THREE.WebGLRenderer): TreeSet {
   // every kind is painted from four sides; leaves are stored without colour, so the season can still change them
   const flat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { m: mode, F: { value: fr } }, vertexShader: `attribute vec4 aP; attribute vec4 aO; attribute vec4 aN; attribute vec4 aL; uniform float F; varying vec3 n; varying vec3 c; varying float a; ${BARK_AVG} void main(){ float wd=aO.w<-.5?1.:0.; float rn=abs(aO.w); float k=wd>.5?1.:(aP.w<F?1./sqrt(F):0.); n=normalize(normalMatrix*aN.xyz); c=wd>.5?BKC[int(aL.x*255.+.5)]:vec3(1.)*mix(.82,1.20,rn)*.5; a=wd>.5?0.:max(aN.w,.08); gl_Position=projectionMatrix*modelViewMatrix*vec4(aP.xyz*32.+aO.xyz*2.*k,1.); }`, fragmentShader: 'uniform float m; varying vec3 n; varying vec3 c; varying float a; void main(){ gl_FragColor=m<.5?vec4(sqrt(c),1.):vec4(normalize(n)*.5+.5,a); }' });
   r.setRenderTarget(at); r.setClearColor(0x000000, 0); r.clear(); r.setRenderTarget(an); r.setClearColor(0x8080ff, 0.7); r.clear(); const ac = r.autoClear; r.autoClear = false;
-  const kinds = VARS.map((S, i): Kind => {
-    const t = grow(S), bush = S.sp === 'bush'; const f1 = share(REACH[0] - 2.5), f2 = share(REACH[1] - 2.5), f3 = share(REACH[2] - 2.5); const c1 = crownGeo(t, 2, f1, 0), c2 = crownGeo(t, 3, f2, 1), c3 = shorter(c2, f3); const R = Math.max(S.crown[0] * 1.28, S.h * 0.52);
+  // Keep the species, measured heights and crown shapes. Group distant leaves
+  // into larger clusters before generating vertices, including atlas geometry.
+  const kinds = VARS.map((source, i): Kind => {
+    const fraction = compact3D ? 0.075 : 0.14;
+    const S: Spec = !touchMode ? source : {
+      ...source,
+      leaves: Math.ceil(source.leaves * fraction),
+      leaf: { ...source.leaf, L: source.leaf.L / Math.sqrt(fraction) },
+      limbs: Math.max(4, Math.round(source.limbs * .76)),
+      subs: Math.max(2, Math.round(source.subs * .56)),
+      twigs: Math.max(1, Math.round(source.twigs * .48))
+    };
+    const t = grow(S), bush = S.sp === 'bush'; const f1 = share(REACH[0] - 2.5), f2 = share(REACH[1] - 2.5), f3 = share(REACH[2] - 2.5); const c1 = crownGeo(t, touchMode ? 3 : 2, f1, 0), c2 = crownGeo(t, 3, f2, 1), c3 = shorter(c2, f3); const R = Math.max(S.crown[0] * 1.28, S.h * 0.52);
     const m = new THREE.Mesh(c2, flat); m.frustumCulled = false; sc.add(m); cam.left = -R; cam.right = R; cam.bottom = 0; cam.top = R * 2; cam.updateProjectionMatrix();
     for (let v = 0; v < VIEWS; v++) { const c = i * VIEWS + v, x = (c % ATL.c) * ATL.s, y = Math.floor(c / ATL.c) * ATL.s; m.rotation.y = -(v * Math.PI) / VIEWS; m.updateMatrixWorld(); for (const [q, tg] of [[0, at], [1, an]] as [number, THREE.WebGLRenderTarget][]) { mode.value = q; tg.viewport.set(x + 2, y + 2, ATL.s - 4, ATL.s - 4); tg.scissor.set(x, y, ATL.s, ATL.s); tg.scissorTest = true; r.setRenderTarget(tg); r.render(sc, cam); tg.scissorTest = false; } }
-    sc.remove(m); return { S, sp: NAMES.indexOf(S.sp), R, bush, near: leafCloud(t, [0, 1]), wood: [woodGeo(t, 0), woodGeo(t, 1)], crown: [c1, c2, c3] };
+    sc.remove(m);
+    const trunk = woodGeo(t, 1);
+    return { S, sp: NAMES.indexOf(S.sp), R, bush, near: leafCloud(t, [0, 1]), wood: [touchMode ? trunk : woodGeo(t, 0), trunk], crown: [c1, c2, c3] };
   });
   r.autoClear = ac; r.setRenderTarget(null); r.setClearColor(0, 1); for (const t of [at, an]) t.viewport.set(0, 0, W, HH); return { kinds, atlas: at.texture, atlasN: an.texture, names: NAMES };
 }

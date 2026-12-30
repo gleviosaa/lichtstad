@@ -14,12 +14,13 @@ canvas.addEventListener('webglcontextlost', () => {
   const retry = document.createElement('button');
   retry.textContent = 'Reload game';
   retry.style.cssText = 'padding:14px;background:#ffe4a3;color:#15151a;border-radius:12px;font:inherit;pointer-events:auto';
-  retry.onclick = () => location.reload();
-  const map = document.createElement('a');
-  map.href = '?mode=map';
-  map.textContent = 'Play on the puzzle map';
-  map.style.color = '#ffe4a3';
-  panel.append(retry, map);
+  retry.onclick = () => {
+    const next = new URL(location.href);
+    next.searchParams.set('lite','1');
+    next.searchParams.set('mode','3d');
+    location.replace(next.href);
+  };
+  panel.append(retry);
   document.body.append(panel);
 }, { once: true });
 const g = new Game(canvas);

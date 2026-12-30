@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { G } from '../render/globals';
 import { makeMat } from '../render/material';
@@ -95,7 +96,7 @@ function court(g: Geo, gl: Glass, lamp: (x: number, y: number, z: number, c: num
 }
 /** a board as the airport has them: yellow with black, or blue with flight times */
 function board(w: number, h: number, draw: (x: CanvasRenderingContext2D, W: number, H: number) => void, glow = 0.55) {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round((1024 * h) / w); const t = new THREE.CanvasTexture(c); draw(c.getContext('2d')!, c.width, c.height); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const c = document.createElement('canvas'); c.width = touchMode ? 512 : 1024; c.height = Math.max(1, Math.round((c.width * h) / w)); const t = new THREE.CanvasTexture(c); draw(c.getContext('2d')!, c.width, c.height); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const m = makeMat({ name: 'airboard', params: { map: t, transparent: true, alphaTest: 0.4 }, surface: `gRough=.4; gAO=1.; gEmi=diffuseColor.rgb*(${glow.toFixed(2)}*(.35+uNight));` }); m.customProgramCacheKey = () => 'airboard' + glow; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
 }
 const FONT = '"Helvetica Neue", Arial, sans-serif';

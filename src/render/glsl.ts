@@ -1,3 +1,4 @@
+import { touchMode, compact3D } from '../core/touch-mode';
 // Shared GLSL. Everything that needs to agree between materials, sky, clouds and post lives here.
 export const NOISE_GLSL = /* glsl */ `
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
@@ -19,6 +20,8 @@ vec2 skyUV(vec3 d){ return vec2(atan(d.z,d.x)*.15915494+.5, .5+.5*sign(d.y)*sqrt
 `;
 
 // Cascaded shadow lookup: 4 cascades packed in a 2x2 atlas, sampled with a 9-tap tent on hardware PCF.
+// The sampler and the shadow renderer must agree on the last populated tile.
+export const SHADOW_CASCADES = compact3D ? 1 : touchMode ? 2 : 4;
 export const SHADOW_GLSL = /* glsl */ `
 uniform highp sampler2DShadow uShadowMap;
 uniform mat4 uShadowMat[4];
@@ -50,15 +53,15 @@ float shSoft(vec3 c,int i,float tx,vec2 lo,vec2 hi){
   float r=max((.10+d)*.0078,tx*1.1)*m; float s=0.; const int N=9; for(int k=0;k<N;k++){ float f=(float(k)+.5)/float(N); float b=a+float(k)*2.3999632; s+=shTap(clamp(c.xy+vec2(cos(b),sin(b))*sqrt(f)*r,lo,hi),c.z); } return s/float(N); }
 float sunShadow(vec3 wp,vec3 n){
   if(uShadowOn<.5) return 1.; bool ta=SH_TA; float nz=ta?shNoise():.5;
-  for(int i=0;i<4;i++){
+  for(int i=0;i<${SHADOW_CASCADES};i++){
     float off=uShadowTexel[i];
     vec3 p=(uShadowMat[i]*vec4(wp+n*off*1.6,1.)).xyz;      // tile-local 0..1
     vec3 q=abs(p-.5)*2.; float m=max(q.x,q.y); float f=smoothstep(.84,.985,m);
     if(m<.985&&p.z<1.){
-      if(ta&&i<3&&nz<f) continue;                          // cascades melt into each other over a few frames
+      if(ta&&i<${SHADOW_CASCADES-1}&&nz<f) continue;                          // cascades melt into each other over a few frames
       vec2 t=vec2(float(i&1),float(i>>1)); vec3 c=vec3((p.xy+t)*.5,p.z); vec2 lo=t*.5+uShadowAtlasTexel,hi=t*.5+.5-uShadowAtlasTexel;
       float s=i==3?shTap(c.xy,c.z):(ta&&uShQ>1.5&&i<=int(uShQ)-1)?shSoft(c,i,off,lo,hi):(uShQ<.5&&i>0)?shTap(c.xy,c.z):shTent(c,uShadowAtlasTexel);
-      if(i==3) return mix(s,1.,f);
+      if(i==${SHADOW_CASCADES-1}) return mix(s,1.,f);
       if(!ta&&f>0.){ vec3 p2=(uShadowMat[i+1]*vec4(wp+n*uShadowTexel[i+1]*1.6,1.)).xyz; vec2 t2=vec2(float((i+1)&1),float((i+1)>>1)); s=mix(s,shTap((p2.xy+t2)*.5,p2.z),f); }
       return s;
     }

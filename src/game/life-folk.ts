@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { loadBin } from '../core/bin';
 import { makeMat } from '../render/material';
@@ -9,7 +10,7 @@ export interface Look { /** packed colours: top, trousers, coat, hair */ c: [num
 export const ON = { out: 1, glass: 2, hat: 4, scarf: 8, bag: 16, beard: 64 };
 export const rgb = (r: number, g: number, b: number) => Math.round(Math.sqrt(r) * 255) * 65536 + Math.round(Math.sqrt(g) * 255) * 256 + Math.round(Math.sqrt(b) * 255);
 export const hex = (h: number) => { const f = (s: number) => { const c = ((h >> s) & 255) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return rgb(f(16), f(8), f(0)); };
-const PK = 4 / 32767, NEAR = 11, MID = 36, FAR = 190;
+const PK = 4 / 32767, NEAR = touchMode ? 6 : 11, MID = touchMode ? 20 : 36, FAR = touchMode ? 105 : 190;
 
 /** all motions, shared by every body: joint turns (one texture) and the walking distance of each gait */
 export class Moves {
@@ -28,7 +29,10 @@ export class Folk {
   im: THREE.InstancedMesh[] = []; group = new THREE.Group(); hip = 1; h = 1.8; meta: any; private n = [0, 0, 0]; private A: THREE.InstancedBufferAttribute[][] = []; private off!: Int16Array; private rest: number[][] = []; mat!: THREE.Material;
   constructor(public id: string, public cap: number, private M: Moves) {}
   async load(base: string, strands: THREE.Texture) {
-    const tl = new THREE.TextureLoader(); const [b, map, nm] = await Promise.all([loadBin(base + this.id + '.bin'), tl.loadAsync(base + this.id + '.webp'), tl.loadAsync(base + this.id + '_n.webp')]); for (const t of [map, nm]) { t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; } map.colorSpace = THREE.SRGBColorSpace; nm.colorSpace = THREE.NoColorSpace; const m = (this.meta = b.meta); this.hip = m.hip; this.h = m.h;
+    const tl = new THREE.TextureLoader();
+    const textures = touchMode ? base.replace(/v2\/$/, 'mobile/') : base;
+    const mesh = this.id === 'nel' ? base : textures;
+    const [b, map, nm] = await Promise.all([loadBin(mesh + this.id + '.bin'), tl.loadAsync(textures + this.id + '.webp'), tl.loadAsync(textures + this.id + '_n.webp')]); for (const t of [map, nm]) { t.flipY = false; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; } map.colorSpace = THREE.SRGBColorSpace; nm.colorSpace = THREE.NoColorSpace; const m = (this.meta = b.meta); this.hip = m.hip; this.h = m.h;
     this.rest = m.joints.map((_: any, i: number) => { const e = new THREE.Matrix4().fromArray(m.ibm, i * 16).invert().elements; return [e[12], e[13], e[14]]; }); this.off = this.M.fit(m.joints.map((j: any) => j.parent), m.joints.map((j: any) => j.t), this.rest, this.hip); const pos = itex(this.off, this.M.nj, this.M.frames);
     // sixteen attributes at most: the part code travels with the uv
     const a = b.arrays as any, raw = (k: string) => a[k].array ?? a[k]; const nb = new THREE.InterleavedBuffer(raw('normal'), 4), nr = raw('normal') as Int16Array, u0 = raw('uv') as Uint16Array, uv = new Uint16Array(u0.length * 2); for (let i = 0; i < u0.length / 2; i++) { uv[i * 4] = u0[i * 2]; uv[i * 4 + 1] = u0[i * 2 + 1]; uv[i * 4 + 2] = nr[i * 4 + 3]; } const at = { position: new THREE.BufferAttribute(raw('position'), 4, true), normal: new THREE.InterleavedBufferAttribute(nb, 3, 0, true), aUv: new THREE.BufferAttribute(uv, 4, true), aSi: new THREE.BufferAttribute(raw('skinIndex'), 4), aSw: new THREE.BufferAttribute(raw('skinWeight'), 4, true), aM1: new THREE.BufferAttribute(raw('m1'), 4, true), aM2: new THREE.BufferAttribute(raw('m2'), 4, true) };

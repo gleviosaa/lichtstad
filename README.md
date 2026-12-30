@@ -380,4 +380,6 @@ Start **Multiplayer-Lichtstad.command** on a Mac with the dependencies installed
 - Tap the map icon to search for shops or set a route. Drag the map or pinch to zoom. Tap or drag puzzle controls and hold for reverse actions.
 - For multiplayer, set distinct nicknames and the same room code under **Character & friends**. Tap **… → Meet at square** to regroup. Saves stay in the current browser and address.
 
+Phones load the same 3D city with smaller textures, simpler characters and trees, and fewer streamed streets. Finished buildings and puzzles leave main memory once the graphics card has them (`src/render/lean.ts`), because Safari closes a page that uses too much. If the page is closed while loading, the next load starts by itself with a still lighter city (`?lite=1`). `?mode=map` opens the flat puzzle map without 3D.
+
 The browser check in `tools/check-multiplayer.mjs` joins a desktop player and a touch player, checks simultaneous movement and camera input, jumping, the map and journal, and rotates the phone layout to portrait. It uses simulated pointer events and does not measure phone hardware performance.

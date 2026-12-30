@@ -42,7 +42,7 @@ export class Tracer {
     const meshes = new Map<string, any>(); for (const [k, m] of g.city.solids()) meshes.set(k, m);
     for (const ch of g.ph.chunks) {
       const tag = ch.tag ?? ''; if (!/^[bod]-?\d/.test(tag) || !near(ch.box)) continue;
-      const src = ch.bvh.geometry, p = src.attributes.position as THREE.BufferAttribute, n = p.count, col = new Float32Array(n * 4), from = meshes.get(tag)?.geometry.attributes.aC, code = meshes.get(tag)?.geometry.attributes.aK, match = from && from.count >= n;
+      const src = ch.bvh.geometry, p = src.attributes.position as THREE.BufferAttribute, n = p.count, col = new Float32Array(n * 4), from = meshes.get(tag)?.geometry.attributes.aC, code = meshes.get(tag)?.geometry.attributes.aK, match = from?.array && from.count >= n;
       for (let i = 0; i < n; i++) { const r = match ? from.getX(i) : 0.42, v = match ? from.getY(i) : 0.40, b = match ? from.getZ(i) : 0.37; const s = match ? Math.round(code.getX(i)) & 0xffff : 1; /* a wall: its three numbers, and 2 + its style; an awning: its colour; roofs and the rest: tile and concrete */ if ((s & 255) === 0) col.set([r, v, b, 2 + ((s >> 8) & 15)], i * 4); else if ((s & 255) === 8) col.set([r * r, v * v, b * b, 0], i * 4); else col.set([0.17, 0.145, 0.13, tag[0] === 'b' ? 0 : 1], i * 4); }
       const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p.array as Float32Array), 3)); o.setAttribute('color', new THREE.BufferAttribute(col, 4)); o.setIndex(new THREE.BufferAttribute(new Uint32Array(src.index!.array), 1)); parts.push(o);
       // what the rays know must not throw a mapped shadow as well

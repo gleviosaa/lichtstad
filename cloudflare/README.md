@@ -8,7 +8,19 @@ Use Node 22.22 or later. Run `npm ci`, `npm run typecheck`, then `npm run build`
 
 Run `node cloudflare/deploy.mjs` to publish the build as the Worker named `lichtstad` on the account’s workers.dev subdomain. The script uses Cloudflare’s direct asset upload API. It registers every file in `dist` and uploads only the missing content. The first deployment creates the SQLite-backed Lobby namespace. Later deployments preserve it.
 
-For Workers Builds, connect only this repository and the production branch `main`. Use `npm run typecheck && npm run build` as the build command and `node cloudflare/deploy.mjs` as the deployment command. Avoid preview deployments that would publish to the production Worker.
+## Deploy by itself on every push
+
+In the Cloudflare dashboard open **Workers & Pages → lichtstad → Settings → Builds → Connect** and choose this repository. Then every push to `main` is built and published.
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Build command | `npm run typecheck && npm run build` |
+| Deploy command | `node cloudflare/deploy.mjs` |
+| Builds for preview branches | off, they would publish to the live Worker |
+| API token | the one Cloudflare offers to create |
+
+`.node-version` picks the Node version. Room players are disconnected for a moment at each deployment and join again by themselves.
 
 ## Verify
 

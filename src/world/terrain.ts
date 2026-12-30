@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { EX, G, HX, HZ, L_SHADOW, WX, WZ } from '../render/globals';
 import { GROUND_GLSL } from './ground';
@@ -219,7 +220,7 @@ export class Terrain {
     const visit = (l: number, i: number, j: number) => {
       const s = S0 << l, x = i * s - HX, z = j * s - HZ; const dx = Math.max(x - p.x, 0, p.x - x - s), dz = Math.max(z - p.z, 0, p.z - z - s); const d = Math.hypot(dx, dz, dy);
       if (l > 0 && d < (s / 2) * K) { for (let q = 0; q < 4; q++) visit(l - 1, i * 2 + (q & 1), j * 2 + (q >> 1)); return; }
-      const mm = this.minmax[l], w = WX / s, k = (j * w + i) * 2; this.m.makeScale(s, 1, s).setPosition(x, 0, z); if (ns < MAX && d < 1200) this.shadow.setMatrixAt(ns++, this.m);
+      const mm = this.minmax[l], w = WX / s, k = (j * w + i) * 2; this.m.makeScale(s, 1, s).setPosition(x, 0, z); if (ns < MAX && d < (touchMode ? 160 : 1200)) this.shadow.setMatrixAt(ns++, this.m);
       this.box.min.set(x, mm[k] - 4, z); this.box.max.set(x + s, mm[k + 1] + 1, z + s); if (n < MAX && this.fr.intersectsBox(this.box)) this.mesh.setMatrixAt(n++, this.m);
     };
     const top = LEVELS - 1, c = WX / (S0 << top), c2 = WZ / (S0 << top); for (let j = 0; j < c2; j++) for (let i = 0; i < c; i++) visit(top, i, j);

@@ -83,7 +83,14 @@ export class Puzzle {
     if (this.room) { const f = this.fix.build(); f.applyMatrix4(this.m); this.group.add(f); }
     if (this.mirror) { const f = this.seen.build(); f.applyMatrix4(this.m); this.group.add(f); const cg = this.seen.colliderGeometry(); cg.applyMatrix4(this.m); this.ph.addStatic(cg, 'pz-seen-' + this.id); }
     const o = this.g.build(); o.applyMatrix4(this.m); if (this.root.children.length) { this.root.applyMatrix4(this.m); this.group.add(this.root); } if (this.mirror) o.traverse((c) => c.layers.set(L_MIRROR)); this.group.add(o); if (this.g.colI.length) { const cg = this.g.colliderGeometry(); cg.applyMatrix4(this.m); layBoards(this, this.ph, this.ph.addStatic(cg, 'pz-' + this.id)); }
-    for (const m of this.movers) { this.ph.addMover(m); m.sync(); } this.group.updateMatrixWorld(true); this.group.traverse((c: any) => { if (c.userData.dyn || c.parent?.userData.dyn) return; if (c.isMesh && !c.parent?.matrixAutoUpdate === false) c.matrixAutoUpdate = false; }); const c = new THREE.Color(); for (const l of this.lights) lm.add(l.p.x, l.p.z, l.r, l.i * 0.35, c.set(l.c)); this.bounds.setFromObject(this.group).expandByScalar(18); if (this.room) { this.room.box.copy(this.bounds).expandByScalar(4); this.group.visible = false; this.group.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = false; }); o.traverse((c) => c.layers.enable(L_ROOM)); for (const m of this.movers) m.obj.traverse((c) => c.layers.enable(L_ROOM));} if (!this.start.lengthSq()) this.start.copy(this.lanterns[0]?.p ?? this.w(0, 0, 0)); scene.add(this.group); return this;
+    for (const m of this.movers) { this.ph.addMover(m); m.sync(); } this.group.updateMatrixWorld(true); this.group.traverse((c: any) => { if (c.userData.dyn || c.parent?.userData.dyn) return; if (c.isMesh && !c.parent?.matrixAutoUpdate === false) c.matrixAutoUpdate = false; }); const c = new THREE.Color(); for (const l of this.lights) lm.add(l.p.x, l.p.z, l.r, l.i * 0.35, c.set(l.c)); this.bounds.setFromObject(this.group).expandByScalar(18); if (this.room) { this.room.box.copy(this.bounds).expandByScalar(4); this.group.visible = false; this.group.traverse((c) => { if ((c as THREE.Mesh).isMesh) c.castShadow = false; }); o.traverse((c) => c.layers.enable(L_ROOM)); for (const m of this.movers) m.obj.traverse((c) => c.layers.enable(L_ROOM));} if (!this.start.lengthSq()) this.start.copy(this.lanterns[0]?.p ?? this.w(0, 0, 0)); scene.add(this.group);
+    // Puzzle objects stay alive all game. Physics, difficulty boards and visual
+    // meshes now own their copies and no longer require construction buffers.
+    this.g.releaseBuffers();
+    this.seen.releaseBuffers();
+    this.fix.releaseBuffers();
+    for (const q of this.outside) q.g.releaseBuffers();
+    return this;
   }
 }
 const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
