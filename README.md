@@ -314,9 +314,6 @@ Use Node.js with the project's npm dependencies installed. On one computer run `
 
 **On the phone (`O`) under Friends** you see who is in the room and how far away they are. *Go to them* puts you beside them, *Show the way* lets the route follow them, *Invite home* works while you are in a home of your own (they see your furniture, never your photos), and *Mute* hides their messages. Friends are also on the minimap and the map as a dot with their first letter. `E` beside a friend's car that stands still gets you in, `C` looks out of the window or from outside. An invitation is answered with `Y` or `⌫`.
 
-Phones load the bag's pictures from `public/items/`. After changing `src/game/items.ts`, serve a build and run `node tools/bake-icons.mjs http://localhost:5290`. When loading is cut off twice, the page says at which step and offers the puzzle map (`src/core/boot-log.ts`).
-
-
 **Games** work alone and in a room, and are listed on the phone (`O`) under Games:
 
 - *Chess and draughts* at the concrete tables near seven landmarks, or at the chess table you can buy for your home. Sit down with `E`, choose a game, then play Sanne, Joris or Hans (three strengths) or ask a friend in the room. Draughts follows the Dutch rules: 10 × 10, taking is compulsory and the way that takes most goes first. Both sides check every move. `node_modules/.bin/tsx tools/check-boards.ts` compares the move generators with published counts.
@@ -383,3 +380,5 @@ Start **Multiplayer-Lichtstad.command** on a Mac with the dependencies installed
 - For multiplayer, set distinct nicknames and the same room code under **Character & friends**. Tap **… → Meet at square** to regroup. Saves stay in the current browser and address.
 
 The browser check in `tools/check-multiplayer.mjs` joins a desktop player and a touch player, checks simultaneous movement and camera input, jumping, the map and journal, and rotates the phone layout to portrait. It uses simulated pointer events and does not measure phone hardware performance.
+
+Phones load the bag's pictures from `public/items/`. After changing `src/game/items.ts`, serve a build and run `node tools/bake-icons.mjs http://localhost:5290`. When loading is cut off twice, the page says at which step and offers the puzzle map (`src/core/boot-log.ts`).
