@@ -47,12 +47,15 @@ export class Friends {
   /** the room the player is in; a home belongs to somebody */
   get inside(){const r=this.g.rooms.cur?.id??'';return r.startsWith('home-')?r+'@'+(this.g.homes.visit?.of??this.me):r;}
   /** the car somebody drives */
-  rigOf(id:string){return id===this.me?this.g.drive.rig:this.peers.get(id)?.car?.rig??null;}
+  rigOf(id:string){return id===this.me?this.g.drive.rig??this.g.trip.cab.car:this.peers.get(id)?.car?.rig??null;}
   private place():Place{
     const g=this.g,P=g.player,p=g.hpos,D=g.drive;let v:Ride|null=null;
     if(D.in&&D.rig){
       const R=D.rig,o=R.root.position,q=R.root.quaternion,l=Math.min(2,R.head)+(R.braking?LIGHTS.brake:0)+(R.reversing?LIGHTS.reverse:0)+(R.blink<0?LIGHTS.left:R.blink>0?LIGHTS.right:0);
       v={k:'car',c:R.kind,t:R.car.tint,r:r3(R.car.rnd%1),q:[o.x,o.y,o.z,q.x,q.y,q.z,q.w].map(r3),s:r3(D.steer),v:r3(D.driving?D.v:0),l};
+    }else if(g.trip.cab.car){
+      const R=g.trip.cab.car,o=R.root.position,q=R.root.quaternion,l=Math.min(2,R.head)+(R.braking?LIGHTS.brake:0)+(R.blink<0?LIGHTS.left:R.blink>0?LIGHTS.right:0);
+      v={k:'car',c:R.kind,t:R.car.tint,r:r3(R.car.rnd%1),q:[o.x,o.y,o.z,q.x,q.y,q.z,q.w].map(r3),s:r3(g.trip.cab.steer),v:r3(g.trip.cab.speed),l,b:3};
     }else if(g.trip.lift.who)v={k:'lift',o:g.trip.lift.who.id,s:g.trip.lift.n};
     else if(g.trip.riding)v=this.share.mine();
     else if(P.biking)v={k:'bike',s:g.bike.style.id,c:g.bike.paint};

@@ -14,7 +14,7 @@ import type { Friend } from '../game/friend';
 import { MAX_CARS, modelOf, MODELS, PAINTS, plateText, REPAINT, REPLATE } from '../game/garage';
 
 /** what the phone hands over to the rest of the interface */
-export interface Actions { map(): void; jobs(): void; taxi(p: Place): void; home(id: string): void; camera(): void; settings(): void; /** nickname and room code */ room(): void }
+export interface Actions { map(): void; jobs(): void; taxi(p: Place): void; home(id: string): void; /** choose where the taxi goes on the map */ aim(): void; camera(): void; settings(): void; /** nickname and room code */ room(): void }
 type App = 'home' | 'taxi' | 'cars' | 'album' | 'music' | 'notes' | 'friends' | 'games' | 'puzzles';
 const ICON: Record<string, [string, string]> = {
   games: ['#8a5a3c', '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.500 9.200h17M3.500 14.800h17M9.200 3.500v17M14.800 3.500v17"/><circle cx="6.400" cy="17.600" r="1"/><circle cx="17.600" cy="6.400" r="1"/>'],
@@ -64,7 +64,7 @@ export class Phone extends Sheet {
   // ---- friends
   private far(f: Friend) {
     const C = this.g.company, d = Math.hypot(f.at.p[0] - this.g.hpos.x, f.at.p[2] - this.g.hpos.z), m = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
-    const at = f.at.i.startsWith('home-') ? tx('bir evde', 'in a home') : f.at.i === 'bus' ? tx('otobüste ya da trende', 'on a bus or train') : f.driving ? tx('araba kullanıyor', 'driving') : f.at.v?.k === 'lift' ? tx('arabada', 'in a car') : f.at.v?.k === 'bike' ? tx('bisiklette', 'cycling') : f.at.i && C.reach(f) !== 'way' ? tx('bir dükkânda', 'in a shop') : f.at.i ? tx('yer altında', 'below ground') : '';
+    const at = f.at.i.startsWith('home-') ? tx('bir evde', 'in a home') : f.at.i === 'bus' ? tx('otobüste ya da trende', 'on a bus or train') : f.driving?.b ? tx('takside', 'in a taxi') : f.driving ? tx('araba kullanıyor', 'driving') : f.at.v?.k === 'lift' ? tx('arabada', 'in a car') : f.at.v?.k === 'bike' ? tx('bisiklette', 'cycling') : f.at.i && C.reach(f) !== 'way' ? tx('bir dükkânda', 'in a shop') : f.at.i ? tx('yer altında', 'below ground') : '';
     return m + (at ? ' · ' + at : '') + (this.g.friends.quiet(f) ? tx(' · susturuldu', ' · muted') : '');
   }
   private friends() {
@@ -107,7 +107,11 @@ export class Phone extends Sheet {
   }
   // ---- taxi
   private taxi() {
-    const ls = el('div', 'ls'); for (const h of HOMES) if (this.g.life.homes[h.id]) ls.append(card(L(h.n), tx('Evin', 'Your home'), () => this.out(() => this.act.home(h.id)))); for (const p of PLACES) ls.append(card(p.name, p[lang], () => this.out(() => this.act.taxi(p)))); this.body.append(ls);
+    const C = this.g.trip.cab, F = (q: { x: number; z: number }) => ` · €${C.fare(q)}`, ls = el('div', 'ls');
+    this.body.append(el('p', '', C.active ? C.line : tx('Taksi bulunduğun sokağa gelir, arka koltuğa oturursun. Yolu istediğin an atlayabilirsin.', 'The taxi drives to your street and you sit in the back. You can skip the ride at any time.')));
+    if (C.active) ls.append(card(tx('Taksiyi iptal et', 'Cancel the taxi'), C.goal?.name ?? '', () => { C.cancel(); this.draw(); }));
+    ls.append(card(tx('Haritadan seç', 'Choose on the map'), tx('Şehirde istediğin nokta', 'Any point in the city'), () => this.out(this.act.aim)));
+    for (const h of HOMES) if (this.g.life.homes[h.id]) ls.append(card(L(h.n), tx('Evin', 'Your home') + F(h), () => this.out(() => this.act.home(h.id)))); for (const p of PLACES) ls.append(card(p.name, p[lang] + F(p), () => this.out(() => this.act.taxi(p)))); this.body.append(ls);
   }
   // ---- vehicles
   private cars() {

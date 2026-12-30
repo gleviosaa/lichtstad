@@ -7,6 +7,17 @@ import { byHand, tx } from '../ui/text';
 
 const V = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
 
+/** a free spot next to a car, first on `side` (-1 right, 1 left) */
+export function beside(g: Game, o: THREE.Vector3, yaw: number, kind: number, side: number) {
+  const w = CARS[kind].W / 2;
+  for (const [s, z] of [[side, 0.2], [side, -1.6], [-side, 0.2], [-side, -1.6], [0, -4], [0, 4]]) {
+    const a = s * (w + 0.65), x = o.x + Math.cos(yaw) * a + Math.sin(yaw) * z, zz = o.z - Math.sin(yaw) * a + Math.cos(yaw) * z;
+    const h = g.ph.raycast(new THREE.Vector3(x, o.y + 1.2, zz), DOWN, 4, { movers: false }), p = new THREE.Vector3(x, (h ? h.point.y : g.hf.at(x, zz)) + 0.02, zz);
+    if (Math.abs(p.y - o.y) < 1.5 && !g.ph.overlaps(p.clone().setY(p.y + 0.4), 0.3, 1.2)) return p;
+  }
+  return new THREE.Vector3(o.x, g.hf.at(o.x, o.z) + 0.1, o.z);
+}
+
 /** A seat in the car of a friend. Trip hands over to this. */
 export class Lift {
   who: Friend | null = null; /** 1 beside the driver, 2 and 3 in the back */ n = 1; private cand: Friend | null = null; private h = 0;
@@ -17,7 +28,7 @@ export class Lift {
   /** the first seat nobody sits in, 0: full */
   private free(f: Friend) {
     if (!f.driving) return 0;
-    const taken = this.g.friends.list.map((p) => (p.at.v?.k === 'lift' && p.at.v.o === f.id ? p.at.v.s : 0));
+    const taken = this.g.friends.list.map((p) => (p.at.v?.k === 'lift' && p.at.v.o === f.id ? p.at.v.s : 0)); taken.push(f.driving.b ?? 0);
     for (let n = 1; n < seatsOf(f.driving.c); n++) if (!taken.includes(n)) return n;
     return 0;
   }
@@ -110,15 +121,7 @@ export class Lift {
   }
   private leave() {
     const g = this.g, c = this.who?.car, o = c ? c.rig.root.position : this.o.pos, yaw = this.yaw, side = this.n === 2 ? 1 : -1;
-    let at: THREE.Vector3 | null = null;
-    const w = c ? CARS[c.rig.kind].W / 2 : 1;
-    for (const [s, z] of [[side, 0.2], [-side, 0.2], [side, -1.6], [-side, -1.6], [0, -4], [0, 4]]) {
-      if (at) break;
-      const a = s * (w + 0.65), x = o.x + Math.cos(yaw) * a + Math.sin(yaw) * z, zz = o.z - Math.sin(yaw) * a + Math.cos(yaw) * z;
-      const h = g.ph.raycast(new THREE.Vector3(x, o.y + 1.2, zz), DOWN, 4, { movers: false }), p = new THREE.Vector3(x, (h ? h.point.y : g.hf.at(x, zz)) + 0.02, zz);
-      if (Math.abs(p.y - o.y) < 1.5 && !g.ph.overlaps(p.clone().setY(p.y + 0.4), 0.3, 1.2)) at = p;
-    }
-    at ??= new THREE.Vector3(o.x, g.hf.at(o.x, o.z) + 0.1, o.z);
+    const at = beside(g, o, yaw, c?.rig.kind ?? 0, side);
     this.drop();
     g.player.teleport(at, yaw);
     g.player.grounded = true;

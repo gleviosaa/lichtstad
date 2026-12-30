@@ -12,7 +12,7 @@ import { titleText } from './work';
 /** hair, eyes, clothes */
 export interface Look { hair: number; dye: number; eyes: number; coat: number; scarf: number; wear: string[]; title: string }
 export type Ride =
-  | { k: 'car'; /** kind */ c: number; /** paint */ t: number; /** its small differences and plate */ r: number; /** place and rotation */ q: number[]; /** steering */ s: number; /** speed */ v: number; /** lamps, see LIGHTS */ l: number }
+  | { k: 'car'; /** kind */ c: number; /** paint */ t: number; /** its small differences and plate */ r: number; /** place and rotation */ q: number[]; /** steering */ s: number; /** speed */ v: number; /** lamps, see LIGHTS */ l: number; /** their seat when somebody else drives: a taxi */ b?: number }
   | { k: 'bike'; s: string; c: number }
   | { k: 'lift'; /** whose car */ o: string; s: number }
   | { k: 'sit'; h: number }
@@ -170,6 +170,7 @@ export class Friend {
     const c = (this.car ??= T.guest(v.c, v.t, Math.abs(v.r) % 0.999, v.q[0], v.q[1], v.q[2], b.p[3])), R = c.rig, qa = a.q ?? b.q ?? v.q, qb = b.q ?? v.q;
     R.root.position.set(mix(qa[0], qb[0], k), mix(qa[1], qb[1], Math.min(1, k)), mix(qa[2], qb[2], k));
     R.root.quaternion.copy(_q.set(qa[3], qa[4], qa[5], qa[6]).slerp(_r.set(qb[3], qb[4], qb[5], qb[6]), Math.min(1, k))).normalize();
+    c.a.data.hired = !!v.b;
     const fwd = _v.set(0, 0, 1).applyQuaternion(R.root.quaternion), yaw = Math.atan2(fwd.x, fwd.z);
     this.roll += (v.v * dt) / R.car.wheelR;
     R.wheels.forEach((w, i) => { w.rotation.order = 'YXZ'; w.rotation.y = i < 2 ? v.s : 0; w.rotation.x = this.roll; });
@@ -198,7 +199,7 @@ export class Friend {
     if (rig && (v!.k === 'lift' || anim === 'drive')) {
       yaw = _v.set(0, 0, 1).applyQuaternion(rig.root.quaternion).setY(0).normalize() && Math.atan2(_v.x, _v.z);
       h.root.position.copy(rig.root.position);
-      h.seat = seated(rig, v!.k === 'lift' ? v!.s : 0, yaw);
+      h.seat = seated(rig, v!.k === 'lift' ? v!.s : (v as { b?: number }).b ?? 0, yaw);
       anim = 'drive';
       h.scarf.mesh.visible = false;
     } else if (bench) {

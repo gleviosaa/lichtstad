@@ -35,8 +35,9 @@ function place(m) {
   if (v !== null) {
     if (!v || typeof v !== 'object') return null;
     if (v.k === 'car') {
-      if (!int(v.c, 0, 60) || !int(v.t, 0, 0xffffff) || !num(v.r, 1) || !list(v.q, 7) || !v.q.every((q) => num(q, 10000)) || !num(v.s, 1) || !num(v.v, 90) || !int(v.l, 0, 63)) return null;
+      if (!int(v.c, 0, 60) || !int(v.t, 0, 0xffffff) || !num(v.r, 1) || !list(v.q, 7) || !v.q.every((q) => num(q, 10000)) || !num(v.s, 1) || !num(v.v, 90) || !int(v.l, 0, 63) || (v.b !== undefined && !int(v.b, 1, 3))) return null;
       ride = { k: 'car', c: v.c, t: v.t, r: v.r, q: v.q, s: v.s, v: v.v, l: v.l };
+      if (v.b) ride.b = v.b;
     } else if (v.k === 'bike') {
       if (!word(v.s) || !int(v.c, 0, 0xffffff)) return null;
       ride = { k: 'bike', s: v.s, c: v.c };

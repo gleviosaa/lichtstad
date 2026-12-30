@@ -74,6 +74,7 @@ export class WorldMap {
     return this.spots.map(s=>({s,d:Math.hypot(w/2+(s.x-this.x)*this.k-e.clientX,h/2+(s.z-this.z)*this.k-e.clientY)})).filter(a=>a.d<16).sort((a,b)=>a.d-b.d)[0]?.s;
   }
   focusOn(x:number,z:number,k=3){this.k=Math.max(k,this.k);this.x=x-Math.min(185,innerWidth*.22)/this.k;this.z=z;this.draw();}
+  /** set while somebody picks a point: where the taxi should go */ aim:((x:number,z:number,p:Place|null,name?:string)=>void)|null=null;
   private poi(e:MouseEvent){
     return this.points.find(p=>(p.x-e.clientX)**2+(p.z-e.clientY)**2<145)?.v;
   }
@@ -123,6 +124,7 @@ export class WorldMap {
       if(!pointers.delete(e.pointerId)||pointers.size)return;
       this.drag=null;
       if(e.type!=='pointerup'||!this.open||moved)return;
+      if(this.aim){const r=this.scr(),q=pick(e),v=q?null:this.poi(e);const x=q?.x??v?.x??(e.clientX-r.w/2)/this.k+this.x,z=q?.z??v?.z??(e.clientY-r.h/2)/this.k+this.z;this.aim(x,z,q,v?.name);return;}
       const s=this.job(e);
       if(s){this.chooseSpot?.(s.id);return;}
       const v=this.poi(e);
