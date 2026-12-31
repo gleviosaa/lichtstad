@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { btn, card, el, Sheet } from './sheet';
-import { lang, tx } from './text';
+import { pick, tx } from './text';
 import { clothes } from '../game/wardrobe';
 import { GARMENTS, garment } from '../game/outfit';
 import type { Slot } from '../game/life';
@@ -23,7 +23,7 @@ export class WardrobeSheet extends Sheet {
   key(e: KeyboardEvent) { if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.turn(-1); else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.turn(1); }
   private show() { this.g.outfit.trial = this.wear; this.g.hero.coat.value = this.coat < 0 && !this.wear.top ? 0 : this.coat; }
   /** what is tried on but not owned yet */
-  private bill() { const W = this.g.night.wardrobe, L = this.g.life, a: { n: string; p: number }[] = []; if (this.coat > 0 && !W.owned(this.coat)) a.push({ n: clothes()[this.coat].name, p: clothes()[this.coat].price }); for (const id of Object.values(this.wear)) { const q = garment(id); if (q && !L.owned.has(q.id)) a.push({ n: q.n[lang === 'tr' ? 0 : 1], p: q.price }); } return { list: a, sum: a.reduce((s, q) => s + q.p, 0) }; }
+  private bill() { const W = this.g.night.wardrobe, L = this.g.life, a: { n: string; p: number }[] = []; if (this.coat > 0 && !W.owned(this.coat)) a.push({ n: clothes()[this.coat].name, p: clothes()[this.coat].price }); for (const id of Object.values(this.wear)) { const q = garment(id); if (q && !L.owned.has(q.id)) a.push({ n: pick(q.n), p: q.price }); } return { list: a, sum: a.reduce((s, q) => s + q.p, 0) }; }
   private draw() {
     this.purse(); this.show(); const y = this.body.scrollTop, W = this.g.night.wardrobe, L = this.g.life, home = this.shop < 0; this.body.replaceChildren();
     const T: [Tab, string][] = [['coat', tx('Mont', 'Coat')], ['top', tx('Üst', 'Top')], ['bottom', tx('Alt', 'Trousers')], ['shoes', tx('Ayakkabı', 'Shoes')], ['hat', tx('Şapka', 'Hat')], ['bag', tx('Çanta', 'Bag')]]; this.tabs(T, this.tab, (t) => { this.tab = t as Tab; this.msg = ''; this.body.scrollTop = 0; this.draw(); });
@@ -31,7 +31,7 @@ export class WardrobeSheet extends Sheet {
     const ls = el('div', 'ls'), add = (n: string, d: string, on: boolean, c: number | null, go: () => void) => { const i = el('i'); i.style.cssText = `display:block;height:26px;border-radius:7px;margin-bottom:4px;${c === null ? 'border:1px dashed #ffffff55;box-sizing:border-box' : `background:#${c.toString(16).padStart(6, '0')}`}`; const b = card(n, d, () => { go(); this.msg = ''; this.draw(); }, on, i); b.setAttribute('aria-pressed', String(on)); ls.append(b); };
     const tag = (own: boolean, p: number) => (own ? tx('Senin', 'Yours') : '€' + p);
     if (this.tab === 'coat') { add(tx('Montsuz', 'No coat'), this.wear.top ? tx('Üstündeki görünsün', 'Show what is underneath') : tx('Önce bir üst seç', 'Pick a top first'), this.coat < 0, null, () => { if (this.wear.top) this.coat = -1; }); clothes().forEach((q, i) => { if (W.owned(i) || (!home && q.shop === this.shop)) add(q.name, tag(W.owned(i), q.price), this.coat === i, COATS[i], () => (this.coat = i)); }); }
-    else { const s = this.tab; add(s === 'hat' ? tx('Kapüşon', 'The hood') : s === 'bag' ? tx('Uyku tulumu ve fener direği', 'Bedroll and lamp pole') : tx('Fenercinin kendisi', 'The lamplighter’s own'), tx('Senin', 'Yours'), !this.wear[s], null, () => { delete this.wear[s]; if (s === 'top' && this.coat < 0) this.coat = 0; }); for (const q of GARMENTS) if (q.slot === s && (L.owned.has(q.id) || (!home && q.shop === this.shop))) add(q.n[lang === 'tr' ? 0 : 1], tag(L.owned.has(q.id), q.price), this.wear[s] === q.id, q.c, () => { this.wear[s] = q.id; if (s === 'top' && this.coat >= 0 && this.coat < 5) this.coat = -1; }); }
+    else { const s = this.tab; add(s === 'hat' ? tx('Kapüşon', 'The hood') : s === 'bag' ? tx('Uyku tulumu ve fener direği', 'Bedroll and lamp pole') : tx('Fenercinin kendisi', 'The lamplighter’s own'), tx('Senin', 'Yours'), !this.wear[s], null, () => { delete this.wear[s]; if (s === 'top' && this.coat < 0) this.coat = 0; }); for (const q of GARMENTS) if (q.slot === s && (L.owned.has(q.id) || (!home && q.shop === this.shop))) add(pick(q.n), tag(L.owned.has(q.id), q.price), this.wear[s] === q.id, q.c, () => { this.wear[s] = q.id; if (s === 'top' && this.coat >= 0 && this.coat < 5) this.coat = -1; }); }
     this.body.append(ls); this.body.scrollTop = y; const B = this.bill(), go = btn(B.sum ? tx('Satın al ve giy', 'Buy and wear') + ' · €' + B.sum : tx('Giy', 'Wear'), () => this.take(), 'bt go'); go.disabled = B.sum > this.g.wallet.balance; const l = btn('⟲', () => this.turn(-1)), r = btn('⟳', () => this.turn(1)); l.setAttribute('aria-label', tx('Sola dön', 'Turn left')); r.setAttribute('aria-label', tx('Sağa dön', 'Turn right')); this.foot.replaceChildren(l, r, go);
     if (go.disabled) this.foot.append(el('p', '', tx('Eksik tutar', 'Still needed') + ' €' + (B.sum - this.g.wallet.balance)));
   }

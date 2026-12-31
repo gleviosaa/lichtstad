@@ -12,7 +12,7 @@ import type { Game } from './game';
 import type { Walker } from './people';
 import { byId } from './venues';
 import { gallery } from '../ui/gallery';
-import { lang, tx } from '../ui/text';
+import { pick, tx } from '../ui/text';
 
 type P4 = [number, number, number, number];
 interface Def {
@@ -65,11 +65,11 @@ export class Homes {
   /** what stands in it: the player's own things, or the furnishing it is shown with */
   placed(h: Home): Placed[] { if (this.visit?.id === h.def.id) return this.visit.l; return this.g.life.homes[h.def.id] ?? h.def.show; }
   shape(p: string): Shape { if (p.startsWith('item:')) return { w: 0.34, d: 0.34, h: 0.5, spot: 'top' }; if (p.startsWith('photo:')) { const a = gallery.ratio(p.slice(6)); return { w: a >= 1 ? 0.84 : 0.84 * a + 0.04, d: 0.03, h: a >= 1 ? 0.84 / a + 0.04 : 0.84, spot: 'wall' }; } const q = pieceOf(p)!; return { w: q.w, d: q.d, h: q.h, spot: q.spot, top: q.top }; }
-  label(p: string) { const i = lang === 'tr' ? 0 : 1; return p.startsWith('item:') ? ITEMS[p.slice(5) as ItemId]?.n[i] ?? '' : p.startsWith('photo:') ? tx('Fotoğraf', 'Photo') : pieceOf(p)?.n[i] ?? ''; }
+  label(p: string) { const n = (q?: { n: [string, string] }) => (q ? pick(q.n) : ''); return p.startsWith('item:') ? n(ITEMS[p.slice(5) as ItemId]) : p.startsWith('photo:') ? tx('Fotoğraf', 'Photo') : n(pieceOf(p)); }
 
   // ---- building
   private make(d: Def): Home {
-    const k = room(this.g, { id: 'home-' + d.id, title: d.n[lang === 'tr' ? 0 : 1], place: d.at[1], hint: '', stars: 0, x: d.x, z: d.z, depth: 145, amb: [0.3, 0.29, 0.27], exposure: [0.22, 2, 0.17], haze: 0.001 });
+    const k = room(this.g, { id: 'home-' + d.id, title: pick(d.n), place: d.at[1], hint: '', stars: 0, x: d.x, z: d.z, depth: 145, amb: [0.3, 0.29, 0.27], exposure: [0.22, 2, 0.17], haze: 0.001 });
     const g = k.g, f = k.fix, { W, D, H, look: L } = d;
     shell(g, -W, W, 0, H, -D, D, { wall: ['plaster', L.wall], floor: ['wood', L.floor], ceil: [d.id === 'strijp' ? 'concrete' : 'plaster', L.ceil], skip: 'n' });
     // boards of slightly different tone, laid with staggered joints
@@ -99,7 +99,7 @@ export class Homes {
     // daylight falls in from the windows, lamps take over when it goes
     const day = () => 1 - G.uNight.value; for (const [a, b, y0, y1] of d.win) { const w = b - a, m = Math.max(1, Math.round(w / 3.2)); for (let i = 0; i < m; i++) k.lamp(a + (w * (i + 0.5)) / m, (y0 + y1) / 2 + 0.25, -D + 0.75, 0xe4edff, 8.5, w > 2.4 ? 4.4 : 3.2, { f: day }); }
     const lampAt = d.id === 'licht' ? [[-3.2, 0.4], [0, 1.0], [3.3, -2.1]] : d.id === 'bergen' ? [[0.4, 0.6], [-2.3, -1.5]] : [[-0.4, -0.3]]; lampAt.forEach(([x, z], i) => { const y = d.id === 'strijp' ? 2.35 : H - 0.62; f.use('metal', 0x222628); f.cyl(x, y + 0.24, z, 0.008, 0.008, H - y - 0.24, 6); f.cyl(x, H - 0.03, z, 0.05, 0.05, 0.03, 16); if (d.id === 'strijp') { f.use('metal', 0x2f5a5c); f.cyl(x, y, z, 0.24, 0.05, 0.24, 28, { cap: false }); } else { f.use('plaster', 0xfff0d6, 1.3); f.sphere(x, y + 0.12, z, 0.17, 24, { squash: 0.75 }); } f.use('plaster', 0xffe2b2, 5); f.sphere(x, y + 0.04, z, 0.055, 14); k.lamp(x, y - 0.06, z, 0xffd9a8, 8.5, 3.6, { key: !i, f: () => 0.42 + 0.58 * G.uNight.value }); });
-    k.passage({ x: d.x, z: d.z, y: this.g.hf.at(d.x + Math.sin(d.yaw), d.z + Math.cos(d.yaw)), yaw: d.yaw }, { x: d.ex, y: 0, z: D - 0.32, yaw: PI }, () => (this.g.life.has(d.id) ? tx('Eve gir · ', 'Go in · ') : tx('Satılık evi gez · ', 'View the home · ')) + d.n[lang === 'tr' ? 0 : 1], () => tx('Sokağa çık', 'Out to the street'), 2.1); k.doors[1].r = 1.05;
+    k.passage({ x: d.x, z: d.z, y: this.g.hf.at(d.x + Math.sin(d.yaw), d.z + Math.cos(d.yaw)), yaw: d.yaw }, { x: d.ex, y: 0, z: D - 0.32, yaw: PI }, () => (this.g.life.has(d.id) ? tx('Eve gir · ', 'Go in · ') : tx('Satılık evi gez · ', 'View the home · ')) + pick(d.n), () => tx('Sokağa çık', 'Out to the street'), 2.1); k.doors[1].r = 1.05;
     if (d.portal) { const y = this.g.hf.at(d.x + Math.sin(d.yaw) * 0.8, d.z + Math.cos(d.yaw) * 0.8); k.out(d.x, y, d.z, d.yaw, (h) => this.portal(h, d.portal!)); }
     k.finish(this.g.scene, this.g.lampMap, this.g.quest.outdoors); k.room!.box.set(k.w(-W - 0.5, -2, -D - 0.5), k.w(W + 0.5, H + 1, D + 0.5)); this.g.rooms.doors.push(...k.doors); this.g.rooms.shops.push(k);
     const hold = new THREE.Group(); hold.applyMatrix4(k.m); k.group.add(hold); hold.add(this.view(d)); return { def: d, k, hold, tag: 'home-' + d.id, base: k.room!.lamps.slice(), seen: '' };
@@ -212,7 +212,7 @@ export class Homes {
   prompt(): string | null {
     const g = this.g, E = () => g.input.enabled && g.input.hit('KeyE'); if (g.life && g.sit.on) return null; if (this.inShop) {
       const [x, , z] = this.shop.l(g.player.pos.x, g.player.pos.y, g.player.pos.z); if (Math.hypot(x, z - 5.25) < 1.5) return null; if (Math.hypot(x - 4.6, z - 3.2) < 1.7) { if (E()) this.on.buy?.(); return tx('Kataloğa bak', 'Browse the catalogue'); }
-      let b: (typeof this.stock)[0] | null = null, bd = 1e9; for (const s of this.stock) { const e = Math.max(0, Math.hypot(s.x - x, s.z - z) - Math.max(s.p.w, s.p.d) / 2); if (e < 1.05 && e < bd) { bd = e; b = s; } } if (!b) return null; if (E()) this.on.buy?.(b.p.id); return b.p.n[lang === 'tr' ? 0 : 1] + ' · €' + b.p.price;
+      let b: (typeof this.stock)[0] | null = null, bd = 1e9; for (const s of this.stock) { const e = Math.max(0, Math.hypot(s.x - x, s.z - z) - Math.max(s.p.w, s.p.d) / 2); if (e < 1.05 && e < bd) { bd = e; b = s; } } if (!b) return null; if (E()) this.on.buy?.(b.p.id); return pick(b.p.n) + ' · €' + b.p.price;
     }
     const h = this.cur; if (!h) return null; const [x, , z] = this.local(h); if (Math.hypot(x - h.def.ex, z - (h.def.D - 0.32)) < 1.05) return null;
     if (!this.owns(h) && !this.guest(h)) { if (E()) this.offer(h); return tx('Satılık · Fiyatını sor', 'For sale · Ask the price'); }
@@ -224,7 +224,7 @@ export class Homes {
   private sleep() { const g = this.g; g.rooms.fade(() => { g.life.feed(-0.1, 1, 0.15); g.player.moves.refill(); g.night.street.setTime?.(8); g.quest.on.toast?.(tx('Günaydın. Saat 08.00, dinlendin.', 'Good morning. It is 08:00 and you are rested.')); }); }
   private offer(h: Home) {
     const g = this.g, n = g.night, money = g.wallet.balance, opt = (f: boolean): [string, () => void] => { const c = this.cost(h, f), t = f ? tx('Eşyalı al', 'Buy furnished') : tx('Boş al', 'Buy empty'); return [t + ' · €' + c + (money < c ? '  (' + tx('eksik', 'short of') + ' €' + (c - money) + ')' : ''), () => { if (money < c) return; if (this.buy(h, f)) { n.close(); g.quest.on.toast?.(tx('Ev senin. Hoş geldin!', 'The home is yours. Welcome!')); } }]; };
-    n.talk(h.def.n[lang === 'tr' ? 0 : 1] + '   ·   €' + money, h.def.at[lang === 'tr' ? 0 : 1] + '. ' + tx('Boş alırsan içindeki eşyalar gider, eşyalı alırsan hepsi kalır ve yerlerini değiştirebilirsin.', 'Bought empty, the furniture goes; bought furnished, it all stays and you can move it about.'), [opt(false), opt(true), [tx('Gezmeye devam et', 'Keep looking around'), n.close]]);
+    n.talk(pick(h.def.n) + '   ·   €' + money, pick(h.def.at) + '. ' + tx('Boş alırsan içindeki eşyalar gider, eşyalı alırsan hepsi kalır ve yerlerini değiştirebilirsin.', 'Bought empty, the furniture goes; bought furnished, it all stays and you can move it about.'), [opt(false), opt(true), [tx('Gezmeye devam et', 'Keep looking around'), n.close]]);
   }
   /** each frame, inside */
   update(dt: number) {

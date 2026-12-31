@@ -10,10 +10,10 @@ import { HALL } from '../world/square';
 import { GIFT, ITEMS, itemGeo, type ItemId } from './items';
 import { PLACES } from './places';
 import { G as GL } from '../render/globals';
-import { byHand, lang, tx } from '../ui/text';
+import { byHand, pick, tx } from '../ui/text';
 import { clamp, damp, smooth } from '../core/noise';
 
-const TAU = Math.PI * 2; export const nm = (i: ItemId) => ITEMS[i].n[lang === 'tr' ? 0 : 1];
+const TAU = Math.PI * 2; export const nm = (i: ItemId) => pick(ITEMS[i].n);
 type Tick = (t: number, dt: number) => void;
 /** a stone stand that waits for one particular object */
 export function socket(g: Game, k: Puzzle, x: number, y: number, z: number, item: ItemId, put: () => void, stand = true) {

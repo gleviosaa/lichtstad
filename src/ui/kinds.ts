@@ -1,4 +1,4 @@
-import { lang } from './text';
+import { pick } from './text';
 
 /** What a place is, for places without an address: the map data knows only its own English words. */
 const KINDS: Record<string, [string, string]> = {
@@ -15,4 +15,4 @@ const KINDS: Record<string, [string, string]> = {
   musical_instrument: ['Müzik aletleri', 'Musical instruments'], kitchen: ['Mutfak mağazası', 'Kitchens'], outpost: ['Teslim noktası', 'Pick-up point'], pet: ['Evcil hayvan dükkânı', 'Pet shop'], art: ['Sanat dükkânı', 'Art shop'], baby_goods: ['Bebek mağazası', 'Baby shop'],
   music: ['Plakçı', 'Record shop'], laundry: ['Çamaşırhane', 'Laundry'], dry_cleaning: ['Kuru temizleme', 'Dry cleaner'], bathroom_furnishing: ['Banyo mağazası', 'Bathrooms'], mall: ['Alışveriş merkezi', 'Shopping centre'], university: ['Üniversite', 'University'], museum: ['Müze', 'Museum'],
 };
-export const kindName = (type: string) => { const k = KINDS[type]; if (k) return k[lang === 'tr' ? 0 : 1]; const s = type.replaceAll('_', ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+export const kindName = (type: string) => { const k = KINDS[type]; if (k) return pick(k); const s = type.replaceAll('_', ' '); return s.charAt(0).toUpperCase() + s.slice(1); };

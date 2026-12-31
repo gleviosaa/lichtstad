@@ -4,7 +4,7 @@ import { L } from '../game/enigma/board';
 import { mothName, portrait } from '../game/enigma/wings';
 import { EnigmaSheet, ENIGMA_CSS } from '../ui/enigma-sheet';
 import { el, btn, SHEET_CSS } from '../ui/sheet';
-import { tx, lang, setLang } from '../ui/text';
+import { lang, LANGS, setLang, tx } from '../ui/text';
 import { friends } from './room';
 import { cityMap } from './map';
 import { openReport, reporting, snapshot } from '../ui/report';
@@ -142,7 +142,7 @@ function options(){
     el('p','',tx('Haritada tüm bulmacaları oynayabilirsin. 3B şehir daha çok bellek kullanır ve bazı telefonlarda kapanabilir.',
     'The map includes every cabinet puzzle. The full 3D city uses more memory and may close on some phones.')),
     btn(tx('3B şehri dene','Try the 3D city'),()=>location.assign(full.href)),
-    btn(lang==='tr'?'English':'Türkçe',()=>{setLang(lang==='tr'?'en':'tr');location.reload();}),
+    ...LANGS.filter(([l])=>l!==lang).map(([l,name])=>btn(name,()=>{setLang(l);location.reload();})),
     btn(tx('Hata bildir','Report a bug'),()=>{show('map');openReport(snapshot(null),{place:'puzzle map',puzzle:chosen.id},()=>{});}),
     el('p','','© OpenStreetMap contributors · ODbL · Gemeente Eindhoven · PDOK'));
   return box;

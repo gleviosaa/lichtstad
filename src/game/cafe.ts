@@ -3,7 +3,7 @@ import type { Game } from './game';
 import type { Puzzle } from './kit';
 import { archMat, Geo } from '../world/geo';
 import { soft } from './furniture';
-import { lang, tx } from '../ui/text';
+import { pick, tx } from '../ui/text';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), ONE = V(1, 1, 1), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), PI = Math.PI;
 const mug = (g: Geo, c: number, drink: number, r = 0.04, h = 0.075) => { g.use('plaster', c); g.cyl(0, 0.012, 0, r * 0.78, r, h, 22); g.cyl(0, 0, 0, r * 1.75, r * 1.85, 0.012, 26); g.tube([V(r * 0.85, 0.028, 0), V(r * 1.55, 0.036, 0), V(r * 1.55, 0.066, 0), V(r * 0.95, 0.074, 0)], 0.0055, 8); g.use('plaster', drink); g.cyl(0, h + 0.012, 0, r * 0.93, r * 0.93, 0.0015, 22); };
@@ -32,7 +32,7 @@ export class Cafe {
   private down(k: Puzzle, z: number, s: number) { const g = this.g; this.k = k; this.z = z; this.side = s; g.sit.down(k.w(TX + s * STOOL, 0, z), k.yaw - (s * PI) / 2, 0.53); if (!g.sit.on) return; g.sit.extra = () => this.act(); g.sit.onUp = () => this.up(); }
   private act() {
     const g = this.g, E = g.input.enabled && g.input.hit('KeyE'); if (this.state === 'free') { if (E) this.on.menu?.(); return tx('Menüye bak', 'Look at the menu'); }
-    if (this.state === 'wait') return tx('Siparişin geliyor', 'Your order is on its way'); if (this.state === 'served') { if (E) { this.state = 'enjoy'; this.t = 0; } return tx('Tadını çıkar · ', 'Enjoy · ') + this.order!.n[lang === 'tr' ? 0 : 1]; } return tx('Afiyet olsun', 'Enjoy your meal');
+    if (this.state === 'wait') return tx('Siparişin geliyor', 'Your order is on its way'); if (this.state === 'served') { if (E) { this.state = 'enjoy'; this.t = 0; } return tx('Tadını çıkar · ', 'Enjoy · ') + pick(this.order!.n); } return tx('Afiyet olsun', 'Enjoy your meal');
   }
   take(o: Order) { const g = this.g; if (this.state !== 'free' || !g.sit.on || !this.k || !g.wallet.spend(o.price)) return false; this.order = o; this.state = 'wait'; this.w = { q: g.people.guest('lotte', 'idle'), p: this.k.w(WAY[0][0], 0, WAY[0][1]), h: this.k.yaw, i: 1, back: false, wait: 2.2 }; this.item = this.mesh(o.build); this.tray = this.mesh((q) => { q.use('metal', 0x8f9496); q.cyl(0, -0.012, 0, 0.17, 0.175, 0.01, 34); }); return true; }
   private mesh(f: (g: Geo) => void) { const g = new Geo(); g.solid = false; f(g); const m = new THREE.Mesh(Geo.mk(g.arch), archMat()); m.castShadow = true; m.matrixAutoUpdate = true; this.k!.group.add(m); return m; }

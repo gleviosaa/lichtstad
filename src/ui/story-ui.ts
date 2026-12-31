@@ -11,7 +11,7 @@ import { PLACES } from '../game/places';
 import { FEATS, GOLD, GROUPS } from '../game/feats';
 import { G, L_TRANS } from '../render/globals';
 import type { Sound } from '../core/audio';
-import { lang, puzzleText, tx } from './text';
+import { lang, pick, puzzleText, tx } from './text';
 
 export const STORY_CSS = `
 .ob{position:absolute;left:20px;top:20px;max-width:340px;padding:12px 16px 13px;background:rgba(14,17,21,.72);border-radius:8px;transition:opacity .3s}.ob .ac{font-size:13px;color:#cfc8b8}.ob .go{font-size:17px;line-height:1.35;margin:2px 0 6px}.ob .ds{font-size:14px;color:#ffd08a}.ob .ds b{font-weight:600}
@@ -32,7 +32,7 @@ export const STORY_CSS = `
 @media(max-width:760px){.ob{max-width:46vw;font-size:13px}.ob .go{font-size:14px}.jr{grid-template-columns:1fr}}
 `;
 const el = (c: string, h = '') => { const e = document.createElement('div'); e.className = c; e.innerHTML = h; return e; };
-const P0biking = (g: Game) => g.player.biking || g.player.speed() > 3; const L2 = (p: [string, string]) => p[lang === 'tr' ? 0 : 1]; const TINT: Record<string, string> = { nel: '#ffc46b', dusk: '#9db8ff', old: '#9fd8b8', you: '#f4efe4' };
+const P0biking = (g: Game) => g.player.biking || g.player.speed() > 3; const L2 = (p: [string, string]) => pick(p); const TINT: Record<string, string> = { nel: '#ffc46b', dusk: '#9db8ff', old: '#9fd8b8', you: '#f4efe4' };
 export interface Host { bn: HTMLElement; mode: string; hud: HTMLElement; setMode: (m: 'play' | 'focus' | 'choice' | 'scene') => void; setHours: (h: number) => void; store: () => void; /** a title is on screen or about to be */ titles: () => boolean; travel: (id: string) => Promise<void>; snd: Sound }
 
 /** Everything the story shows: speech, the bag, the next goal, close-ups of panels, the journal and the endings. */

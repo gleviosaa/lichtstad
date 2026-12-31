@@ -2,7 +2,7 @@ import { mothAlbum } from './moth-album';
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { btn, card, el, Sheet } from './sheet';
-import { byHand, lang, tx } from './text';
+import { byHand, lang, pick, tx } from './text';
 import { gallery } from './gallery';
 import { KIND_NAMES } from '../world/weather';
 import { STATIONS } from '../core/radio';
@@ -32,7 +32,7 @@ const ICON: Record<string, [string, string]> = {
   notes: ['#8d7a2c', '<path d="M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4"/>'],
   settings: ['#555c63', '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>'],
 };
-const L = (n: [string, string]) => n[lang === 'tr' ? 0 : 1];
+const L = (n: [string, string]) => pick(n);
 const base = import.meta.env.BASE_URL, hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const pic = (n: string) => { const i = el('img'); i.src = `${base}ui/ride/${n}.webp`; i.alt = ''; i.loading = 'lazy'; return i; };
 
@@ -121,7 +121,7 @@ export class Phone extends Sheet {
     this.body.append(el('p', '', C.active ? C.line : tx('Taksi bulunduğun sokağa gelir, arka koltuğa oturursun. Yolu istediğin an atlayabilirsin.', 'The taxi drives to your street and you sit in the back. You can skip the ride at any time.')));
     if (C.active) ls.append(card(tx('Taksiyi iptal et', 'Cancel the taxi'), C.goal?.name ?? '', () => { C.cancel(); this.draw(); }));
     ls.append(card(tx('Haritadan seç', 'Choose on the map'), tx('Şehirde istediğin nokta', 'Any point in the city'), () => this.out(this.act.aim)));
-    for (const h of HOMES) if (this.g.life.homes[h.id]) ls.append(card(L(h.n), tx('Evin', 'Your home') + F(h), () => this.out(() => this.act.home(h.id)))); for (const p of PLACES) ls.append(card(p.name, p[lang] + F(p), () => this.out(() => this.act.taxi(p)))); this.body.append(ls);
+    for (const h of HOMES) if (this.g.life.homes[h.id]) ls.append(card(L(h.n), tx('Evin', 'Your home') + F(h), () => this.out(() => this.act.home(h.id)))); for (const p of PLACES) ls.append(card(p.name, pick([p.tr, p.en]) + F(p), () => this.out(() => this.act.taxi(p)))); this.body.append(ls);
   }
   // ---- vehicles
   private cars() {

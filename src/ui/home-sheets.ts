@@ -4,9 +4,9 @@ import { PIECES, pieceOf } from '../game/furniture';
 import type { Placed } from '../game/life';
 import { gallery } from './gallery';
 import { Sheet, btn, card, el, keyed } from './sheet';
-import { lang, tx } from './text';
+import { pick, tx } from './text';
 
-const L = (n: [string, string]) => n[lang === 'tr' ? 0 : 1];
+const L = (n: [string, string]) => pick(n);
 type Tab = 'here' | 'boxes' | 'finds' | 'photos';
 
 /** Arranging a home: the room from above, and what can be put into it. */

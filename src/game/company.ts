@@ -5,13 +5,13 @@ import type { HomeId, Placed } from './life';
 import { HOMES } from './homes';
 import { ITEMS, type ItemId } from './items';
 import { pieceOf } from './furniture';
-import { lang, tx } from '../ui/text';
+import { pick, tx } from '../ui/text';
 
 export type GameId = 'chess' | 'dam';
 /** something a friend asks */
 export interface Ask { f: Friend; w: 'home' | 'game'; x: string; /** clock at which it lapses */ till: number }
 const DOWN = new THREE.Vector3(0, -1, 0);
-export const homeName = (id: string) => HOMES.find((h) => h.id === id)?.n[lang === 'tr' ? 0 : 1] ?? '';
+export const homeName = (id: string) => { const h = HOMES.find((q) => q.id === id); return h ? pick(h.n) : ''; };
 
 /** What friends do together: ask each other in, find each other, visit. */
 export class Company {

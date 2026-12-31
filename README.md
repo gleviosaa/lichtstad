@@ -212,6 +212,7 @@ Test sürümü kısayolları:
 - **`tools/check-story.mjs`**: hikâye sırasını, eşyaları, kaydı ve iki sonu gerçek sayfada denetler; bulmacaları çözmez, çözülmüş sayar. `PORT=5180 END=all node tools/check-story.mjs`
 - **`tools/check-street.mjs`**: 32 sokak parkurunu bulundukları yere kurup normal tuşlarla sandığa kadar oynar, örneğin `node tools/check-street.mjs rush,ice easy,normal,hard`.
 - **`tools/check-puzzles.mjs`**: telefonlar için harita sayfasındaki 32 bulmacayı oyuncunun dokunuşlarıyla sonuna kadar oynar; çözülemeyen ya da birden çok cevabı olan mantık bulmacası varsa hata verir. `node tools/check-puzzles.mjs`
+- **`tools/check-dutch.mjs`**: Hollandacası olmayan metinleri listeler. Kaynakta her metin yan yana (Türkçe, İngilizce) yazılır; Hollandacası İngilizcesine göre `src/ui/dutch.ts` içindedir. Yeni metin ekleyince çalıştır: `node tools/check-dutch.mjs`
 - **`tools/check-work.mjs`**: cüzdanı ve vardiyaları tarayıcısız dener: eski kayıt bir kez taşınır, hiçbir ödül iki kez ödenmez, her sipariş bitirilebilir. `node tools/check-work.mjs`
 - **`tools/check-roads.mjs`**: trafiğin kullandığı bütün şeritleri oyuncunun arabası boyutunda sürer; takılan, düşen ya da trafikten farklı yükseklikte kalan yerleri listeler. Geliştirme sunucusu açık olmalı. Bütün şehir iki yarıya bölünüp yan yana çalıştırılabilir: `SHARD=0/2 OUT=/tmp/a PARTS=40 node tools/check-roads.mjs` ve `SHARD=1/2 OUT=/tmp/b PARTS=40 node tools/check-roads.mjs`
 

@@ -1,5 +1,7 @@
 import { touchMode } from '../core/touch-mode';
-export type Lang = 'tr' | 'en';
+import { nl } from './dutch';
+export type Lang = 'tr' | 'en' | 'nl';
+export const LANGS: [Lang, string][] = [['tr', 'Türkçe'], ['en', 'English'], ['nl', 'Nederlands']];
 type S = Record<string, [string, string]>; // [tr, en]
 const D: S = {
   tag: ['Son Fenerci sensin. Eindhoven’ın ışığını geri getir.', 'You are the last Lamplighter. Bring the light back to Eindhoven.'], play: ['Oyna', 'Play'], cont: ['Kaldığın yerden devam', 'Continue'], starts: ['Bir landmark’ta başla', 'Start at a landmark'], test: ['Test sürümü', 'Test build'], loading: ['Eindhoven kuruluyor', 'Building Eindhoven'],
@@ -13,21 +15,26 @@ const PZ: Record<string, [string, string]> = {
   tue: ['Işının Yolu', 'Tek bir ışın dört ampulün hepsinden geçmeli. Bir aynanın yanında E’ye basıp onu çevir.'], licht: ['Lamba Testi', 'Bu cepheyi tamir edenler merdiven kullanmıyor. Onların bıraktıklarına bak.'], evoluon: ['Yörünge', 'Şehrin en güzel manzarası camcılarındır. Sepetleri yalnız gezegenler doğru dizilince yürür.'], hoven: ['Kablo Çemberi', 'Yetmiş metrelik direk. Montajcılar da bir yerden çıkıyordu ve basamaklarını sökmediler.'], church: ['Çanlar', 'Duvarcılar taşın kendisine tırmanırdı. İki payandanın arasına gir ve yukarı bak.'],
   klok: ['Makine Dairesi', 'Fabrika hâlâ nefes alıyor: kanallar, fanlar, yük asansörleri. Havayı izle, saate kadar çık.'], mirror: ['Ayna Yolu', 'Yol suyun üstünde değil, içinde. Yansımaya bak.'], starry: ['Yıldızlı Gece', 'Çocuklar yaşlı meşede bir kulübe yapmış. Basamakları hâlâ yaprakların arasında.'], mill: ['Değirmencinin Çarkı', 'Kütük yüzer, kazık durur, çark döner. Değirmenci çatıya çıkmak için merdiven aramazdı.'], h_dark: ['Karanlık Oda', 'Elindeki deneme ampulü on dört saniye yanar. Prizleri kırmızı ışıklarından tanırsın. Parlayan her şeye kanma.'], h_clock: ['On İkiye Beş Kala', 'Altındaki karanlık yükselir, seni beklemez. Tik: bir kapak açılır. Tak: sıradaki.'], h_river: ['Dommel’in Altı', 'Önünde bir ışık oynuyor. Onun geçtiği yerden sen de geçersin, duvar ne derse desin.'], h_bag: ['Unutulmuş Bagaj Tüneli', 'Her kol, üstünde işareti olan kapıları tersine çevirir: açık kapanır, kapalı açılır. Kaydırak seni hep başa indirir.'], h_crane: ['Vinç', 'Rüzgâr esmeden önce nefes alır. Onunla birlikte say, arada bir de aşağı bak.'],
 };
-export let lang: Lang = navigator.language.startsWith('tr') ? 'tr' : 'en';
+export let lang: Lang = LANGS.find(([l]) => navigator.language.startsWith(l))?.[0] ?? 'en';
 try {
   const saved = localStorage.getItem('lichtstad.lang');
-  if (saved === 'en' || saved === 'tr') lang = saved;
+  lang = LANGS.find(([l]) => l === saved)?.[0] ?? lang;
 } catch { /* Storage may be disabled in an embedded browser. */ }
 export const setLang = (l: Lang) => { lang = l; localStorage.setItem('lichtstad.lang', l); };
-export const tx = (tr: string, en: string) => (lang === 'tr' ? tr : en);
+export const tx = (tr: string, en: string) => (lang === 'tr' ? tr : lang === 'nl' ? nl(en, tr) : en);
+/** the same for a text kept as [Turkish, English] */
+export const pick = (p: readonly [string, string]) => tx(p[0], p[1]);
+/** for the few texts that exist only in English */
+export const en = (s: string) => tx(s, s);
 /** On a touch screen there are no keys: the same sentence with the names of the buttons. */
 const HANDS: [RegExp, string][] = [
   [/E’ye basıp/g, 'Kullan’a dokunup'], [/E’ye bas/g, 'Kullan’a dokun'], [/\bE ile/g, 'Kullan düğmesiyle'], [/\bB ile/g, 'Bisiklet düğmesiyle'], [/\bC ile/g, 'Kamera düğmesiyle'], [/\bC görüşü/g, 'Kamera düğmesi görüşü'], [/\bEnter ile/g, 'Geç ile'], [/M ile haritaya bak/g, 'haritayı aç'],
   [/Press E\b/g, 'Tap Use'], [/press E\b/g, 'tap Use'], [/Press B\b/g, 'Tap Bike'], [/\bE (gets|puts)/g, 'Use $1'], [/\bC (changes|looks)/g, 'View $1'], [/Enter skips/g, 'Skip skips'], [/open M\b/g, 'open the map'],
+  [/Druk op E\b/g, 'Tik op Gebruik'], [/druk op E\b/g, 'tik op Gebruik'], [/Druk op B\b/g, 'Tik op Fiets'], [/met E\b/gi, 'met Gebruik'], [/\bC (verandert|kijkt)/g, 'Beeld $1'], [/Enter slaat/g, 'Overslaan slaat'],
 ];
 export const byHand = (s: string) => (touchMode ? HANDS.reduce((a, [r, w]) => a.replace(r, w), s) : s);
-export const t = (k: string) => D[k]?.[lang === 'tr' ? 0 : 1] ?? k;
+export const t = (k: string) => (D[k] ? pick(D[k]) : k);
 /** hidden places have no landmark name of their own */
 const PLACE_TR: Record<string, string> = { 'Under the Lichttoren': 'Lichttoren’in altı', 'Behind the Klokgebouw': 'Klokgebouw’un arkası', 'Under the Dommel': 'Dommel’in altı', 'Under the station': 'İstasyonun altı', 'Eindhoven Centraal': 'Eindhoven Centraal', 'Strijp-S': 'Strijp-S' };
-export const placeText = (s: string) => (lang === 'tr' ? PLACE_TR[s] ?? s : s);
-export const puzzleText = (p: { id: string; title: string; hint: string; say?: { name: [string, string]; hint: [string, string] } | null }): [string, string] => (p.say ? [tx(...p.say.name), byHand(tx(...p.say.hint))] : lang === 'tr' && PZ[p.id] ? [PZ[p.id][0], byHand(PZ[p.id][1])] : [p.title, byHand(p.hint)]);
+export const placeText = (s: string) => tx(PLACE_TR[s] ?? s, s);
+export const puzzleText = (p: { id: string; title: string; hint: string; say?: { name: [string, string]; hint: [string, string] } | null }): [string, string] => (p.say ? [tx(...p.say.name), byHand(tx(...p.say.hint))] : lang === 'tr' && PZ[p.id] ? [PZ[p.id][0], byHand(PZ[p.id][1])] : [en(p.title), byHand(en(p.hint))]);
