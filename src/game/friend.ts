@@ -19,37 +19,43 @@ export type Ride =
   | { k: 'bus'; /** its number for everybody in the room */ u: number; /** line */ l: number; /** 1: without a trailer */ m: number; /** metres along the line */ s: number; v: number; /** doors */ d: number; /** next stop */ x: number; /** somebody pressed the button */ b: number }
   | { k: 'rail'; u: number; /** the tracks it follows */ w: number[]; /** coaches */ m: number[]; r: number; s: number; v: number; d: number; /** side of the doors */ q: number; /** 0 on its way, 1 doors open, 2 doors closing */ f: number; /** stops still to come */ x: number; /** coach */ c: number };
 /** where somebody is: p = x y z, direction, speed; a = index into ANIMS; i = the room they are in */
-export interface Place { p: number[]; a: number; i: string; v: Ride | null }
+export interface Place { p: number[]; a: number; i: string; v: Ride | null; /** when, in ms on their own clock */ n?: number }
 export interface Card { id: string; name: string; look: Look; at: Place }
 
 /** both sides of the wire have to agree on the order */
 export const ANIMS: Anim[] = ['ground', 'jump', 'fall', 'glide', 'climb', 'swim', 'roll', 'land', 'interact', 'ride', 'sit', 'dance', 'cast', 'hang', 'pull', 'drive'];
 export const LIGHTS = { head: 3, brake: 4, reverse: 8, left: 16, right: 32 };
-/** seconds behind: enough to always have a place on either side */
-const LATE = 0.12, SEE = 180;
+/** seconds behind: enough to always have a place on either side. An uneven connection gets more of it, up to MOST. */
+const LATE = 0.12, MOST = 0.5, SEE = 180;
 
 const hairColors = [0x291e1a, 0x854031, 0xc69b53, 0x16141c, 0xaaa79d], eyeColors = [0x744323, 0x328c70, 0x488bca, 0x6a6279, 0xc18933];
-const heads = new WeakMap<Hero, THREE.Group>();
+const heads = new WeakMap<Hero, THREE.Mesh>();
+/** one cloth for all hair and eyes: the colours lie in the shape, so a head is a single thing to draw */
+let headMat: THREE.MeshStandardMaterial | null = null;
+function headCloth() {
+  if (headMat) return headMat;
+  const m = (headMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 }));
+  m.name = 'head';
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*.13;'); };
+  m.customProgramCacheKey = () => 'head';
+  return m;
+}
+/** something to prepare the cloth with */
+export const headSample = () => new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(9), 3)), headCloth());
+const BALL = new THREE.SphereGeometry(1, 12, 9);
 /** hair and eyes; without hair the hood stays up */
 export function face(hero: Hero, p: { hair: number; dye: number; eyes: number }) {
   const old = heads.get(hero);
-  if (old) {
-    old.removeFromParent();
-    old.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); o.material.dispose(); } });
-  }
-  const group = new THREE.Group();
-  heads.set(hero, group);
+  if (old) { old.removeFromParent(); old.geometry.dispose(); heads.delete(hero); }
   const sk = hero.mesh.skeleton, i = sk.bones.findIndex((b) => b.name === 'head');
   if (i < 0) return;
-  sk.bones[i].add(group);
-  group.applyMatrix4(sk.boneInverses[i]);
   hero.unhood.value = p.hair ? 1 : 0;
-  const ball = (x: number, y: number, z: number, w: number, h: number, d: number, color: number) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 9), new THREE.MeshStandardMaterial({ color, roughness: 0.65, emissive: color, emissiveIntensity: 0.13 }));
-    m.scale.set(w, h, d);
-    m.position.set(x, y, z);
-    group.add(m);
-    return m;
+  const P: number[] = [], N: number[] = [], C: number[] = [], I: number[] = [], M = new THREE.Matrix4(), R = new THREE.Matrix3(), v = new THREE.Vector3(), c3 = new THREE.Color(), bp = BALL.attributes.position, bn = BALL.attributes.normal, bi = BALL.index!;
+  const ball = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, tilt = 0) => {
+    M.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tilt), new THREE.Vector3(w, h, d));
+    R.getNormalMatrix(M); c3.set(color); const at = P.length / 3;
+    for (let k = 0; k < bp.count; k++) { v.fromBufferAttribute(bp, k).applyMatrix4(M); P.push(v.x, v.y, v.z); v.fromBufferAttribute(bn, k).applyMatrix3(R).normalize(); N.push(v.x, v.y, v.z); C.push(c3.r, c3.g, c3.b); }
+    for (let k = 0; k < bi.count; k++) I.push(at + bi.getX(k));
   };
   if (p.hair) {
     const c = hairColors[p.dye];
@@ -58,7 +64,7 @@ export function face(hero: Hero, p: { hair: number; dye: number; eyes: number })
     for (let j = 0; j < 20; j++) {
       const a = (j * 2 * Math.PI) / 20, s = Math.sin(a), z = Math.cos(a);
       const h = z > 0.65 ? 0.024 : p.hair === 1 ? 0.047 : p.hair === 2 ? 0.067 : 0.138;
-      ball(0.079 * s, 1.78 - h * 0.59, 0.086 * z, 0.026, h, 0.027, c).rotation.z = 0.22 * s;
+      ball(0.079 * s, 1.78 - h * 0.59, 0.086 * z, 0.026, h, 0.027, c, 0.22 * s);
     }
     if (p.hair === 2) for (let j = 0; j < 22; j++) ball(0.086 * Math.cos(j * 2.4), 1.782 + 0.027 * Math.sin(j * 1.6), 0.084 * Math.sin(j * 2.4), 0.039, 0.042, 0.04, c);
     if (p.hair === 3) ball(0, 1.756, -0.135, 0.069, 0.076, 0.073, c);
@@ -69,6 +75,12 @@ export function face(hero: Hero, p: { hair: number; dye: number; eyes: number })
     ball(s * 0.036, 1.71, 0.129, 0.006, 0.007, 0.002, 0x171727);
     ball(s * 0.036 + 0.003, 1.715, 0.131, 0.0025, 0.0025, 0.001, 0xffffff);
   }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+  const head = new THREE.Mesh(g, headCloth());
+  heads.set(hero, head);
+  sk.bones[i].add(head);
+  head.applyMatrix4(sk.boneInverses[i]);
 }
 const SCARF = [[[206, 84, 44], [255, 190, 90]], [[68, 146, 193], [199, 241, 255]], [[145, 38, 32], [245, 148, 74]]];
 export const dyeScarf = (h: Hero, i: number) => { const d = SCARF[i]; if (d) h.scarf.dye(d[0], d[1]); };
@@ -81,10 +93,10 @@ interface Sample { t: number; p: number[]; q: number[] | null }
 /** Somebody else in the room: their walker, bicycle or car, moving a moment behind the news about them. */
 export class Friend {
   readonly id: string; name: string; look: Look; at: Place;
-  hero = new Hero(); ready = false; label = document.createElement('span'); private words = document.createElement('i'); private title = document.createElement('span'); private until = 0;
+  hero = new Hero(); /** its body is there */ private loaded = false; /** and can be drawn at once */ ready = false; label = document.createElement('span'); private words = document.createElement('i'); private title = document.createElement('span'); private until = 0;
   /** where they are drawn */ pos = new THREE.Vector3(); yaw = 0; speed = 0; /** on the screen and in the same room */ near = false;
   /** the car they drive, or left standing */ car: { rig: Rig; a: Agent } | null = null;
-  private news: Sample[] = []; private bike: Bike | null = null; private clothes: Clothes; private hat = false; private dressed = ''; private vel = new THREE.Vector3(); private yawRate = 0; private roll = 0; private gone = false; private bench = new THREE.Vector3();
+  private news: Sample[] = []; /** their clock to ours, by the quickest message */ private clock = NaN; /** how much later the others come, s */ private slip = 0; private behind = LATE; private bike: Bike | null = null; private clothes: Clothes; private hat = false; private dressed = ''; private vel = new THREE.Vector3(); private yawRate = 0; private roll = 0; private gone = false; private bench = new THREE.Vector3();
 
   constructor(private g: Game, c: Card) {
     this.id = c.id; this.name = c.name; this.look = c.look; this.at = c.at;
@@ -96,11 +108,17 @@ export class Friend {
     this.move(c.at);
     this.pos.fromArray(c.at.p);
     this.yaw = c.at.p[3];
-    this.hero.load(import.meta.env.BASE_URL).then(() => {
+    this.hero.load(import.meta.env.BASE_URL).then(async () => {
+      if (this.gone) return;
+      this.loaded = true;
+      this.dress(this.look);
+      const all = new THREE.Group();
+      all.add(this.hero.root, this.hero.scarf.mesh);
+      g.pipe.shadows.add(all); // otherwise the shadow is drawn with the whole coat
+      await g.warm(all);
       if (this.gone) return;
       this.ready = true;
       g.scene.add(this.hero.root, this.hero.scarf.mesh);
-      this.dress(this.look);
     }).catch(() => this.remove());
   }
 
@@ -110,7 +128,7 @@ export class Friend {
     this.look = l;
     const t = titleText(l.title), s = this.name + (t ? '\n' + t : '');
     if (this.title.textContent !== s) this.title.textContent = s;
-    if (!this.ready) return;
+    if (!this.loaded) return;
     this.hero.coat.value = l.coat;
     this.clothes.wear(l.wear);
     const k = [l.hair, l.dye, l.eyes, l.scarf, this.hat].join();
@@ -129,13 +147,23 @@ export class Friend {
     const q = at.v?.k === 'car' ? at.v.q : null, last = this.news[this.news.length - 1];
     // another place altogether: do not fly there
     if (last && Math.hypot(at.p[0] - last.p[0], at.p[2] - last.p[2]) > 25) this.news.length = 0;
-    this.news.push({ t: performance.now() / 1000, p: at.p, q });
-    if (this.news.length > 10) this.news.shift();
+    const now = performance.now() / 1000;
+    let t = now;
+    if (at.n !== undefined) {
+      const off = now - at.n / 1000;
+      // the two clocks may drift a little, and a phone that slept starts anew
+      this.clock = !(Math.abs(off - this.clock) < 5) ? off : Math.min(off, this.clock + 0.002);
+      t = at.n / 1000 + this.clock;
+      this.slip = Math.max(Math.min(1, now - t), this.slip * 0.985);
+    }
+    if (last && t <= last.t) t = last.t + 0.001;
+    this.news.push({ t, p: at.p, q });
+    if (this.news.length > 14) this.news.shift();
   }
 
   /** body and car to where they are now; before the traffic moves */
   step(dt: number) {
-    const N = this.news, now = performance.now() / 1000 - LATE;
+    const N = this.news, now = performance.now() / 1000 - (this.behind += (Math.max(LATE, Math.min(MOST, this.slip + 0.09)) - this.behind) * Math.min(1, dt * 0.8));
     let i = N.length - 1;
     while (i > 0 && N[i - 1].t > now) i--;
     const b = N[i], a = N[Math.max(0, i - 1)], last = N[N.length - 1];
@@ -235,7 +263,8 @@ export class Friend {
     this.gone = true;
     this.shed();
     this.label.remove();
+    this.g.pipe.shadows.remove(this.hero.root);
+    if (this.hero.scarf) { this.g.pipe.shadows.remove(this.hero.scarf.mesh); this.hero.scarf.mesh.removeFromParent(); }
     this.hero.root.removeFromParent();
-    this.hero.scarf?.mesh.removeFromParent();
   }
 }

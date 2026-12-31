@@ -24,8 +24,8 @@ export class Player {
   jumpPress() { this.buf = PH.BUFFER; }
   update(dt: number, inp: Input, camYaw: number) {
     const a = inp.axis(); if (this.driving) { this.prev.copy(this.pos); this.alpha = 1; this.ph.step(Math.min(dt, 0.1) * EASE.clock); return; } const M = this.moves; const w = this.toWorld(a, camYaw, new THREE.Vector3()), L0 = Math.hypot(a.x, a.y);
-    const jumpHit = inp.enabled && inp.hit('Space') && !(this.biking && this.motor); if (jumpHit && !this.climb && !M.jump(w, L0)) { this.buf = PH.BUFFER; if (!this.grounded && this.coy <= 0) this.wantGlide = !this.gliding; }
-    if (inp.enabled && inp.hit('KeyC')) { if (M.hang) M.drop(); else if (!(this.grounded && !this.biking && !this.swim && M.lower(L0 > 0.1 ? w : new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw))))) this.tryRoll(a, camYaw); } if (inp.enabled && inp.hit('KeyQ') && !this.lamp?.()) M.pull(); this.letGo = inp.enabled && inp.down('KeyC');
+    const jumpHit = inp.enabled && inp.hit('Space') && !(this.biking && this.motor); if (jumpHit && !this.climb && !M.jump(w, L0)) { this.buf = PH.BUFFER; if (!this.grounded && this.coy <= 0) { this.wantGlide = true; if (this.gliding) this.buf = 0; } }
+    if (inp.enabled && inp.hit('KeyC')) { if (M.hang) M.drop(); else if (this.gliding) this.wantGlide = true; else if (!(this.grounded && !this.biking && !this.swim && M.lower(L0 > 0.1 ? w : new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw))))) this.tryRoll(a, camYaw); } if (inp.enabled && inp.hit('KeyQ') && !this.lamp?.()) M.pull(); this.letGo = inp.enabled && inp.down('KeyC');
     this.acc = Math.min(this.acc + dt, 0.1); const h = 1 / 120; while (this.acc >= h) { this.acc -= h; this.prev.copy(this.pos); this.ph.step(h * EASE.clock); this.fixed(h, a, inp.jumpHeld(), inp.sprint(), camYaw); } this.alpha = this.acc / h;
   }
   private letGo = false; private toWorld(a: { x: number; y: number }, camYaw: number, o: THREE.Vector3) { if (Math.hypot(a.x, a.y) > 0.05) { const f = camYaw + Math.PI; o.set(Math.sin(f) * a.y - Math.cos(f) * a.x, 0, Math.cos(f) * a.y + Math.sin(f) * a.x).normalize(); } return o; }

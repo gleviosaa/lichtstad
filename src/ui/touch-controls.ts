@@ -132,7 +132,7 @@ export class TouchControls {
     more.setAttribute('aria-expanded','false');
     more.onclick=()=>{tray.hidden=!tray.hidden;more.setAttribute('aria-expanded',String(!tray.hidden));};
     tray.onclick=()=>{tray.hidden=true;more.setAttribute('aria-expanded','false');};
-    this.button(tray,tx('Meydana git','Meet at square'),'Digit1');
+    this.button(tray,tx('Meydana git','Meet at square'),'Meet');
     this.button(tray,tx('Yerler','Landmarks'),'KeyL');
     this.button(tray,tx('İşler','Jobs'),'KeyI');
     if(g.work.run.active)this.button(tray,tx('Turu bırak','Leave round'),'KeyX');

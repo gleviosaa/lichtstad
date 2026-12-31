@@ -49,7 +49,10 @@ function place(m) {
       ride = { k: 'rail', u: v.u, w: v.w, m: v.m, r: v.r, s: v.s, v: v.v, d: v.d, q: v.q, f: v.f, x: v.x, c: v.c };
     } else return null;
   }
-  return { p: m.p, a: m.a, i: m.i, v: ride };
+  const at = { p: m.p, a: m.a, i: m.i, v: ride };
+  // when it was so, by the clock of the page that tells it
+  if (m.n !== undefined) { if (!int(m.n, 0, 1e12)) return null; at.n = m.n; }
+  return at;
 }
 
 /** a line of chat: one line of plain text, no control characters or marks that turn the writing round */

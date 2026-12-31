@@ -114,6 +114,9 @@ export class Game {
     if (touchMode) await this.easeIn(prog); { this.show(0, true); await tick(); this.show(0, true); /* the sky's light exists after the first picture */ if (!touchMode) { const w = new Warm(this.r, this.scene, this.cam, this.pipe.shadows, this.pipe); const away = this.traffic.sample(), cb = trainCabin(0); this.scene.add(cb); const n = await w.run((f) => prog(0.93 + 0.07 * f, 'Polishing the lenses')); away(); cb.removeFromParent(); log('materials ' + n.join('/')); } this.pipe.shadows.force = 4; }
     this.ready = true; prog(1, 'Ready'); if (!this.manual) this.raf = requestAnimationFrame(this.loop);
   }
+  private warmQ: Promise<unknown> = Promise.resolve();
+  /** Builds what is needed to draw something new before it is put into the city, side by side with the game, so that no frame has to wait for the driver. */
+  warm(root: THREE.Object3D) { return (this.warmQ = this.warmQ.then(async () => { const w = new Warm(this.r, this.scene, this.cam, this.pipe.shadows, this.pipe); w.root = root; root.updateMatrixWorld(true); await w.run(() => {}, true, 30000); w.free(); }).catch(() => {})); }
   /** The first picture needs some sixty shaders and most textures of the city. On a phone they are built one after another, with a breath in between. */
   private async easeIn(prog: (p: number, s: string) => void) {
     /* rooms and quays; whatever dents, dyes or flutters keeps its data */ this.scene.traverse((o) => { if (/^(puzzle-|banks$|season$)/.test(o.name)) lean(this.r, o); }); this.cam.updateMatrixWorld(true); this.scene.updateMatrixWorld(true); borrowed(this.scene); await unpackNear(this.cam.position, send(this.r));

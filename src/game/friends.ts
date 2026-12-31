@@ -6,7 +6,7 @@ import type {Game} from './game';
 import {tx} from '../ui/text';
 import {Share} from './share';
 import {gesture} from './signs';
-import {ANIMS,dyeScarf,face,Friend,LIGHTS,type Look,type Place,type Ride} from './friend';
+import {ANIMS,dyeScarf,face,Friend,headSample,LIGHTS,type Look,type Place,type Ride} from './friend';
 
 interface Mine {name:string;hair:number;dye:number;eyes:number}
 const defaults:Mine={name:'',hair:0,dye:0,eyes:0};
@@ -42,7 +42,11 @@ export class Friends {
   mute(f:Friend,on:boolean){const n=f.name.toLowerCase();if(on)this.muted.add(n);else this.muted.delete(n);if(on)f.say('');}
   /** a hat needs hair under it instead of the hood */
   hatted(on:boolean){this.hat=on;this.dress();}
-  private dress(){face(this.g.hero,{...this.look,hair:this.look.hair||(this.hat?1:0)});}
+  private dress(){
+    const go=()=>face(this.g.hero,{...this.look,hair:this.look.hair||(this.hat?1:0)});
+    // while the game runs the cloth is prepared first, so that the picture does not stand still
+    if(this.g.ready)void this.g.warm(headSample()).then(go);else go();
+  }
   private mine():Look{const {hair,dye,eyes}=this.look,g=this.g;return{hair,dye,eyes,coat:g.night.wardrobe.wearing,scarf:this.scarfIndex,wear:g.outfit.ids,title:g.work.title??''};}
   /** the room the player is in; a home belongs to somebody */
   get inside(){const r=this.g.rooms.cur?.id??'';return r.startsWith('home-')?r+'@'+(this.g.homes.visit?.of??this.me):r;}
@@ -95,7 +99,7 @@ export class Friends {
   private report(){
     const t=performance.now();if(!this.online||t<this.next)return;this.next=t+66;
     const at=this.place(),s=JSON.stringify(at);
-    if(s!==this.last||t-this.sent>3000){if(this.send({t:'at',...at})){this.last=s;this.sent=t;}}
+    if(s!==this.last||t-this.sent>3000){if(this.send({t:'at',...at,n:Math.round(t)})){this.last=s;this.sent=t;}}
     const l=JSON.stringify(this.mine());if(l!==this.dressed&&this.send({t:'look',look:this.mine()}))this.dressed=l;
   }
   /** before the traffic moves */
@@ -148,7 +152,7 @@ export class Friends {
     });
     action(tx('Odadan ayrıl','Leave room'),()=>{this.leave();this.errorUntil=0;room.value='';});
     this.status.style.cssText='display:block;margin:10px 0;color:#ffdc94';
-    const tip=document.createElement('p');tip.textContent=touchMode?tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. … → Meydana git ile buluşun. Tek başına oynamak için odayı boş bırak.', 'Use different nicknames and the same room code on this server. Tap … and choose Meet at square. Leave the room blank to play solo.'):tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. 1 ile 18 Septemberplein’de buluşun. Tek başına oynamak için odayı boş bırak.','Use different nicknames and the same server and room code. Press 1 to meet at 18 Septemberplein. Leave the room blank for solo play.');
+    const tip=document.createElement('p');tip.textContent=touchMode?tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. … → Meydana git ile buluşun. Tek başına oynamak için odayı boş bırak.', 'Use different nicknames and the same room code on this server. Tap … and choose Meet at square. Leave the room blank to play solo.'):tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. L ile açılan listeden 18 Septemberplein’i seçip buluşun. Tek başına oynamak için odayı boş bırak.','Use different nicknames and the same server and room code. Press L and pick 18 Septemberplein to meet. Leave the room blank for solo play.');
     box.append(tip,this.status);return box;
   }
   scarf(h:Hero,i:number){if(h===this.g.hero&&i>=0&&i<3)this.scarfIndex=i;dyeScarf(h,i);}

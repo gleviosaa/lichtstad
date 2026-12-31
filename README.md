@@ -165,7 +165,7 @@ Aynı liste oyunda da var: `Esc`, sonra **Hareketler ve tuşlar**.
 | Tuş | İş |
 |---|---|
 | `W A S D`, fare, `Shift` | Yürü, bak, koş |
-| `Space` | Zıpla; havada tekrar bas: süzül; duvarın yanında: duvardan sıçra; kenarda asılıyken: yukarı çık |
+| `Space` | Zıpla; havada tekrar bas: süzül, bir daha bas (ya da `C`): kanadı kapat ve düş; duvarın yanında: duvardan sıçra; kenarda asılıyken: yukarı çık |
 | `Q` | Düşerken: ışık ipiyle son sağlam yere dön. Şehirde: ipi sokak lambasına at, lambadan lambaya uç |
 | `B`, `F` | Bisiklete bin veya in, zili çal |
 | `E` | Konuş, eşyayı yerine tak, bulmacaya geç, sandığı aç, arabaya bin |
@@ -195,7 +195,6 @@ Test sürümü kısayolları:
 
 | Tuş | İş |
 |---|---|
-| `1`–`9`, `0` | İlk on landmark'a ışınlan |
 | `L` | 16 landmark'ın listesi |
 | `T`, `G` | Sıradaki hedefe ışınlan, gereken eşyayı al |
 | `N` | Bulmacanın sonraki fenerine git |
@@ -310,7 +309,7 @@ The searchable city directory uses a local OpenStreetMap snapshot. See [data cre
 
 On a Mac with dependencies installed, double-click **Multiplayer-Lichtstad.command** on the host. Keep its Terminal window open and share the **Network** URL with players on the same trusted Wi-Fi. Only the host needs the project. For a local-only game, use **Play-Lichtstad.command** on port 5273. Each browser stores progress separately for each address and port.
 
-Use Node.js with the project's npm dependencies installed. On one computer run `npm run build` then `npm run coop`. On a trusted LAN open the same **Network** URL printed by Vite on each computer, including port 5272. In **Character & friends** enter different nicknames and the same room code (4–32 ASCII letters, numbers or hyphens), pick your appearance and choose **Save and play**. Meet at **18 Septemberplein** with the 1 key. Use **Esc → Character & friends** to change your appearance or leave. Room members see each other walk, climb, glide, ride and drive, with their names and the clothes they wear. Up to six players can explore together. Quest progress, weather, traffic, NPCs and inventory remain local.
+Use Node.js with the project's npm dependencies installed. On one computer run `npm run build` then `npm run coop`. On a trusted LAN open the same **Network** URL printed by Vite on each computer, including port 5272. In **Character & friends** enter different nicknames and the same room code (4–32 ASCII letters, numbers or hyphens), pick your appearance and choose **Save and play**. Press **L** and pick **18 Septemberplein** to meet. Use **Esc → Character & friends** to change your appearance or leave. Room members see each other walk, climb, glide, ride and drive, with their names and the clothes they wear. Up to six players can explore together. Quest progress, weather, traffic, NPCs and inventory remain local.
 
 **On the phone (`O`) under Friends** you see who is in the room and how far away they are. *Go to them* puts you beside them, *Show the way* lets the route follow them, *Invite home* works while you are in a home of your own (they see your furniture, never your photos), and *Mute* hides their messages. Friends are also on the minimap and the map as a dot with their first letter. `E` beside a friend's car that stands still gets you in, `C` looks out of the window or from outside. An invitation is answered with `Y` or `⌫`.
 

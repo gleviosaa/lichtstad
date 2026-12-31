@@ -12,6 +12,7 @@ export const TALK_CSS = `
 .tk form{pointer-events:auto;display:flex;gap:6px;margin-top:3px}.tk input{flex:1;min-width:0;box-sizing:border-box;font:inherit;font-size:16px;color:#fff;background:rgba(14,17,21,.9);border:1px solid #ffc46b;border-radius:9px;padding:9px 12px;user-select:text;-webkit-user-select:text}.tk input:focus{outline:none;box-shadow:0 0 0 2px #ffc46b55}
 #ui .tk .go{background:#ffc46b;color:#14181d;font-weight:650;border-radius:9px;padding:0 15px;min-height:42px}
 .tk .qk{pointer-events:auto;display:flex;flex-wrap:wrap;gap:5px}#ui .tk .qk button{padding:5px 11px;border-radius:99px;background:rgba(14,17,21,.84);border:1px solid #ffffff30;font-size:13.5px}#ui .tk .qk button:hover,#ui .tk .qk .on{border-color:#ffc46b;color:#ffd08a}
+#ui .tk .qk .pin::before{content:'';display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;border:1.5px solid #ffc46b;box-sizing:border-box}#ui .tk .qk .pin.kept::before{background:#ffc46b}
 .tk small{color:#cfc7b8;font-size:12.5px;text-shadow:0 1px 3px #000}
 .sw8{position:absolute;left:50%;top:50%;width:300px;height:300px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#0e1115d8 0 27%,#0e1115a6 28% 100%);pointer-events:auto;touch-action:manipulation}.sw8.off{display:none}
 #ui .sw8 button{position:absolute;width:92px;height:76px;margin:-38px 0 0 -46px;display:grid;justify-items:center;align-content:center;gap:4px;border-radius:14px;font-size:14px;color:#f4efe4}#ui .sw8 button.on,#ui .sw8 button:hover{background:#ffc46b;color:#14181d}
@@ -32,6 +33,8 @@ const ICONS: [number, string][] = [
 const NAMES = (): Record<number, string> => ({ 0: tx('Selam ver', 'Wave'), 1: tx('Alkışla', 'Clap'), 2: tx('Dans et', 'Dance'), 3: tx('Otur', 'Sit'), 4: tx('İşaret et', 'Point') });
 const QUICK = () => [tx('Merhaba!', 'Hello!'), tx('Buraya gel', 'Come here'), tx('Beni bekle', 'Wait for me'), tx('Arabaya bin', 'Get in the car'), tx('Harika!', 'Great!'), tx('Hoşça kal', 'Bye')];
 const KEEP = 11;
+/** the lines of the room stay on the screen */
+export const CHAT = { keep: false };
 
 /** Everything one says to others: the wheel of gestures on V, and the chat of the room on Enter. Text is only ever set as text. */
 export class Talk {
@@ -39,7 +42,7 @@ export class Talk {
   private lines = el('div'); private form = el('form', 'off'); private input = el('input'); private quick = el('div', 'qk off'); private note = el('small');
   private list: { e: HTMLElement; t: number }[] = []; private pick = -1; private at = -1; private mx = 0; private my = 0; private held = 0; private told = false; private saw = '';
 
-  constructor(private g: Game, private o: { toast: (s: string) => void; ding: () => void }) {
+  constructor(private g: Game, private o: { toast: (s: string) => void; ding: () => void; keep: (on: boolean) => void }) {
     this.lines.style.cssText = 'display:flex;flex-direction:column;gap:4px';
     this.input.maxLength = 160;
     this.input.autocomplete = 'off';
@@ -80,10 +83,15 @@ export class Talk {
     this.input.value = '';
     this.input.placeholder = tx('Odaya yaz', 'Say something to the room');
     this.input.setAttribute('aria-label', this.input.placeholder);
-    this.quick.replaceChildren(...QUICK().map((s) => { const b = btn(s, () => { this.send(s); this.shut(); }, ''); b.onpointerdown = (e) => e.preventDefault(); return b; }));
+    this.quick.replaceChildren(...QUICK().map((s) => { const b = btn(s, () => { this.send(s); this.shut(); }, ''); b.onpointerdown = (e) => e.preventDefault(); return b; }), this.pin());
     this.note.textContent = touchMode ? '' : tx('↑ ↓ hazır mesaj · Enter gönder · Esc vazgeç', '↑ ↓ quick message · Enter to send · Esc to cancel');
     setTimeout(() => this.input.focus({ preventScroll: true }), 0);
     return true;
+  }
+  /** the same switch as in the settings, where one is chatting */
+  private pin() {
+    const b = btn('', () => { this.o.keep(!CHAT.keep); name(); }, 'pin'), name = () => { b.textContent = tx('Mesajlar ekranda kalsın', 'Keep messages on screen'); b.classList.toggle('kept', CHAT.keep); b.setAttribute('aria-pressed', String(CHAT.keep)); };
+    b.onpointerdown = (e) => e.preventDefault(); name(); return b;
   }
   shut() {
     if (!this.typing) return;
@@ -97,7 +105,7 @@ export class Talk {
     const Q = QUICK();
     this.at = this.at < 0 ? (d > 0 ? 0 : Q.length - 1) : (this.at + d + Q.length) % Q.length;
     this.input.value = Q[this.at];
-    [...this.quick.children].forEach((b, i) => b.classList.toggle('on', i === this.at));
+    [...this.quick.children].forEach((b, i) => { if (i < Q.length) b.classList.toggle('on', i === this.at); });
   }
   private submit() { this.send(this.input.value); this.shut(); }
   private send(s: string) {
@@ -168,7 +176,7 @@ export class Talk {
     this.invitation(play);
     this.root.classList.toggle('off', !show);
     if (!play) { this.close(); this.shut(); }
-    for (const l of this.list) l.e.classList.toggle('old', g.clock - l.t > KEEP);
+    for (const l of this.list) l.e.classList.toggle('old', !CHAT.keep && g.clock - l.t > KEEP);
     if (this.saw !== g.friends.code) { this.saw = g.friends.code; this.list.forEach((l) => l.e.remove()); this.list = []; }
     if (this.typing && !g.friends.online) this.shut();
     if (!this.picking) return;

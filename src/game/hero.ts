@@ -98,6 +98,22 @@ export const VEIL = { value: 0 };
 function veiled<T extends THREE.Material>(m: T): T {
   const o = m.onBeforeCompile, k = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { o.call(m, s, r); s.uniforms.uVeil = VEIL; s.uniforms.uVeilF = G.uFrame; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uVeil,uVeilF;\nvoid main() {\n if(uVeil>.004&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+mod(uVeilF,64.)*.61803399)<uVeil) discard;'); }; m.customProgramCacheKey = () => k.call(m) + '-veil'; return m;
 }
+function unpack(g: THREE.BufferGeometry) {
+  const P = g.attributes.position.array, I = g.index!.array, n = P.length / 3, par = Int32Array.from({ length: n }, (_, i) => i), key = new Map<string, number>(); const f = (i: number) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+  for (let i = 0; i < n; i++) { const k = `${Math.round(P[i * 3] * 2000)},${Math.round(P[i * 3 + 1] * 2000)},${Math.round(P[i * 3 + 2] * 2000)}`, o = key.get(k); if (o === undefined) key.set(k, i); else par[f(i)] = f(o); } for (let t = 0; t < I.length; t += 3) { par[f(I[t])] = f(I[t + 1]); par[f(I[t + 1])] = f(I[t + 2]); }
+  const hi = new Float32Array(n).fill(-9); for (let i = 0; i < n; i++) { const r = f(i); hi[r] = Math.max(hi[r], P[i * 3 + 2]); } const a: number[] = [], b: number[] = []; for (let t = 0; t < I.length; t += 3) (hi[f(I[t])] < -0.12 ? b : a).push(I[t], I[t + 1], I[t + 2]); I.set(a.concat(b)); return { bare: a.length, all: I.length };
+}
+/** The body is worked out once. Everybody in a room wears the same one, so a friend who comes in costs no second reading, folding and thinning. */
+let bodies: Promise<Awaited<ReturnType<typeof make>>> | null = null;
+async function make(base: string) {
+  const [h, a] = await Promise.all([loadBin(base + 'models/hero.bin'), loadBin(base + 'models/anims.bin')]);
+  const g = toGeometry(h.arrays); drape(g); const { bare, all } = unpack(g); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2);
+  const p = thin(g, 0.022, undefined, 0, bare), q = thin(g, 0.022, undefined, bare), sg = relist(g, [...p, ...q]); sg.boundingSphere = g.boundingSphere;
+  return { h, a, g, sg, bare, all, shadeBare: p.length };
+}
+const body = (base: string) => (bodies ??= make(base).catch((e) => { bodies = null; throw e; }));
+/** the same points on the graphics card, with a range of its own to draw */
+function twin(g: THREE.BufferGeometry) { const t = new THREE.BufferGeometry(); for (const k in g.attributes) t.setAttribute(k, g.attributes[k]); t.setIndex(g.index); t.boundingSphere = g.boundingSphere; return t; }
 export class Hero {
   readonly unhood={value:0};
   readonly coat={value:0};
@@ -107,10 +123,10 @@ export class Hero {
   /** something said with the hands, see signs.ts */ gesture: { k: number; t: number } | null = null; /** a basketball in both hands: 0 at the chest .. 1 above the head, -1 none */ ball = -1; /** seconds left of the follow-through */ throwing = 0;
   root = new THREE.Group(); body = new THREE.Group(); mesh!: THREE.SkinnedMesh; an = new Animator(); lantern = new THREE.PointLight(0xffbf85, 0, 14, 1.7); lanternPos = new THREE.Vector3(); private phase = 0; private w: Record<string, number> = {}; private lean = 0; private pitch = 0; private lastAnim: Anim = 'ground'; private animT = 0; private idleT = 0; glider!: THREE.Group; private gl = 0; scarf!: Scarf; private look = 0; footCb: ((side: number) => void) | null = null; private lastFoot = 0; squash = 0; hipDrop = 0; /** where the saddle, pedals and grips are, in the hero's own space */ seat: { m: THREE.Matrix4; hip: THREE.Vector3; feet: THREE.Vector3[]; hands: THREE.Vector3[]; /** leaning towards the bar */ fwd?: number; /** 1 = leaning back in a car seat */ back?: number } | null = null;
   async load(base = '') {
-    const [h, a] = await Promise.all([loadBin(base + 'models/hero.bin'), loadBin(base + 'models/anims.bin')]); const an = this.an; an.nj = h.meta.joints.length;
+    const { h, a, g: shape, sg, bare, all, shadeBare } = await body(base); this.bare = bare; this.all = all; this.shadeBare = shadeBare; const an = this.an; an.nj = h.meta.joints.length;
     h.meta.joints.forEach((j: any, i: number) => { const b = new THREE.Bone(); b.name = j.name; b.position.fromArray(j.t); b.quaternion.fromArray(j.r); an.bones.push(b); an.idx[j.name] = i; if (j.parent >= 0) an.bones[j.parent].add(b); });
     an.clips = a.meta.clips; an.Q = a.arrays.q; an.T = a.arrays.t; an.cur = new Float32Array(an.nj * 4); (an as any).acc = new Float32Array(an.nj * 4); h.meta.joints.forEach((j: any, i: number) => an.cur.set(j.r, i * 4)); an.rest = an.cur.slice(); an.hips.copy(an.bones[1].position);
-    const g = toGeometry(h.arrays); drape(g); this.unpack(g); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2);
+    const g = twin(shape);
     const mat = veiled(organicMat('hero', { bump: 0.8, uniforms:{uCoat:this.coat,uUnhood:this.unhood,uTop:this.top,uLow:this.low,uShoe:this.shoe},pars:WEAVE,extraSurface:`
       if(uUnhood>.5&&vMat.z>.5&&abs(vMat.w-1.)<.1)discard;
       if(L==19&&vMat.z<.5) diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+.012,smoothstep(.5,1.,a.a)*.35);
@@ -155,16 +171,11 @@ export class Hero {
         }
       }`, final: FUZZ }));
     this.mesh = new THREE.SkinnedMesh(g, mat); this.mesh.frustumCulled = false; this.body.add(an.bones[0], this.mesh); const inv = []; for (let i = 0; i < an.nj; i++) inv.push(new THREE.Matrix4().fromArray(h.meta.ibm, i * 16)); this.mesh.bind(new THREE.Skeleton(an.bones, inv), new THREE.Matrix4());
-    { /* a light twin throws the shadow */ const a = thin(g, 0.022, undefined, 0, this.bare), b = thin(g, 0.022, undefined, this.bare), sg = relist(g, [...a, ...b]); sg.boundingSphere = g.boundingSphere; const s = (this.shade = new THREE.SkinnedMesh(sg, mat)); s.name = 'hero-shade'; s.castShadow = true; (s as any).maxCascade = 2; s.frustumCulled = false; s.layers.set(L_SHADOW); s.bind(this.mesh.skeleton, new THREE.Matrix4()); this.mesh.add(s); this.shadeBare = a.length; }
+    { /* a light twin throws the shadow */ const s = (this.shade = new THREE.SkinnedMesh(twin(sg), mat)); s.name = 'hero-shade'; s.castShadow = true; (s as any).maxCascade = 2; s.frustumCulled = false; s.layers.set(L_SHADOW); s.bind(this.mesh.skeleton, new THREE.Matrix4()); this.mesh.add(s); }
     this.root.add(this.body); this.lanternPos.fromArray(h.meta.lantern); this.lantern.layers.enableAll(); this.scarf = new Scarf(); this.makeGlider();
   }
   /** bedroll and lamp pole go to the end of the list of triangles, so that they can be left out in a car seat */
   private all = 0; private bare = 0; private shade!: THREE.SkinnedMesh; private shadeBare = 0;
-  private unpack(g: THREE.BufferGeometry) {
-    const P = g.attributes.position.array, I = g.index!.array, n = P.length / 3, par = Int32Array.from({ length: n }, (_, i) => i), key = new Map<string, number>(); const f = (i: number) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
-    for (let i = 0; i < n; i++) { const k = `${Math.round(P[i * 3] * 2000)},${Math.round(P[i * 3 + 1] * 2000)},${Math.round(P[i * 3 + 2] * 2000)}`, o = key.get(k); if (o === undefined) key.set(k, i); else par[f(i)] = f(o); } for (let t = 0; t < I.length; t += 3) { par[f(I[t])] = f(I[t + 1]); par[f(I[t + 1])] = f(I[t + 2]); }
-    const hi = new Float32Array(n).fill(-9); for (let i = 0; i < n; i++) { const r = f(i); hi[r] = Math.max(hi[r], P[i * 3 + 2]); } const a: number[] = [], b: number[] = []; for (let t = 0; t < I.length; t += 3) (hi[f(I[t])] < -0.12 ? b : a).push(I[t], I[t + 1], I[t + 2]); this.bare = a.length; this.all = I.length; I.set(a.concat(b));
-  }
   private makeGlider() {
     // canvas wing in the shape of a Dutch barn swift: battens, cambered cloth, brass tips
     const g = new THREE.Group(); const N = 14, M = 7; const p: number[] = [], n: number[] = [], c: number[] = [], m: number[] = [], ix: number[] = []; const P = (i: number, j: number) => { const u = (i / N) * 2 - 1, v = j / M, a = Math.abs(u); const span = 2.35 * u; const chord = lerp(1.15, 0.28, Math.pow(a, 1.3)); const z0 = 0.62 - 0.62 * Math.pow(a, 1.6); const scal = 0.10 * Math.abs(Math.sin(u * Math.PI * 3.5)) * v * v; const z = z0 - chord * v + scal; const cam = 0.17 * Math.sin(Math.PI * Math.min(1, v * 1.15)) * (1 - a * 0.6); const y = cam + 0.18 * Math.cos(u * 1.5) - 0.04 * Math.abs(Math.sin(u * Math.PI * 3.5)) * (1 - v * 0.5); return [span, y, z]; };
