@@ -37,7 +37,7 @@ CC BY 4.0 and ODbL 1.0 require the names above, and those of 100STYLE below, to 
 ## Made for this game
 
 - **Textures**: computed in the browser at start-up by `src/render/textures.ts`.
-- **Sound and music**: synthesised while you play by `src/core/audio.ts`, `src/core/voices.ts` and, for the car radio, `src/core/radio.ts`. There are no recordings.
+- **Sound and music**: synthesised while you play by `src/core/audio.ts`, `src/core/voices.ts`, `src/core/music.ts` with the scores in `src/core/songs.ts` and, for the car radio, `src/core/radio.ts`. The tunes were written for this game. There are no recordings.
 - **Buildings, street furniture, vehicles, trees, puzzles and items**: built by code in `src/world/` and `src/game/`.
 - **Townspeople's clothes, hair, bags, umbrellas and dogs**: made by the tools in `tools/people/`.
 - **The player's figure**: modelled by `tools/build-hero.mjs` on the Quaternius skeleton.

@@ -1,0 +1,59 @@
+/**
+ * The scores of the game, written out as text: every tune below is original and played by `music.ts` while you walk.
+ * One sign is one step of a bar. In bass, arp and lead a sign counts steps of the scale up from the root of the chord
+ * (0 root, 2 third, 4 fifth, 7 octave, a = 10, b = 11 ...), "-" holds the note, "." is silence. In the drums x is a stroke, o a soft one.
+ */
+export type Voice = 'pluck' | 'mallet' | 'glass' | 'brass' | 'strings' | 'square' | 'reed' | 'keys' | 'bell' | 'round' | 'growl' | 'pizz';
+export interface Song {
+  bpm: number; /** steps in a bar: 16, or 12 for three beats */ n: 16 | 12; root: number; scale: number[]; /** chords on the fifth get a leading note */ harm?: boolean; prog: number[];
+  bass: string; low: Voice; arp: string[]; mid: Voice; /** the lead changes voice from place to place */ lead: string[]; top: Voice[]; kick: string; snare: string; hat: string; /** what the second stroke is made of */ stroke?: 'snare' | 'clap' | 'wood' | 'brush'; pad: number; swing?: number; /** a piece for walking: it begins, ends, and leaves room */ city?: boolean;
+}
+const AEOLIAN = [0, 2, 3, 5, 7, 8, 10], DORIAN = [0, 2, 3, 5, 7, 9, 10], MAJOR = [0, 2, 4, 5, 7, 9, 11], LYDIAN = [0, 2, 4, 6, 7, 9, 11], MIXO = [0, 2, 4, 5, 7, 9, 10], PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
+
+export const SONGS = {
+  // ---- climbing
+  /** strings at a gallop: towers, roofs, long ways up */
+  gallop: { bpm: 142, n: 16, root: 50, scale: AEOLIAN, harm: true, prog: [0, 5, 2, 6, 0, 5, 3, 4], bass: '0.000.000.000.70', low: 'round', arp: ['0.24.24.0.24.74.', '7.42.42.7.42.02.'], mid: 'strings', lead: ['0---2-4-7-------', '7---6-4-2-------', '4---4-6-7---9---', '7-------4-------', '0---2-4-7---9---', '9---8-7-4-------', '4-5-7---9---7---', '6---4---2---1---'], top: ['brass', 'strings'], kick: 'x...x...x...x.x.', snare: '....x..o....x.oo', hat: 'x.ooxoooxoooxooo', pad: 0.9 },
+  /** electric light: the Lichttoren, laboratories, everything with a switch */
+  neon: { bpm: 126, n: 16, root: 45, scale: AEOLIAN, prog: [0, 0, 5, 6, 0, 0, 3, 6], bass: '..0.0.07..0.0.70', low: 'growl', arp: ['024742474a474247', '0247a7427427a742'], mid: 'pluck', lead: ['4--4--2-0-------', '0--2--4-7-------', '4--4--2-4---7---', '6--4--2---------', '7--7--9-7---4---', '4--2--4-0-------', '2--4--7-9---7---', '4-----2-0-2-4---'], top: ['square', 'pluck'], kick: 'x...x...x...x...', snare: '....x.......x..o', hat: '..x...x...x...xo', stroke: 'clap', pad: 1 },
+  /** weightless: planets, mirrors, glass */
+  orbit: { bpm: 118, n: 16, root: 53, scale: LYDIAN, prog: [0, 1, 0, 1, 5, 4, 3, 1], bass: '0.....0...7.0...', low: 'round', arp: ['0.4.7.b.9.7.4.2.', '0.4.9.7.b.9.7.4.'], mid: 'glass', lead: ['4-------7---b---', '9-----7-6-------', '4-------7---9---', 'b-----9-7-------', '7---6---4-------', '4---7---9---7---', '2-------4---7---', '6-----4-2-------'], top: ['reed', 'strings'], kick: 'x.....x...x.....', snare: '....x.......x...', hat: 'x.o.x.oox.o.x.oo', stroke: 'brush', pad: 1.3 },
+  /** broken beats: buses, cables, steel in the wind */
+  breaks: { bpm: 164, n: 16, root: 47, scale: DORIAN, prog: [0, 0, 3, 3, 5, 6, 0, 0], bass: '0-....0...0--.7.', low: 'growl', arp: ['0..4..7..4..2.4.', '7..4..2..4..7.9.'], mid: 'keys', lead: ['7---------9-7---', '4-------------2-', '0-------2---4---', '7---------------', '9-------7-----4-', '4---5---7-------', '4-----2-0-------', '0---2---4---7---'], top: ['reed', 'square'], kick: 'x.........x.....', snare: '....x..o.o..x...', hat: 'x.x.x.x.x.x.x.xo', pad: 1.1 },
+  /** cogs and steam: the machine room, gears, looms */
+  clockwork: { bpm: 132, n: 16, root: 48, scale: AEOLIAN, harm: true, prog: [0, 0, 3, 4, 0, 5, 3, 4], bass: '0...4...0...4.2.', low: 'round', arp: ['0.7.2.7.4.7.2.7.', '7.0.7.2.7.4.7.6.'], mid: 'pizz', lead: ['0-0-2-2-4---2---', '4-4-6-6-7-------', '7-6-4-2-4---0---', '1-2-4---6-------', '0-0-2-2-4---7---', '9-7-6-4-7-------', '4-5-7-5-4-2-0---', '4---2---1---0---'], top: ['reed', 'mallet'], kick: 'x.....x.x.......', snare: '....x.....o.x.o.', hat: 'x.x.x.x.x.x.x.x.', stroke: 'wood', pad: 0.6 },
+  /** a dance in the village square: windmill, cheese market, horses */
+  folk: { bpm: 126, n: 12, root: 50, scale: MIXO, prog: [0, 0, 6, 3, 0, 4, 6, 0], bass: '0.....4.....', low: 'round', arp: ['0.2.4.7.4.2.', '7.4.2.0.2.4.'], mid: 'pizz', lead: ['0-2-4-4-5-4-', '7---4-2-4---', '4-2-0-2-4---', '4-5-7---4---', '7-9-7-4-5-7-', '4---2-0-2---', '4-2-0-4-2-0-', '0-----4-0---'], top: ['reed', 'strings'], kick: 'x.....x.....', snare: '....o...x.o.', hat: 'x.o.x.x.o.x.', stroke: 'brush', pad: 0.5 },
+  /** high and clear: starry night, ice, bulbs on a string */
+  star: { bpm: 134, n: 16, root: 52, scale: AEOLIAN, prog: [0, 5, 2, 6, 3, 0, 5, 6], bass: '0...0..0..0.0...', low: 'round', arp: ['0247b742', '7b742474'], mid: 'mallet', lead: ['7-----4-7---9---', '7-------4-------', '7-----9-b---9---', '7-------4---2---', '4-----7-9-------', '7-----4-2-------', '4---7---9---b---', '9---7---6---4---'], top: ['glass', 'strings'], kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'o.x.o.x.o.x.o.xx', stroke: 'clap', pad: 1.2 },
+  /** bronze and drums: the church towers */
+  tower: { bpm: 112, n: 16, root: 50, scale: AEOLIAN, harm: true, prog: [0, 6, 5, 4, 0, 3, 5, 4], bass: '0.0.0..00.0.0.44', low: 'growl', arp: ['0...4...7...4...', '7...4...2...4...'], mid: 'bell', lead: ['0---0-2-4---2---', '4-------2-------', '4---4-5-7---5---', '6---4---2-------', '7---7-9-7---4---', '7-------9-------', '7---5---4---2---', '4-------6-------'], top: ['brass', 'brass'], kick: 'x..x..x.x..x..x.', snare: '....x.......x.oo', hat: '..o...o...o...o.', pad: 1.2 },
+  /** the speakers of Strijp-S: two bars to four of their beats, kept in time with them */
+  beat: { bpm: 60 / (1.3 / 2), n: 16, root: 50, scale: AEOLIAN, prog: [0, 0, 5, 3], bass: '0..0..0.7..0.0.0', low: 'growl', arp: ['7.4.7.92.4.7.4.2', '0.4.7.4b.7.4.9.7'], mid: 'pluck', lead: ['7--4--7---------', '7--9--7-4-------', '4--4--5-7-------', '4--2--0---------', '7--4--7---9---7-', 'b--9--7-4-------', '4--5--7---9-----', '7---4---2---0---'], top: ['square', 'square'], kick: 'x..x..x.x.x...x.', snare: '....x.......x..x', hat: 'xoxxxoxxxoxxxoxx', stroke: 'clap', pad: 0.8 },
+  // ---- under the ground, and at the table
+  /** below the city: a pulse, and something that moves */
+  under: { bpm: 108, n: 16, root: 45, scale: PHRYGIAN, prog: [0, 0, 1, 0, 3, 0, 1, 6], bass: '00.00.00.00.0.1.', low: 'growl', arp: ['0..7..4..0..7...', '..7..4..1..4..0.'], mid: 'pizz', lead: ['0-------1-------', '0---------------', '4-------3---1---', '0---------------', '7-------5---4---', '4---3---1-------', '2-------1-------', '0---------1-0---'], top: ['strings', 'reed'], kick: 'x.....o.x.......', snare: '............x...', hat: 'o...o...o...o.o.', stroke: 'wood', pad: 1.7 },
+  /** thinking: a clock that waits for the answer */
+  riddle: { bpm: 100, n: 16, root: 52, scale: DORIAN, prog: [0, 3, 0, 6, 5, 3, 6, 0], bass: '0.....4...0.....', low: 'round', arp: ['0...4.7...2.4...', '..7...4.2...7...'], mid: 'pizz', lead: ['7---....6-4-....', '7-------........', '4---....2-4-....', '6-------........', '7---....9-b-....', '9-------........', '7---....6-4-....', '7-------........'], top: ['mallet', 'glass'], kick: 'o.......o.......', snare: '....o.......o.o.', hat: 'x...x...x...x...', stroke: 'wood', pad: 0.8 },
+  // ---- against the clock
+  /** wheels: Dynamo, parcels, the shot clock */
+  sprint: { bpm: 156, n: 16, root: 52, scale: MIXO, prog: [0, 0, 6, 3, 0, 0, 3, 4], bass: '0.00.00.0.00.070', low: 'growl', arp: ['0.4.7.4.9.7.4.2.', '7.4.0.4.7.9.7.4.'], mid: 'keys', lead: ['4---7-7-9-7-4---', '4-2-4---0-------', '4---7-7-9-7-9---', 'b---9---7-------', '7---9-9-b-9-7---', '7-4-2---4-------', '4-5-7---9-7-5---', '6---4---2---4---'], top: ['square', 'brass'], kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'xoxoxoxoxoxoxoxo', pad: 0.8 },
+  /** blue lights in the mirror */
+  pursuit: { bpm: 168, n: 16, root: 47, scale: PHRYGIAN, prog: [0, 0, 1, 1, 0, 0, 5, 6], bass: '0000000010001000', low: 'growl', arp: ['0.7.0.8.0.7.0.4.', '7.7.8.7.4.4.1.0.'], mid: 'strings', lead: ['7---8---7-------', '4---3---1-------', '7---8---9-------', '8---7---4-------', '7-7-8-7-4-------', '4-4-5-4-1-------', '4---5---7---9---', '7---6---4---2---'], top: ['brass', 'brass'], kick: 'x.x...x.x.x...x.', snare: '....x..x....x.x.', hat: 'xxxxxxxxxxxxxxxx', pad: 0.8 },
+  // ---- walking through the city
+  stroll: { bpm: 96, n: 16, root: 50, scale: MAJOR, prog: [0, 3, 5, 4, 0, 3, 1, 4], bass: '0.......4...0...', low: 'round', arp: ['0...4...7...4...', '..4...7...9...7.'], mid: 'mallet', lead: ['4---5-4-2-------', '4-------........', '4---5-7-9-------', '7-------........', '4---5-4-2---0---', '4-------........', '2---4---5---4---', '2-------........'], top: ['reed', 'glass'], kick: 'o.........o.....', snare: '....o.......o...', hat: '..o...o...o...o.', stroke: 'brush', pad: 0.8, swing: 0.12, city: true },
+  canal: { bpm: 104, n: 12, root: 55, scale: MAJOR, prog: [0, 2, 3, 0, 5, 1, 4, 0], bass: '0...........', low: 'round', arp: ['....4...7...', '....2...4...'], mid: 'keys', lead: ['7-------9---', '4-----------', '7---5---4---', '2-----------', '4-------7---', '9---7-------', '6---4---2---', '0-----------'], top: ['glass', 'reed'], kick: '............', snare: '....o...o...', hat: '............', stroke: 'brush', pad: 0.7, city: true },
+  evening: { bpm: 80, n: 16, root: 48, scale: DORIAN, prog: [0, 3, 0, 3, 5, 6, 3, 4], bass: '0.....0...4.....', low: 'round', arp: ['0..4..6....7....', '....6..4..7.....'], mid: 'keys', lead: ['8-------6-4-....', '4-------........', '6---7---8-------', '........6---4---', '4-------6-------', '8---6-----------', '7---6---4---2---', '4-------........'], top: ['reed', 'mallet'], kick: 'x......o..o.....', snare: '....x.......x...', hat: 'o.o.o.o.o.o.o.oo', stroke: 'brush', pad: 0.9, swing: 0.2, city: true },
+  /** the glass notes the city has always had */
+  lamplight: { bpm: 72, n: 16, root: 50, scale: MAJOR, prog: [0, 4, 5, 3, 0, 2, 3, 4], bass: '0...............', low: 'round', arp: ['..7...b.9...7...', '4...9.....7...b.'], mid: 'glass', lead: ['................', '9-------7-------', '................', '7---9---b-------', '................', '9-------b-------', '................', '7-------4-------'], top: ['glass', 'bell'], kick: '................', snare: '................', hat: '................', pad: 1.4, city: true },
+  drizzle: { bpm: 88, n: 16, root: 45, scale: AEOLIAN, prog: [0, 5, 3, 6, 0, 2, 5, 6], bass: '0.......0.....4.', low: 'round', arp: ['7.4...7.9...7.4.', '4...7.4...2.4...'], mid: 'pizz', lead: ['4-------2-0-....', '0-------........', '2---4---7-------', '6-------4-------', '4-------7---9---', '7-------........', '4---2---0-------', '2-------........'], top: ['keys', 'reed'], kick: '................', snare: '........o.......', hat: '..o.o...o.o...o.', stroke: 'wood', pad: 1, city: true },
+} satisfies Record<string, Song>;
+export type SongId = keyof typeof SONGS;
+
+/** which score belongs to which puzzle; what is not named here is climbed at a gallop */
+const PLACED: [SongId, string][] = [
+  ['neon', 'licht tue c-mixer c-chip c-morse'], ['orbit', 'evoluon mirror c-panes c-mosaic c-quad c-photos'], ['breaks', 'hoven h_crane c-rush c-yard c-cue'], ['clockwork', 'klok c-cables c-pipes c-matches c-gears c-loom'], ['folk', 'mill c-walk c-moles c-pegs c-cheeses c-village c-horse'],
+  ['star', 'starry c-ice c-lantern c-knot'], ['tower', 'church'], ['gallop', 'c-names c-towers c-boot c-store c-coach'], ['under', 'h_bag h_clock h_dark h_river c-shadows c-liars'], ['beat', 'c-beat'], ['riddle', 'find radio dark locker bells sluice stars paint'], ['sprint', 'ride'],
+];
+const OF = new Map(PLACED.flatMap(([s, ids]) => ids.split(' ').map((id) => [id, s] as const)));
+export const songOf = (id: string): SongId => OF.get(id) ?? 'gallop';
