@@ -64,8 +64,8 @@ server.listen(5275,'127.0.0.1',()=>{
         remote=match[1].toLowerCase();
         console.log('\nSend your friend this link: https://'+remote);
         console.log('Your friend signs in with their email PIN. You use '+host);
-        console.log('Character & friends → use different nicknames. Suggested room:',randomBytes(4).toString('hex'));
-        console.log('Choose Save and play. Keep this Mac awake. Control-C ends the session.\n');
+        console.log('Play with friends → use different nicknames. Suggested room:',randomBytes(4).toString('hex'));
+        console.log('Choose Join room, then Enter the game. Keep this Mac awake. Control-C ends the session.\n');
         spawn('open',[host],{stdio:'ignore'}).on('error',()=>console.log('Open the host address manually.'));
       }else if(/ERR|failed|unknown flag|flag provided but not defined/i.test(line))console.error(line);
     }

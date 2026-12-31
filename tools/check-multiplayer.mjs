@@ -18,13 +18,13 @@ async function test(){
   const peer=w=>[...w.game.friends.peers.values()][0];
   const join=async(w,name)=>{
     const doc=w.document;
-    const field=doc.querySelector('input[aria-label="Nickname"]');
-    const box=field.closest('details');
-    box.open=true;
-    field.value=name;
-    box.querySelector('input[aria-label="Room code"]').value=room;
-    box.querySelectorAll('select')[3].value='1';
-    box.querySelector('button').click();
+    w.localStorage.setItem('lichtstad.scarf','1');w.game.friends.scarf(w.game.hero,1);
+    w.ui.together();
+    const type=(label,value)=>{const f=doc.querySelector('.frp input[aria-label="'+label+'"]');f.value=value;f.dispatchEvent(new w.Event('input'));};
+    type('Nickname',name);type('Room code',room);
+    doc.querySelector('.frp form button').click();
+    await until(()=>w.game.friends.online,'room '+name);
+    doc.querySelector('.frp .bt.go').click();
     await until(()=>['play','scene'].includes(w.ui.mode)&&!w.ui.busy,'start '+name);
     if(w.ui.mode==='scene'){key(w,'Enter');key(w,'Enter','keyup');}
     await until(()=>w.ui.mode==='play'&&w.game.friends.online,'join '+name);
@@ -40,7 +40,7 @@ async function test(){
       const w=frame.contentWindow;
       await new Promise(resolve=>frame.onload=resolve);
       w.addEventListener('error',e=>errors.push(e.message));
-      await until(()=>w.document.querySelector('input[aria-label="Nickname"]'),'load game '+i,90000);
+      await until(()=>w.ui?.mode==='title','load game '+i,90000);
       return w;
     }));
     await Promise.all([join(a,'Test Ada'),join(b,'Test Bas')]);
@@ -100,9 +100,9 @@ async function test(){
     log('Portrait controls fit after rotation.');
     touch('Menu').click();
     await until(()=>b.ui.mode==='menu','pause');
-    const panel=b.document.querySelector('input[aria-label="Nickname"]').closest('details');
-    panel.open=true;
-    panel.querySelectorAll('button')[1].click();
+    b.document.querySelector('.frc').click();
+    await until(()=>b.document.querySelector('.frp .ac button'),'multiplayer page');
+    b.document.querySelector('.frp .ac button').click();
     await until(()=>!peer(a),'leave',7000);
     if(errors.length)throw Error(errors.join('\n'));
     log('PASS: leaving removed the avatar.');

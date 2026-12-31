@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { createServer, parseSync } from 'vite';
 
-const files = readdirSync('src', { recursive: true }).map(String).filter((f) => f.endsWith('.ts') && !/^render\/(?!quality)|street-data|ui\/dutch/.test(f)).sort();
+const files = readdirSync('src', { recursive: true }).map(String).filter((f) => f.endsWith('.ts') && !/^render\/(?!quality)|street-data|ui\/dutch|core\/(songs|conductor)/.test(f)).sort();
 const SPEAK = new Set(['tx', 'n', 'd', 'o', 'say', 'fail']); // functions that take (Turkish, English)
 const TR = /[ğışİŞçöüÇÖÜĞâ]/, WORD = /\p{L}{2}/u;
 /** pairs of strings that are not texts */

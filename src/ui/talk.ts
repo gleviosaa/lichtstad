@@ -69,7 +69,7 @@ export class Talk {
     if (!this.g.friends.online) {
       if (this.told) return false;
       this.told = true;
-      this.o.toast(tx('Sohbet için arkadaşlarınla bir odaya gir: Menü, Karakter ve arkadaşlar', 'To chat, enter a room with friends: Menu, Character & friends'));
+      this.o.toast(tx('Sohbet için arkadaşlarınla bir odaya gir: Menü, Arkadaşlarla oyna', 'To chat, enter a room with friends: Menu, Play with friends'));
       return true;
     }
     this.close();

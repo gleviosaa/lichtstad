@@ -28,4 +28,4 @@ In the Cloudflare dashboard open **Workers & Pages → lichtstad → Settings �
 
 ## Verify
 
-Run `LICHTSTAD_CHECK_IDLE=1 node tools/check-friends.mjs https://lichtstad.<account-subdomain>.workers.dev` using the real public URL. Use two different nicknames and the same new room code in **Character & friends**. The room code is shared between players and does not provide account authentication. Use an unpredictable code and share it only with invited friends.
+Run `LICHTSTAD_CHECK_IDLE=1 node tools/check-friends.mjs https://lichtstad.<account-subdomain>.workers.dev` using the real public URL. Use two different nicknames and the same new room code in **Play with friends**. The room code is shared between players and does not provide account authentication. Use an unpredictable code and share it only with invited friends.

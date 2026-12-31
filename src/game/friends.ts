@@ -19,7 +19,7 @@ export class Friends {
   /** the player's own id in the room */ me='';
   /** names of those the player does not want to hear from, while the game is open */ readonly muted=new Set<string>();
   on:{say?:(f:Friend,s:string)=>void;/** something about the room, for the chat */info?:(s:string)=>void}={};
-  private hat=false;/** the player's nickname */ name='';/** face and body, see looks.ts */ looks:Looks={...PLAIN};private head:Head|null=null;private room='';private wire=new Wire();/** buses and trains with friends in them */ readonly share:Share;private shared=false;private next=0;private last='';private sent=0;private dressed='';
+  private hat=false;/** why the last room did not work */ problem='';/** the player's nickname */ name='';/** face and body, see looks.ts */ looks:Looks={...PLAIN};private head:Head|null=null;private room='';private wire=new Wire();/** buses and trains with friends in them */ readonly share:Share;private shared=false;private next=0;private last='';private sent=0;private dressed='';
   private status=document.createElement('small');private scarfIndex=0;private errorUntil=0;private badge=document.createElement('span');
   constructor(private g:Game){this.share=new Share(g);
     const css=document.createElement('style');css.textContent=CSS;document.head.append(css);
@@ -77,8 +77,8 @@ export class Friends {
   private clear(){this.peers.forEach(f=>f.remove());this.peers.clear();}
   leave(){this.wire.close();this.room='';this.me='';this.clear();this.status.textContent=tx('Tek oyuncu','Solo');}
   private fail(s:string){
-    this.leave();this.errorUntil=performance.now()+15000;
-    this.status.textContent=s+(touchMode?tx(' · Menü → Karakter ve arkadaşlar',' · Menu → Character & friends'):tx(' · Esc → Karakter ve arkadaşlar',' · Esc → Character & friends'));
+    this.leave();this.problem=s;this.errorUntil=performance.now()+15000;
+    this.status.textContent=s+(touchMode?tx(' · Menü → Arkadaşlarla oyna',' · Menu → Play with friends'):tx(' · Esc → Arkadaşlarla oyna',' · Esc → Play with friends'));
   }
   private hear(m:Msg){
     const f=typeof m.id==='string'?this.peers.get(m.id):undefined;
@@ -115,32 +115,18 @@ export class Friends {
     this.report();
     for(const f of this.peers.values())f.update(s,!this.g.fly);
   }
-  panel(start?:()=>void){
-    const box=document.createElement('details');box.style.cssText='width:100%;pointer-events:auto;color:#fbeacb';
-    const title=document.createElement('summary');title.textContent=tx('Karakter ve arkadaşlar','Character & friends');box.append(title);
-    const form=document.createElement('div');form.className='row';box.append(form);
-    const field=(label:string,value:string)=>{
-      const el=document.createElement('input');el.value=value;el.placeholder=label;el.setAttribute('aria-label',label);
-      el.style.cssText='background:#253442;color:white;border:1px solid #fff4;border-radius:9px;padding:11px;width:144px;user-select:text';
-      form.append(el);return el;
-    };
-    const name=field(tx('Takma ad','Nickname'),this.name),room=field(tx('Oda kodu','Room code'),this.room);
-    name.maxLength=20;room.maxLength=32;
-    const action=(s:string,run:()=>void)=>{const b=document.createElement('button');b.className='sec';b.textContent=s;b.onclick=run;form.append(b);};
-    action(tx('Kaydet ve oyna','Save and play'),()=>{
-      const code=room.value.trim().toLowerCase(),nick=name.value.trim();
-      if(code&&(!/^[a-z0-9-]{4,32}$/.test(code)||!/^([\p{L}\p{N}_ -]){1,20}$/u.test(nick))){this.status.textContent=tx('Takma ad ve en az 4 harf/rakamdan oluşan oda kodu gir.','Enter a nickname and a room code of 4–32 letters or digits.');return;}
-      this.errorUntil=0;
-      const same=!!code&&this.online&&code===this.room&&nick===this.name;
-      this.name=nick;this.keep();
-      if(!same){this.leave();if(code)this.join(code);}
-      start?.();
-    });
-    action(tx('Odadan ayrıl','Leave room'),()=>{this.leave();this.errorUntil=0;room.value='';});
-    this.status.style.cssText='display:block;margin:10px 0;color:#ffdc94';
-    const tip=document.createElement('p');tip.textContent=touchMode?tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. … → Meydana git ile buluşun. Tek başına oynamak için odayı boş bırak.', 'Use different nicknames and the same room code on this server. Tap … and choose Meet at square. Leave the room blank to play solo.'):tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. L ile açılan listeden 18 Septemberplein’i seçip buluşun. Tek başına oynamak için odayı boş bırak.','Use different nicknames and the same server and room code. Press L and pick 18 Septemberplein to meet. Leave the room blank for solo play.');
-    box.append(tip,this.status);return box;
+  /** goes to a room; says what is wrong when it can not */
+  enter(name:string,code:string):string{
+    const nick=name.trim(),c=code.trim().toLowerCase();
+    if(!nick)return tx('Önce takma adını yaz.','Type your nickname first.');
+    if(!/^([\p{L}\p{N}_ -]){1,20}$/u.test(nick))return tx('Takma adda yalnızca harf, rakam, boşluk, - ve _ olabilir.','A nickname can have letters, digits, spaces, - and _ only.');
+    if(!/^[a-z0-9-]{4,32}$/.test(c))return tx('Oda kodu en az 4 harf ya da rakam olmalı.','A room code has at least 4 letters or digits.');
+    this.errorUntil=0;this.problem='';
+    if(this.online&&c===this.room&&nick===this.name)return '';
+    this.leave();this.name=nick;this.keep();this.join(c);return '';
   }
+  /** off, on its way, or in the room */ get state(){return this.wire.state;}
+  /** one line about the room */ get line(){return this.status.textContent??'';}
   /** another scarf, remembered */
   shawl_(i:number){try{localStorage.setItem('lichtstad.scarf',String(i));}catch{}this.scarf(this.g.hero,i);}
   scarf(h:Hero,i:number){if(h===this.g.hero&&i>=0&&i<SCARFS.length)this.scarfIndex=i;dyeScarf(h,i);}
