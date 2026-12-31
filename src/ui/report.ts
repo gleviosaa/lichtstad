@@ -23,7 +23,7 @@ function overlay(W: number, H: number, k: number): string {
   root.setAttribute('style', `position:relative;width:${W}px;height:${H}px;overflow:hidden`);
   const shown = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && r.left < W && r.top < H && !e.closest('.off') && (e as any).checkVisibility?.({ checkVisibilityCSS: true }) !== false; };
   for (const top of document.body.children) {
-    if (!(top instanceof HTMLElement) || top.id === 'c' || /^(SCRIPT|STYLE|DIALOG)$/.test(top.tagName) || !shown(top)) continue;
+    if (!(top instanceof HTMLElement) || top.id === 'c' || /* shows the room code */ top.className === 'room-badge' || /^(SCRIPT|STYLE|DIALOG)$/.test(top.tagName) || !shown(top)) continue;
     const copy = top.cloneNode(true) as HTMLElement, a = [top, ...top.querySelectorAll('*')], b = [copy, ...copy.querySelectorAll('*')];
     a.forEach((e, i) => {
       const c = b[i] as HTMLElement;
