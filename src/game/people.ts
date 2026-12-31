@@ -33,12 +33,13 @@ const REST = ['idle3', 'idle2', 'pockets', 'folded', 'idle'], BROLLY = [0x15171b
 
 /** Everybody on foot in the city, and the riders of its bicycles. */
 export class People {
+  /** the picture all hair is cut from */ strands: THREE.Texture | null = null;
   group = new THREE.Group(); walk: Walker[] = []; folk: Folk[] = []; density = 1; ready = false; npc: Walker[] = []; moves = new Moves(); private gear = new Gear(); private dogs = new Dogs(); private seed = 91; private tm = 0; private sm = 0; private last = new THREE.Vector3(1e9, 0, 0); private lastH = -1; private bikes: THREE.InstancedMesh[] = []; private ang = new WeakMap<object, number>(); private ride = new WeakMap<object, { f: number; L: Look }>(); private groups: Group[] = []; private sites = new Map<string, Site>(); private keep: { x: number; z: number; r: number }[] | null = null; private lights: Float32Array | null = null; private J: Record<string, number> = {}; private sid = 0; private nb = 0; private bellAt: { x: number; z: number; t: number } | null = null;
   constructor(private g: Game) {}
   rnd = () => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
   /** a phone keeps seven bodies; the others are fetched when somebody by that name is needed */ private called = new Set<Folk>(); private call: (f: Folk) => void = () => {};
   async load(base: string) {
-    const dir = base + 'people/v2/'; await this.moves.load(dir + 'anims.bin'); this.moves.names.forEach((n, i) => (this.J[n] = i)); const hair = await new THREE.TextureLoader().loadAsync(touchMode ? base + 'people/mobile/hair.webp' : dir + 'hair.webp'); hair.flipY = false; hair.anisotropy = 8; hair.colorSpace = THREE.NoColorSpace; hair.generateMipmaps = true; hair.minFilter = THREE.LinearMipmapLinearFilter;
+    const dir = base + 'people/v2/'; await this.moves.load(dir + 'anims.bin'); this.moves.names.forEach((n, i) => (this.J[n] = i)); const hair = await new THREE.TextureLoader().loadAsync(touchMode ? base + 'people/mobile/hair.webp' : dir + 'hair.webp'); hair.flipY = false; hair.anisotropy = 8; hair.colorSpace = THREE.NoColorSpace; hair.generateMipmaps = true; hair.minFilter = THREE.LinearMipmapLinearFilter; this.strands = hair;
     this.folk = FOLK.map((id) => new Folk(id, id === 'nel' ? 6 : 20, this.moves)); const get = async (f: Folk) => { this.called.add(f); await f.load(dir, hair); this.group.add(f.group); }; this.call = (f) => { if (!this.called.has(f)) get(f).catch((e) => console.warn('people', f.id, e)); }; if (touchMode) {
       // Bound the number of simultaneous mesh and image decodes at startup.
       for (let i = 0; i < 7; i += 2) await Promise.all(this.folk.slice(i, Math.min(i + 2, 7)).map(get));

@@ -161,6 +161,9 @@ export class Game {
     const a = this.player.moves.aim; if (!a) { if (this.line) this.line.visible = false; return; } if (!this.line) { const c = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).translate(0, 0.5, 0); this.line = new THREE.Mesh(c, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd28a).multiplyScalar(7), toneMapped: false })); this.line.frustumCulled = false; this.scene.add(this.line); }
     (this.line.material as THREE.MeshBasicMaterial).color.copy(this.hero.tone).multiplyScalar(7); const h = this.hero.boneWorld('hand.R'), d = a.clone().sub(h), l = d.length(); this.line.visible = l > 0.2; this.line.position.copy(h); this.line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); this.line.scale.set(0.014, l, 0.014); if (Math.random() < 0.8) { const u = Math.random() * l; this.fx.add({ x: h.x + d.x * u, y: h.y + d.y * u, z: h.z + d.z * u, vy: -0.4, life: 0.5, s0: 0.05, s1: 0.01, col: 0xffd28a, i: 6 }); }
   }
+  /** what a head needs from the game; `light` for others on a phone */
+  heads(light = false) { return { light, strands: () => this.people.strands, warm: (m: THREE.Object3D) => this.warm(m), cast: (m: THREE.Object3D, on: boolean) => { if (on) this.pipe.shadows.add(m); else this.pipe.shadows.remove(m); } }; }
+  /** the character page: the walker is always there, whatever the lens did before */ studio = false;
   /** on or off the own bicycle */
   ride() { if (this.scooters.riding) { this.scooters.end(); return; } const L = this.life.bike; if (!this.player.biking) { this.bike.use(L.style, L.paint); this.player.rideK = this.bike.style.k; } this.player.mount(); }
   frame(dt: number) { if (touchMode && (this.parkT -= dt) < 0) { this.parkT = 0.25; park(this.cam.position, this.put ??= send(this.r)); }
@@ -175,7 +178,7 @@ export class Game {
       sole.set(b.x+.055*Math.sin(P.yaw),b.z+.055*Math.cos(P.yaw),P.yaw,
         out&&P.grounded&&!P.biking&&!P.driving&&!P.mover?Math.max(.15,1-Math.max(0,b.y-P.pos.y-.105)*4.5):0);
     }
-    { const v = !(this.rig.inside || this.rig.close || this.rig.tight || (this.trip.riding && !((this.trip.lift.who || this.trip.cab.in) && !this.trip.view))) || !!this.work?.shift; this.hero.root.visible = v; VEIL.value = this.rig.veil; this.hero.scarf.mesh.visible = v && !((this.hero.seat?.back ?? 0) > 0.5); }
+    { const v = this.studio || !(this.rig.inside || this.rig.close || this.rig.tight || (this.trip.riding && !((this.trip.lift.who || this.trip.cab.in) && !this.trip.view))) || !!this.work?.shift; this.hero.root.visible = v; VEIL.value = this.studio ? 0 : this.rig.veil; this.hero.scarf.mesh.visible = v && !((this.hero.seat?.back ?? 0) > 0.5); }
     if (!this.fly) this.rig.update(dt, this.drive.driving ? this.drive.pos : this.trip.riding ? this.trip.pos : this.hpos, inp, { speed: s.speed, vy: s.vy, air: !P.grounded, glide: P.gliding, bike: P.biking, yaw: P.yaw + (this.drive.driving && this.drive.v > 0 ? this.slide = damp(this.slide, this.drive.drift * 0.62 * smooth(4, 9, this.drive.pace), 7, dt) : 0), car: this.drive.driving ? { L: this.drive.rig!.car.L, v: this.drive.v, far: this.drive.view === 1 } : this.trip.riding && !this.trip.view ? { L: this.trip.cab.in ? this.trip.cab.length : this.trip.lift.who ? this.trip.lift.length : this.trip.bus.a ? 13 : 24, v: this.trip.speed, far: !this.trip.lift.who && !this.trip.cab.in, free: !!this.trip.train, own: true } : undefined }); this.ui?.update(dt); inp.end();
     this.show(dt, out);
   }

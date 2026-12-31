@@ -2,9 +2,10 @@ import { Wire } from '../core/wire';
 import { ENIGMAS, type Enigma } from '../game/enigma/list';
 import { btn, el } from '../ui/sheet';
 import { tx } from '../ui/text';
+import { PLAIN } from '../game/looks';
 
 type Peer = { id: string; name: string; at: { p: number[] } };
-const look = { hair: 1, dye: 2, eyes: 1, coat: 2, scarf: 2, wear: ['', '', '', '', ''], title: '' };
+const look = { ...PLAIN, coat: 2, scarf: 2, wear: ['', '', '', '', ''], title: '' };
 const at = (e: Enigma) => ({ p: [e.x, 1, e.z, 0, 0], a: 0, i: '', v: null });
 
 export function friends(current: () => Enigma, visit: (e: Enigma) => void) {

@@ -25,6 +25,8 @@ const pack = (c: number, trim: number) => (g: Geo, at: Body) => {
 };
 const side = (c: number, flap: number, w: number, h: number) => (g: Geo, at: Body) => { const x = at(0.9, PI / 2) + 0.055; g.use('leather', c); g.with(x, 0.9 - h / 2, -0.02, PI / 2, () => { soft(g, 0, 0, 0, w, h, 0.085, 0.028, 0.008); g.use('leather', flap); soft(g, 0, h * 0.42, 0.012, w + 0.008, h * 0.6, 0.082, 0.026, 0.006); g.use('brass', 0xd8b060); g.box(0, h * 0.44, 0.056, 0.03, 0.028, 0.008); }); g.use('leather', flap); strap(g, at, (a) => 1.225 - 0.262 * Math.sin(a), -PI, PI, 0.032); };
 
+const beanie = (c: number, ball = false) => (g: Geo) => crown(g, 1.752, () => { g.use('plaster', c); g.sphere(0, 0.012, 0, 0.113, 28, { squash: 0.98, from: -0.05 }); ring(g, 0.111, 0.012, 0.019); if (ball) g.sphere(0, 0.132, 0, 0.03, 14); });
+
 /** Everything besides the coats, which came first and keep their own list in wardrobe.ts. */
 export const GARMENTS: Garment[] = [
   { id: 'top-breton', slot: 'top', n: ['Denizci çizgili kazak', 'Breton stripe jumper'], price: 9, shop: 1, c: 0xe9e4d6, w: 2 },
@@ -40,7 +42,7 @@ export const GARMENTS: Garment[] = [
   { id: 'shoe-red', slot: 'shoes', n: ['Kırmızı spor ayakkabı', 'Red sneakers'], price: 12, shop: 1, c: 0xb8352c, w: 1 },
   { id: 'shoe-black', slot: 'shoes', n: ['Siyah deri bot', 'Black leather boots'], price: 18, shop: 0, c: 0x24221f, w: 2 },
   { id: 'shoe-rain', slot: 'shoes', n: ['Sarı yağmur çizmesi', 'Yellow rain boots'], price: 9, shop: 1, c: 0xe8b321, w: 2 },
-  { id: 'hat-beanie', slot: 'hat', n: ['Hardal bere', 'Mustard beanie'], price: 6, shop: 1, c: 0xc68a22, build: (g) => crown(g, 1.752, () => { g.use('plaster', 0xc68a22); g.sphere(0, 0.012, 0, 0.113, 28, { squash: 0.98, from: -0.05 }); ring(g, 0.111, 0.012, 0.019); g.sphere(0, 0.132, 0, 0.03, 14); }) },
+  { id: 'hat-beanie', slot: 'hat', n: ['Hardal bere', 'Mustard beanie'], price: 6, shop: 1, c: 0xc68a22, build: beanie(0xc68a22, true) },
   { id: 'hat-cap', slot: 'hat', n: ['Lacivert şapka', 'Navy cap'], price: 7, shop: 1, c: 0x22304d, build: (g) => { crown(g, 1.768, () => { g.use('plaster', 0x22304d); g.sleek = true; g.sphere(0, 0, 0, 0.114, 28, { squash: 0.82, from: 0 }); ring(g, 0.113, 0.003, 0.004); g.sphere(0, 0.093, 0, 0.008, 8); g.sleek = false; }); g.push().at(0, 1.77, 0.09, 0, 0.16); g.slab(Array.from({ length: 13 }, (_, i): [number, number] => [Math.cos((i / 12) * PI) * 0.094, Math.sin((i / 12) * PI) * 0.112]), 0, 0.007); g.pop(); } },
   { id: 'hat-bowler', slot: 'hat', n: ['Siyah melon şapka', 'Black bowler'], price: 22, shop: 0, c: 0x1c1c1e, build: (g) => crown(g, 1.775, () => { g.use('plaster', 0x1c1c1e); g.sleek = true; g.lathe([[0.112, -0.004], [0.158, 0.004], [0.166, 0.018], [0.16, 0.012], [0.113, 0.006], [0.112, 0.05], [0.1, 0.092], [0.07, 0.117], [0.03, 0.125], [0.0001, 0.126]], 36); g.sleek = false; g.use('leather', 0x3a302a); g.lathe([[0.1145, 0.008], [0.1145, 0.032]], 36); }) },
   { id: 'hat-straw', slot: 'hat', n: ['Hasır şapka', 'Straw hat'], price: 9, shop: 1, c: 0xd9bb7a, build: (g) => crown(g, 1.775, () => { g.use('wood', 0xe2c684); g.lathe([[0.112, -0.004], [0.19, -0.012], [0.232, -0.006], [0.19, -0.006], [0.113, 0.006], [0.108, 0.075], [0.096, 0.09], [0.0001, 0.094]], 40); g.use('plaster', 0x9a3428); g.lathe([[0.1145, 0.008], [0.1125, 0.036]], 36); }) },
@@ -49,7 +51,24 @@ export const GARMENTS: Garment[] = [
   { id: 'bag-city', slot: 'bag', n: ['Siyah şehir çantası', 'Black city backpack'], price: 24, shop: 0, c: 0x26282c, pack: true, build: pack(0x26282c, 0x16171a) },
   { id: 'bag-post', slot: 'bag', n: ['Deri postacı çantası', 'Leather messenger bag'], price: 19, shop: 0, c: 0x8a5229, build: side(0x8a5229, 0x6f3f1e, 0.32, 0.24) },
   { id: 'bag-tape', slot: 'bag', n: ['Kırmızı omuz çantası', 'Red shoulder bag'], price: 8, shop: 1, c: 0xa8332b, build: side(0xa8332b, 0x8a251f, 0.24, 0.18) },
+  // everybody owns these from the start: the outfits of the character page are made of them, see sets.ts
+  { id: 'top-tribune', slot: 'top', n: ['Kırmızı beyaz çizgili kazak', 'Red and white striped jumper'], price: 0, shop: -1, c: 0x9c211f, w: 6 },
+  { id: 'top-work', slot: 'top', n: ['Mavi iş gömleği', 'Blue work shirt'], price: 0, shop: -1, c: 0x4f6c8f, w: 5 },
+  { id: 'top-plum', slot: 'top', n: ['Mürdüm kazak', 'Plum jumper'], price: 0, shop: -1, c: 0x5a2a42, w: 1 },
+  { id: 'top-moss', slot: 'top', n: ['Yosun yeşili kazak', 'Moss green jumper'], price: 0, shop: -1, c: 0x56633f, w: 3 },
+  { id: 'top-rust', slot: 'top', n: ['Kiremit rengi örgü kazak', 'Rust knitted jumper'], price: 0, shop: -1, c: 0x9a4f2c, w: 3 },
+  { id: 'top-oat', slot: 'top', n: ['Yulaf rengi kazak', 'Oat jumper'], price: 0, shop: -1, c: 0xc8b896, w: 1 },
+  { id: 'low-wash', slot: 'bottom', n: ['Açık mavi kot', 'Washed jeans'], price: 0, shop: -1, c: 0x70859e, w: 5 },
+  { id: 'low-soot', slot: 'bottom', n: ['Antrasit pantolon', 'Charcoal trousers'], price: 0, shop: -1, c: 0x313236, w: 1 },
+  { id: 'low-earth', slot: 'bottom', n: ['Toprak rengi pantolon', 'Earth brown trousers'], price: 0, shop: -1, c: 0x5f4a36, w: 1 },
+  { id: 'low-navy', slot: 'bottom', n: ['Lacivert pantolon', 'Navy trousers'], price: 0, shop: -1, c: 0x2a3550, w: 1 },
+  { id: 'shoe-canvas', slot: 'shoes', n: ['Bez ayakkabı', 'Canvas shoes'], price: 0, shop: -1, c: 0x8f8672, w: 1 },
+  { id: 'shoe-brown', slot: 'shoes', n: ['Kahverengi bot', 'Brown boots'], price: 0, shop: -1, c: 0x56391f, w: 2 },
+  { id: 'hat-wool', slot: 'hat', n: ['Gri bere', 'Grey beanie'], price: 0, shop: -1, c: 0x5b5d61, build: beanie(0x5b5d61) },
+  { id: 'bag-none', slot: 'bag', n: ['Çantasız', 'No bag'], price: 0, shop: -1, c: 0x3a4148, pack: true },
 ];
+/** what nobody has to buy */
+export const STARTERS = GARMENTS.filter((q) => q.shop < 0).map((q) => q.id);
 export const garment = (id?: string) => GARMENTS.find((q) => q.id === id);
 
 /** what is worn, by slot: top, bottom, shoes, hat, bag */
@@ -57,14 +76,14 @@ export const SLOTS = ['top', 'bottom', 'shoes', 'hat', 'bag'] as const;
 
 /** Dresses one walker. Cloth is recoloured where it is; hats and bags are little models on a bone. */
 export class Clothes {
-  private on = ''; private hat: THREE.Object3D | null = null; private bag: THREE.Object3D | null = null; private static body: Body | null = null;
+  private on = ''; /** the body the bag was made for */ private fit = 0; private hat: THREE.Object3D | null = null; private bag: THREE.Object3D | null = null; private static body: Body | null = null;
   /** `hatted`: a hat needs hair under it instead of the hood */
   constructor(private h: Hero, private hatted: (on: boolean) => void) {}
-  /** how far the body reaches out, by height and direction; everybody has the same one */
+  /** how far the body reaches out, by height and direction; everybody has the same one, some a little wider */
   private static reach(h: Hero): Body {
-    if (Clothes.body) return Clothes.body; const P = h.mesh.geometry.attributes.position.array, M = h.mesh.geometry.attributes.aMat.array, N = 48, H = 60, T = new Float32Array(N * H).fill(0.1);
+    const wide = (b: Body): Body => (y, a) => b(y, a) * h.girth(y); if (Clothes.body) return wide(Clothes.body); const P = h.mesh.geometry.attributes.position.array, M = h.mesh.geometry.attributes.aMat.array, N = 48, H = 60, T = new Float32Array(N * H).fill(0.1);
     for (let i = 0; i < P.length / 3; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], j = Math.floor((y - 0.7) / 0.015); if (j < 0 || j >= H || Math.abs(x) > 0.23 || (M[i * 4 + 2] === 0 ? M[i * 4] !== 19 || z < -0.19 : M[i * 4 + 3] === 4)) continue; const k = Math.floor(((Math.atan2(x, z) / (2 * PI) + 1) % 1) * N); T[j * N + k] = Math.max(T[j * N + k], Math.hypot(x, z)); }
-    return (Clothes.body = (y, a) => { const j = Math.min(H - 2, Math.max(1, Math.floor((y - 0.7) / 0.015))), k = Math.floor((((a / (2 * PI)) % 1) + 1) * N); let r = 0; for (let d = -1; d <= 1; d++) for (let e = -1; e <= 1; e++) r = Math.max(r, T[(j + d) * N + ((k + e + N) % N)]); return r; });
+    return wide(Clothes.body = (y, a) => { const j = Math.min(H - 2, Math.max(1, Math.floor((y - 0.7) / 0.015))), k = Math.floor((((a / (2 * PI)) % 1) + 1) * N); let r = 0; for (let d = -1; d <= 1; d++) for (let e = -1; e <= 1; e++) r = Math.max(r, T[(j + d) * N + ((k + e + N) % N)]); return r; });
   }
   private hang(bone: string, q?: Garment) {
     const h = this.h; if (!q?.build) return null; const g = new Geo(); g.solid = false; q.build(g, Clothes.reach(h)); const m = g.build({ shadow: 'visual' }), sk = h.mesh.skeleton, i = sk.bones.findIndex((b) => b.name === bone); const w = new THREE.Group(); w.add(m); w.applyMatrix4(sk.boneInverses[i]); sk.bones[i].add(w); return w;
@@ -72,10 +91,10 @@ export class Clothes {
   private drop(o: THREE.Object3D | null) { if (!o) return; o.removeFromParent(); o.traverse((q) => { if (q instanceof THREE.Mesh) q.geometry.dispose(); }); }
   show(on: boolean) { for (const o of [this.hat, this.bag]) if (o) o.visible = on; }
   wear(ids: readonly (string | undefined)[]) {
-    const h = this.h, W = SLOTS.map((s, i) => { const q = garment(ids[i]); return q?.slot === s ? q : undefined; }), key = W.map((q) => q?.id ?? '').join(); if (key === this.on || !h.mesh) return; const was = this.on.split(','); this.on = key;
+    const h = this.h, W = SLOTS.map((s, i) => { const q = garment(ids[i]); return q?.slot === s ? q : undefined; }), fits = this.fit === h.figure, key = W.map((q) => q?.id ?? '').join(); if ((key === this.on && fits) || !h.mesh) return; this.fit = h.figure; const was = this.on.split(','); this.on = key;
     const set = (v: THREE.Vector4, q?: Garment) => { if (!q) { v.set(0, 0, 0, 0); return; } const c = new THREE.Color(q.c); v.set(c.r, c.g, c.b, q.w ?? 1); }; set(h.top.value, W[0]); set(h.low.value, W[1]); set(h.shoe.value, W[2]);
     if ((was[3] ?? '') !== (W[3]?.id ?? '')) { this.drop(this.hat); this.hat = this.hang('head', W[3]); this.hatted(!!W[3]); }
-    if ((was[4] ?? '') !== (W[4]?.id ?? '')) { this.drop(this.bag); this.bag = this.hang(W[4]?.pack ? 'spine.003' : 'spine.002', W[4]); h.pack = !!W[4]?.pack; h.scarf.back = h.pack ? -0.4 : 0; }
+    if ((was[4] ?? '') !== (W[4]?.id ?? '') || !fits) { this.drop(this.bag); this.bag = this.hang(W[4]?.pack ? 'spine.003' : 'spine.002', W[4]); h.pack = !!W[4]?.pack; h.scarf.back = h.pack ? -0.4 : 0; }
   }
 }
 

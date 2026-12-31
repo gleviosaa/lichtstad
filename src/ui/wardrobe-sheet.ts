@@ -2,12 +2,11 @@ import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { btn, card, el, Sheet } from './sheet';
 import { pick, tx } from './text';
-import { clothes } from '../game/wardrobe';
+import { clothes, COATS } from '../game/wardrobe';
 import { GARMENTS, garment } from '../game/outfit';
 import type { Slot } from '../game/life';
 
 type Tab = 'coat' | Slot;
-const COATS = [0x2f4a55, 0x15514a, 0xe0a516, 0x6b1f2c, 0x1b2850, 0x1e1f22, 0x34557d, 0xb28a55];
 /** Try anything on in front of the lens; only what is bought stays on. At home it holds what you own. */
 export class WardrobeSheet extends Sheet {
   private tab: Tab = 'coat'; private coat: number; private wear: Partial<Record<Slot, string>>; private msg = ''; private yaw0: number;
@@ -31,7 +30,7 @@ export class WardrobeSheet extends Sheet {
     const ls = el('div', 'ls'), add = (n: string, d: string, on: boolean, c: number | null, go: () => void) => { const i = el('i'); i.style.cssText = `display:block;height:26px;border-radius:7px;margin-bottom:4px;${c === null ? 'border:1px dashed #ffffff55;box-sizing:border-box' : `background:#${c.toString(16).padStart(6, '0')}`}`; const b = card(n, d, () => { go(); this.msg = ''; this.draw(); }, on, i); b.setAttribute('aria-pressed', String(on)); ls.append(b); };
     const tag = (own: boolean, p: number) => (own ? tx('Senin', 'Yours') : '€' + p);
     if (this.tab === 'coat') { add(tx('Montsuz', 'No coat'), this.wear.top ? tx('Üstündeki görünsün', 'Show what is underneath') : tx('Önce bir üst seç', 'Pick a top first'), this.coat < 0, null, () => { if (this.wear.top) this.coat = -1; }); clothes().forEach((q, i) => { if (W.owned(i) || (!home && q.shop === this.shop)) add(q.name, tag(W.owned(i), q.price), this.coat === i, COATS[i], () => (this.coat = i)); }); }
-    else { const s = this.tab; add(s === 'hat' ? tx('Kapüşon', 'The hood') : s === 'bag' ? tx('Uyku tulumu ve fener direği', 'Bedroll and lamp pole') : tx('Fenercinin kendisi', 'The lamplighter’s own'), tx('Senin', 'Yours'), !this.wear[s], null, () => { delete this.wear[s]; if (s === 'top' && this.coat < 0) this.coat = 0; }); for (const q of GARMENTS) if (q.slot === s && (L.owned.has(q.id) || (!home && q.shop === this.shop))) add(pick(q.n), tag(L.owned.has(q.id), q.price), this.wear[s] === q.id, q.c, () => { this.wear[s] = q.id; if (s === 'top' && this.coat >= 0 && this.coat < 5) this.coat = -1; }); }
+    else { const s = this.tab; add(s === 'hat' ? tx('Kapüşon', 'The hood') : s === 'bag' ? tx('Uyku tulumu ve fener direği', 'Bedroll and lamp pole') : tx('Fenercinin kendisi', 'The lamplighter’s own'), tx('Senin', 'Yours'), !this.wear[s], null, () => { delete this.wear[s]; if (s === 'top' && this.coat < 0) this.coat = 0; }); for (const q of GARMENTS) if (q.slot === s && (L.owned.has(q.id) || (!home && q.shop === this.shop))) add(pick(q.n), tag(L.owned.has(q.id), q.price), this.wear[s] === q.id, q.c, () => { this.wear[s] = q.id; if (s === 'top' && this.coat >= 0 && !open_(this.coat)) this.coat = -1; }); }
     this.body.append(ls); this.body.scrollTop = y; const B = this.bill(), go = btn(B.sum ? tx('Satın al ve giy', 'Buy and wear') + ' · €' + B.sum : tx('Giy', 'Wear'), () => this.take(), 'bt go'); go.disabled = B.sum > this.g.wallet.balance; const l = btn('⟲', () => this.turn(-1)), r = btn('⟳', () => this.turn(1)); l.setAttribute('aria-label', tx('Sola dön', 'Turn left')); r.setAttribute('aria-label', tx('Sağa dön', 'Turn right')); this.foot.replaceChildren(l, r, go);
     if (go.disabled) this.foot.append(el('p', '', tx('Eksik tutar', 'Still needed') + ' €' + (B.sum - this.g.wallet.balance)));
   }
@@ -42,3 +41,5 @@ export class WardrobeSheet extends Sheet {
   shut() { const g = this.g; g.outfit.trial = null; g.night.wardrobe.restore(); g.player.yaw = this.yaw0; }
 }
 const PI = Math.PI;
+/** coats that hang open and show what is underneath */
+const open_ = (i: number) => i > 4;

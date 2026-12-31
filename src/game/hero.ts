@@ -37,9 +37,9 @@ void cloth(vec3 r,int P,vec3 tint,float px,inout vec3 col){
 }`;
 /** fuzz on the outline: it can only pass on light that is really there */
 const FUZZ = 'outgoingLight+=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.)*(vMat.z>.5?.9:.25)*(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse);';
-export function organicMat(name: string, o: { scale?: number; extraSurface?: string; pars?: string; uniforms?: any; light?: string; final?: string; bump?: number; rest?: string } = {}) {
+export function organicMat(name: string, o: { scale?: number; extraSurface?: string; pars?: string; uniforms?: any; light?: string; final?: string; bump?: number; rest?: string; /** more for the vertex shader */ vertPars?: string; vert?: string } = {}) {
   return makeMat({ indoor: true,
-    name, uniforms: o.uniforms, vertPars: triPars + (o.rest ? 'attribute vec3 aRest;' : ''), vert: `vRest=${o.rest ?? 'position'}; vRN=normal; vCol=aCol; vMat=aMat;`,
+    name, uniforms: o.uniforms, vertPars: triPars + (o.rest ? 'attribute vec3 aRest;' : '') + (o.vertPars ?? ''), vert: `vRest=${o.rest ?? 'position'}; vRN=normal; vCol=aCol; vMat=aMat;${o.vert ?? ''}`,
     fragPars: `varying vec3 vRest,vRN; varying vec4 vCol; flat varying vec4 vMat; const float TILE[${LAYERS}]=float[${LAYERS}](${TILE_M.map((x) => x.toFixed(3)).join(',')}); vec2 tN2; vec2 uvSel; ${CLOTH} ${o.pars || ''}`,
     surface: `int L=int(vMat.x+.5); float sc=1./(TILE[L]*${(o.scale ?? 1).toFixed(3)}); if(L==19) sc*=2.1; vec3 aw=abs(vRN); uvSel=aw.x>aw.y&&aw.x>aw.z?vRest.zy:(aw.y>aw.z?vRest.xz:vRest.xy); uvSel*=sc; vec2 g1=dFdx(uvSel),g2=dFdy(uvSel); if(dot(g1,g1)>.05) {g1=dFdx(vRest.xy)*sc;g2=dFdy(vRest.xy)*sc;} vec4 a=textureGrad(uTexA,vec3(uvSel,float(L)),g1,g2),b=textureGrad(uTexB,vec3(uvSel,float(L)),g1,g2);
       vec3 tint=vCol.rgb*vCol.rgb; diffuseColor.rgb=a.rgb*a.rgb*tint*(.72+.5*fbm3(vRest*17.)); tN2=(b.rg*2.-1.)*${(o.bump ?? 1).toFixed(2)}; gRough=b.b*(L==19?.92:1.); gAO=b.a*vCol.a; gMetal=L==20?1.:(L==13?.9:0.); cloH=0.; cloF=0.; float cpx=max(length(dFdx(vRest)),length(dFdy(vRest)));
@@ -53,8 +53,9 @@ export function organicMat(name: string, o: { scale?: number; extraSurface?: str
 function drape(g: THREE.BufferGeometry) {
   const P = g.attributes.position.array as Float32Array, N = g.attributes.normal.array as Int8Array, C = g.attributes.aCol.array as Uint8Array, M = g.attributes.aMat.array as Uint8Array, ix = g.index!.array as Uint32Array; const n = P.length / 3;
   const KIND: Record<string, number> = { '40,59,68': 1, '48,72,82': 2, '145,105,51': 2, '52,52,55': 3, '197,177,134': 4, '67,41,24': 4, '160,65,30': 4, '112,52,32': 5 }; const hood = new Uint8Array(n);
+  /* leather, brass and skin that can be left out: 11 the head, 12 goggles, 13 cape, 14 strap and pouches */ const PART: Record<string, (y: number, z: number) => number> = { '160,107,82': () => 11, '255,171,64': () => 12, '39,27,20': () => 12, '211,153,67': (y, z) => (y > 1.65 && y < 1.77 && z > 0.06 ? 12 : 0), '101,67,40': () => 13, '168,129,67': () => 13, '52,34,22': (y) => (y > 1.035 ? 14 : 0), '107,72,43': () => 14 };
   const no = (x: number, y: number, z: number) => perlin(x * 1.7 + z * 0.9 + 31.4, y * 1.7 - z * 1.3 + 12.7); const ridge = (v: number) => { const t = Math.cos(v) * 0.5 + 0.5; return Math.pow(t, 1.7); };
-  for (let i = 0; i < n; i++) { if (M[i * 4 + 2]) M[i * 4 + 3] = KIND[C[i * 4] + ',' + C[i * 4 + 1] + ',' + C[i * 4 + 2]] ?? 2; if (M[i * 4 + 3] !== 1) continue; hood[i] = 1; const k = i * 3; let x = P[k], y = P[k + 1], z = P[k + 2]; const x0 = x, y0 = y, z0 = z;
+  for (let i = 0; i < n; i++) { if (M[i * 4 + 2]) M[i * 4 + 3] = KIND[C[i * 4] + ',' + C[i * 4 + 1] + ',' + C[i * 4 + 2]] ?? 2; else M[i * 4 + 3] = PART[C[i * 4] + ',' + C[i * 4 + 1] + ',' + C[i * 4 + 2]]?.(P[i * 3 + 1], P[i * 3 + 2]) ?? 0; if (M[i * 4 + 3] !== 1) continue; hood[i] = 1; const k = i * 3; let x = P[k], y = P[k + 1], z = P[k + 2]; const x0 = x, y0 = y, z0 = z;
     const a = Math.atan2(x0, -(z0 - 0.01)), back = smooth(2.2, 1.2, Math.abs(a)), r = Math.hypot(x0, z0 - 0.01) || 1e-3;
     const pk = Math.exp(-((x0 / 0.055) ** 2 + ((y0 - 1.805) / 0.055) ** 2 + ((z0 + 0.105) / 0.075) ** 2)); z -= 0.068 * pk; y += (0.02 - 0.03 * pk) * pk; x *= 1 - 0.4 * pk; // the point where the two panels end
     x *= 1 - 0.085 * smooth(1.70, 1.84, y0) * smooth(0.10, -0.02, z0); // the panels lean towards their seam
@@ -67,6 +68,24 @@ function drape(g: THREE.BufferGeometry) {
   for (let i = 0; i < n; i++) if (hood[i]) { const l = Math.hypot(A[i * 3], A[i * 3 + 1], A[i * 3 + 2]); if (l > 0) for (let k = 0; k < 3; k++) N[i * 4 + k] = Math.round((A[i * 3 + k] / l) * 127); }
 }
 
+/** Bodies: how wide the chest, waist and hips are, how round the belly (m), then arms, legs and shoulders. The clothes stretch along. */
+export const BUILDS: { n: [string, string]; d: [string, string]; k: [number, number, number, number]; l: [number, number, number] }[] = [
+  { n: ['Normal', 'Regular'], d: ['Fenercinin kendi ölçüsü', 'The lamplighter as always'], k: [1, 1, 1, 0], l: [1, 1, 1] },
+  { n: ['İnce', 'Slim'], d: ['Dar omuz, ince kol ve bacak', 'Narrow shoulders, thin limbs'], k: [0.87, 0.86, 0.88, 0], l: [0.78, 0.82, 0.92] },
+  { n: ['Atletik', 'Athletic'], d: ['Geniş omuz, güçlü kol', 'Broad shoulders, strong arms'], k: [1.16, 0.98, 0.98, 0], l: [1.32, 1.12, 1.12] },
+  { n: ['Kıvrımlı', 'Curvy'], d: ['İnce bel, geniş kalça', 'Small waist, wide hips'], k: [0.93, 0.83, 1.14, 0], l: [0.82, 1.06, 0.89] },
+  { n: ['Dolgun', 'Round'], d: ['Yuvarlak göbek, kalın kol ve bacak', 'Round belly, sturdy limbs'], k: [1.18, 1.28, 1.25, 0.075], l: [1.28, 1.24, 1.05] },
+];
+/** height of the walker by choice: short, medium, tall */
+export const TALL = [0.95, 1, 1.05];
+const ss = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** how much wider this body is at a height; the same sum as in SHAPE */
+export const girth = (k: readonly number[], y: number) => { const m = (a: number, b: number, t: number) => a + (b - a) * t; return m(m(m(k[2], k[1], ss(0.9, 1.08, y)), k[0], ss(1.08, 1.3, y)), 1, ss(1.45, 1.54, y)); };
+const SHAPE = /* glsl */ `uniform vec4 uBuild; uniform vec3 uLimb;
+vec3 shaped(vec3 p,vec4 m){ float k=mix(mix(mix(uBuild.z,uBuild.y,smoothstep(.9,1.08,p.y)),uBuild.x,smoothstep(1.08,1.3,p.y)),1.,smoothstep(1.45,1.54,p.y));
+  float ax=abs(p.x),arm=smoothstep(.18,.27,ax)*step(1.32,p.y)*(m.z<.5&&m.w<.5||m.z>.5&&m.w<2.5&&m.w>1.5?1.:0.); vec3 q=vec3(p.x*k,p.y,(p.z+.01)*k-.01); q.z+=uBuild.w*exp(-pow((p.y-1.08)/.15,2.))*smoothstep(-.02,.11,p.z);
+  float leg=m.z>.5&&m.w>2.5&&m.w<3.5||m.z<.5&&p.y<.5?1.-smoothstep(.78,.95,p.y):0.; float c=sign(p.x)*.089,lk=mix(1.,uLimb.y,smoothstep(.05,.2,p.y)); q=mix(q,vec3(c+(p.x-c)*lk,p.y,p.z*lk),leg);
+  float a=mix(uLimb.x,1.,smoothstep(.6,.72,ax)); return mix(q,vec3(p.x,1.441+(p.y-1.441)*a,-.066+(p.z+.066)*a),arm); }`;
 interface Clip { dur: number; n: number; q: number }
 export class Animator {
   bones: THREE.Bone[] = []; idx: Record<string, number> = {}; clips!: Record<string, Clip>; Q!: Int16Array; T!: Float32Array; nj = 0; cur!: Float32Array; hips = new THREE.Vector3(); root = new THREE.Vector3(); rest!: Float32Array; private acc!: Float32Array; private hp = new THREE.Vector3(); private wt = 0;
@@ -83,10 +102,11 @@ export class Animator {
 }
 
 /** the wardrobe's own cloth: colour and weave from one vector, on top of the folds the cloth already has */
-const WEAVE = /* glsl */ `uniform float uCoat,uUnhood; uniform vec4 uTop,uLow,uShoe;
+const WEAVE = /* glsl */ `uniform float uCoat,uUnhood; uniform vec4 uBare; uniform vec4 uTop,uLow,uShoe;
 void weave(vec4 g,vec3 p,inout vec3 col){
   float f=clamp(.62+.42*cloF+.16*(fbm3(p*13.)-.5),.4,1.2); vec3 c=g.rgb; bool arm=abs(p.x)>.2&&p.y>1.; float along=arm?p.x:p.y, round_=arm?atan(p.y-1.385,p.z)*.055:atan(p.x,p.z)*.16;
-  if(g.w>4.5){ c*=.74+.5*vn3(p*vec3(260.,40.,260.)); c=mix(c,c*1.7+.02,.45*smoothstep(.12,.0,abs(abs(p.x)-.1))*smoothstep(.45,.75,p.y)*step(p.y,1.)); float d=abs(p.z+.004); c=mix(c,c*.45,(1.-smoothstep(.0015,.003,d))); }
+  if(g.w>5.5){ float s=smoothstep(.44,.47,abs(fract(along*11.)-.5)*1.9); c=mix(c,vec3(.76,.72,.63),s); }
+  else if(g.w>4.5){ c*=.74+.5*vn3(p*vec3(260.,40.,260.)); c=mix(c,c*1.7+.02,.45*smoothstep(.12,.0,abs(abs(p.x)-.1))*smoothstep(.45,.75,p.y)*step(p.y,1.)); float d=abs(p.z+.004); c=mix(c,c*.45,(1.-smoothstep(.0015,.003,d))); }
   else if(g.w>3.5){ vec2 q=abs(fract(vec2(round_,along)*(p.y<1.?22.:14.))-.5); float a=smoothstep(.2,.23,q.x),b=smoothstep(.2,.23,q.y); c*=mix(1.,.22,.5*(a+b)); c+=.05*(1.-smoothstep(.015,.03,abs(q.x-.1)))*step(1.,p.y); }
   else if(g.w>2.5){ float r=round_*62.; cloH+=.0028*abs(sin(r*1.6))+.0035*abs(sin(along*62.+2.2*sin(r*.8)))*smoothstep(.3,.9,cos(r*.4)); }
   else if(g.w>1.5){ float s=smoothstep(.42,.47,abs(fract(along*24.)-.5)*1.45); c=mix(c,vec3(.016,.03,.085),s*step(arm?0.:.9,arm?1.:p.y)*step(p.y,arm?9.:1.42)); }
@@ -95,7 +115,7 @@ void weave(vec4 g,vec3 p,inout vec3 col){
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4();
 /** the walker can fade away when a wall pushes the lens up to the back of the head */
 export const VEIL = { value: 0 };
-function veiled<T extends THREE.Material>(m: T): T {
+export function veiled<T extends THREE.Material>(m: T): T {
   const o = m.onBeforeCompile, k = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { o.call(m, s, r); s.uniforms.uVeil = VEIL; s.uniforms.uVeilF = G.uFrame; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uVeil,uVeilF;\nvoid main() {\n if(uVeil>.004&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+mod(uVeilF,64.)*.61803399)<uVeil) discard;'); }; m.customProgramCacheKey = () => k.call(m) + '-veil'; return m;
 }
 function unpack(g: THREE.BufferGeometry) {
@@ -118,6 +138,11 @@ export class Hero {
   readonly unhood={value:0};
   readonly coat={value:0};
   /** other clothes: colour and weave (0 = the lamplighter's own) */ readonly top={value:new THREE.Vector4()};readonly low={value:new THREE.Vector4()};readonly shoe={value:new THREE.Vector4()};
+  /** left out: 1 the head of the statue (a real one is there), 2 mask, 4 goggles, 8 cape, strap and pouches */ readonly without={value:new THREE.Vector4()};
+  private build={value:new THREE.Vector4(1,1,1,0)};private limb={value:new THREE.Vector3(1,1,1)};/** height, 1 is the usual one */ tall=1;/** which body, see BUILDS */ figure=0;/** how much wider than usual, by height */ girth:(y:number)=>number=()=>1;
+  /** another body: the shader stretches it, and the shoulders move */
+  shape(i:number,tall:number){const b=BUILDS[i]??BUILDS[0];this.figure=i;this.girth=(y)=>girth(b.k,y)+(b.k[3]?Math.exp(-(((y-1.08)/.15)**2))*b.k[3]*5:0);this.tall=TALL[tall]??1;this.build.value.fromArray(b.k);this.limb.value.fromArray(b.l);for(const s of ['L','R']){const j=this.an.idx['upper_arm.'+s];if(j!==undefined)this.an.bones[j].position.copy(this.arms[s]).multiplyScalar(b.l[2]);}}
+  private arms:Record<string,THREE.Vector3>={};
   /** a backpack takes the place of bedroll and lamp pole */ pack=false;
   /** the colour of the lantern's light, also of the rope */ tone = new THREE.Color(0xffbf85); dye(d: { cloth: number[]; tip: number[]; light: number }) { this.tone.set(d.light); this.lantern.color.set(d.light); this.scarf.dye(d.cloth, d.tip); }
   /** something said with the hands, see signs.ts */ gesture: { k: number; t: number } | null = null; /** a basketball in both hands: 0 at the chest .. 1 above the head, -1 none */ ball = -1; /** seconds left of the follow-through */ throwing = 0;
@@ -125,13 +150,14 @@ export class Hero {
   async load(base = '') {
     const { h, a, g: shape, sg, bare, all, shadeBare } = await body(base); this.bare = bare; this.all = all; this.shadeBare = shadeBare; const an = this.an; an.nj = h.meta.joints.length;
     h.meta.joints.forEach((j: any, i: number) => { const b = new THREE.Bone(); b.name = j.name; b.position.fromArray(j.t); b.quaternion.fromArray(j.r); an.bones.push(b); an.idx[j.name] = i; if (j.parent >= 0) an.bones[j.parent].add(b); });
-    an.clips = a.meta.clips; an.Q = a.arrays.q; an.T = a.arrays.t; an.cur = new Float32Array(an.nj * 4); (an as any).acc = new Float32Array(an.nj * 4); h.meta.joints.forEach((j: any, i: number) => an.cur.set(j.r, i * 4)); an.rest = an.cur.slice(); an.hips.copy(an.bones[1].position);
+    an.clips = a.meta.clips; an.Q = a.arrays.q; an.T = a.arrays.t; an.cur = new Float32Array(an.nj * 4); (an as any).acc = new Float32Array(an.nj * 4); h.meta.joints.forEach((j: any, i: number) => an.cur.set(j.r, i * 4)); an.rest = an.cur.slice(); for (const q of ['L', 'R']) this.arms[q] = an.bones[an.idx['upper_arm.' + q]].position.clone(); an.hips.copy(an.bones[1].position);
     const g = twin(shape);
-    const mat = veiled(organicMat('hero', { bump: 0.8, uniforms:{uCoat:this.coat,uUnhood:this.unhood,uTop:this.top,uLow:this.low,uShoe:this.shoe},pars:WEAVE,extraSurface:`
+    const mat = veiled(organicMat('hero', { bump: 0.8, uniforms:{uCoat:this.coat,uUnhood:this.unhood,uTop:this.top,uLow:this.low,uShoe:this.shoe,uBare:this.without,uBuild:this.build,uLimb:this.limb},pars:WEAVE,vertPars:SHAPE,vert:'transformed=shaped(transformed,aMat);',extraSurface:`
+      if(vMat.z<.5?(vMat.w>10.5&&(vMat.w<11.5?uBare.x:vMat.w<12.5?uBare.z:uBare.w)>.5):(uBare.y>.5&&vMat.w>4.5&&vMat.w<5.5))discard;
       if(uUnhood>.5&&vMat.z>.5&&abs(vMat.w-1.)<.1)discard;
       if(L==19&&vMat.z<.5) diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+.012,smoothstep(.5,1.,a.a)*.35);
       bool own=vMat.z>.5&&vMat.w>1.5&&vMat.w<2.5, open=uTop.w>.5&&(uCoat<-.5||(uCoat>4.5&&vRest.z>0.&&vRest.y>.8&&abs(vRest.x)<.012+.075*smoothstep(1.02,1.47,vRest.y)));
-      if(own&&abs(vRest.x)<.3&&vRest.y<(uCoat<-.5?.895:uCoat>4.5&&uCoat<6.5?.875:-1.)+.004*sin(vRest.x*70.))discard;
+      if(own&&abs(vRest.x)<.3&&vRest.y<(uCoat<-.5?.895:(uCoat>4.5&&uCoat<6.5)||abs(uCoat-8.)<.5?.875:-1.)+.004*sin(vRest.x*70.))discard;
       if(own&&open)weave(uTop,vRest,diffuseColor.rgb);
       else if(uLow.w>.5&&vMat.z>.5&&vMat.w>2.5&&vMat.w<3.5)weave(uLow,vRest,diffuseColor.rgb);
       else if(uShoe.w>.5&&vMat.z<.5&&L==19&&vRest.y<.62&&abs(vRest.x)<.4){
@@ -144,8 +170,8 @@ export class Hero {
         float thread=1.-smoothstep(.002,.006,abs(hem-.016));
         float folds=clamp(dot(diffuseColor.rgb,vec3(.22,.7,.08))/max(.004,dot(tint,vec3(.22,.7,.08))),.2,1.35);
         if(uCoat>.5){
-          vec3 dye=uCoat<1.5?vec3(.021,.235,.20):uCoat<2.5?vec3(.97,.46,.022):uCoat<3.5?vec3(.415,.036,.053):uCoat<4.5?vec3(.023,.042,.137):uCoat<5.5?vec3(.028,.03,.034):uCoat<6.5?vec3(.05,.105,.215):vec3(.42,.235,.095);
-          if(uCoat>4.5&&vMat.w<1.5)dye=uCoat<5.5?vec3(.028,.03,.034):uCoat<6.5?vec3(.3,.28,.25):vec3(.16,.1,.06);
+          vec3 dye=uCoat<1.5?vec3(.021,.235,.20):uCoat<2.5?vec3(.97,.46,.022):uCoat<3.5?vec3(.415,.036,.053):uCoat<4.5?vec3(.023,.042,.137):uCoat<5.5?vec3(.028,.03,.034):uCoat<6.5?vec3(.05,.105,.215):uCoat<7.5?vec3(.42,.235,.095):uCoat<8.5?vec3(.088,.098,.047):vec3(.175,.175,.18);
+          if(uCoat>4.5&&vMat.w<1.5)dye=uCoat<5.5?vec3(.028,.03,.034):uCoat<6.5?vec3(.3,.28,.25):uCoat<7.5?vec3(.16,.1,.06):uCoat<8.5?vec3(.2,.13,.07):vec3(.06,.06,.065);
           if(vMat.w>2.5)dye=uCoat<1.5?vec3(.105,.066,.04):vec3(.026,.034,.052);
           else if(uCoat<1.5){
             if(p.y>1.31)dye*=vec3(.4,.55,.57);
@@ -160,6 +186,8 @@ export class Hero {
           }else if(uCoat>4.5){
             if(uCoat<5.5&&vMat.w>1.5){float q=(abs(p.x)>.2?p.x:p.y)/.072;float bulge=sqrt(abs(sin(q*3.14159)));cloH=.011*bulge+vn3(p*40.)*.0012;dye*=.62+.5*bulge;folds=mix(folds,1.,.6);gRough=.42;}
             else if(uCoat<6.5&&vMat.w>1.5){float d=min(abs(abs(p.x)-.088),abs(p.y-1.3));dye=mix(dye*(.8+.5*vn3(p*60.)),vec3(.44,.25,.07),(1.-smoothstep(.0012,.003,abs(d-.004)))*.7*step(abs(p.x),.2)*step(p.y,1.31));}
+            else if(uCoat>7.5&&uCoat<8.5&&vMat.w>1.5)dye*=.8+.4*vn3(p*vec3(34.,34.,34.));
+            else if(uCoat>8.5&&vMat.w>1.5){float u=(abs(p.x)>.2?p.y+p.z:p.x+p.z)*34.;dye*=.72+.5*smoothstep(.2,.8,fract(p.y*170.*(abs(p.x)>.2?0.:1.)+(abs(p.x)>.2?p.x*170.:0.)+abs(fract(u)-.5)*3.));}
           }else{
             float trim=1.-smoothstep(.005,.01,abs(hem-.021));
             float crest=abs(abs(p.x)+abs(p.y-1.30)-.117);
@@ -219,7 +247,7 @@ export class Hero {
     if (this.vOn) { /* over a wall: low and sideways, one hand on the stone, the legs swing past on the right */ const k = Math.sin(Math.PI * sat(this.vl / 1.4)), th = -0.92 * k; this.body.rotation.z += th; this.body.rotation.x += 0.22 * k; this.body.position.x = Math.sin(th) * 0.95; this.body.position.y += 0.95 * (1 - Math.cos(th)) - 0.42 * k; this.body.updateWorldMatrix(true, false);
       this.rotM('thigh.L', X, -0.95 * k); this.rotM('thigh.R', X, -0.45 * k); this.rotM('shin.L', X, 1.05 * k); this.rotM('shin.R', X, 0.65 * k); for (const q of ['L', 'R']) this.rotM('thigh.' + q, Z, -0.22 * k); this.pointArm('L', this.body.worldToLocal(this.vH.clone()), sat(k * 1.7)); this.pointArm('R', new THREE.Vector3(-0.5, 1.25, 0.34), k * 0.75); }
     this.look = damp(this.look, clamp(-s.yawRate * 0.25, -0.5, 0.5), 5, dt); this.rotM('head', Y, -this.look); this.rotM('spine.003', Y, -this.look * 0.4);
-    if (this.seat) this.ride(this.seat, X); else if (this.body.scale.x !== 1) { this.body.scale.setScalar(1); } if (this.gesture) this.gesticulate(this.gesture, dt); if (this.ball >= 0 || this.throwing > 0) this.dribble(dt); if (this.pack) this.mesh.geometry.setDrawRange(0, this.bare); else if (!this.seat?.back && this.mesh.geometry.drawRange.count !== Infinity) this.mesh.geometry.setDrawRange(0, Infinity);
+    if (this.seat) this.ride(this.seat, X); else { /* hands on an edge have to reach it: there everybody has the same height */ const k = lerp(this.tall, 1, sat(((W.hang ?? 0) + (W.climb ?? 0)) * n)); if (this.body.scale.x !== k) this.body.scale.setScalar(k); } if (this.gesture) this.gesticulate(this.gesture, dt); if (this.ball >= 0 || this.throwing > 0) this.dribble(dt); if (this.pack) this.mesh.geometry.setDrawRange(0, this.bare); else if (!this.seat?.back && this.mesh.geometry.drawRange.count !== Infinity) this.mesh.geometry.setDrawRange(0, Infinity);
     this.shade.geometry.setDrawRange(0, this.mesh.geometry.drawRange.count === Infinity ? Infinity : this.shadeBare);
     this.root.updateMatrixWorld(true); this.mesh.skeleton.update();
     const l = this.lanternPos.clone(); const hm = _m.multiplyMatrices(an.bones[1].matrixWorld, this.mesh.skeleton.boneInverses[1]); l.applyMatrix4(hm); this.lantern.distance = this.seat ? 26 : 14; if (this.seat) l.set(0, 1.0, 1.7).applyMatrix4(this.root.matrixWorld); this.lantern.position.copy(l); this.lantern.intensity = (this.seat?.back ? 0 : 1) * (1.2 + G.uNight.value * (this.seat ? 24 : 9)) * (0.94 + 0.06 * Math.sin(this.idleT * 13) * Math.sin(this.idleT * 7.7));

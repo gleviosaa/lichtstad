@@ -1,16 +1,19 @@
 import * as THREE from 'three';
 import type { Game } from './game';
+import { touchMode } from '../core/touch-mode';
 import type { Agent } from './traffic';
 import type { Rig } from '../world/rig';
 import { CARS } from '../world/cars';
 import { Bike } from './bike';
 import { Hero, type Anim, type HeroState } from './hero';
 import { Clothes } from './outfit';
+import { Head } from './head';
+import { looks, type Looks } from './looks';
 import { seated, sitting } from './seat';
 import { titleText } from './work';
 
-/** hair, eyes, clothes */
-export interface Look { hair: number; dye: number; eyes: number; coat: number; scarf: number; wear: string[]; title: string }
+/** face and body, clothes */
+export interface Look extends Looks { coat: number; scarf: number; wear: string[]; title: string }
 export type Ride =
   | { k: 'car'; /** kind */ c: number; /** paint */ t: number; /** its small differences and plate */ r: number; /** place and rotation */ q: number[]; /** steering */ s: number; /** speed */ v: number; /** lamps, see LIGHTS */ l: number; /** their seat when somebody else drives: a taxi */ b?: number }
   | { k: 'bike'; s: string; c: number }
@@ -28,62 +31,12 @@ export const LIGHTS = { head: 3, brake: 4, reverse: 8, left: 16, right: 32 };
 /** seconds behind: enough to always have a place on either side. An uneven connection gets more of it, up to MOST. */
 const LATE = 0.12, MOST = 0.5, SEE = 180;
 
-const hairColors = [0x291e1a, 0x854031, 0xc69b53, 0x16141c, 0xaaa79d], eyeColors = [0x744323, 0x328c70, 0x488bca, 0x6a6279, 0xc18933];
-const heads = new WeakMap<Hero, THREE.Mesh>();
-/** one cloth for all hair and eyes: the colours lie in the shape, so a head is a single thing to draw */
-let headMat: THREE.MeshStandardMaterial | null = null;
-function headCloth() {
-  if (headMat) return headMat;
-  const m = (headMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 }));
-  m.name = 'head';
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*.13;'); };
-  m.customProgramCacheKey = () => 'head';
-  return m;
-}
-/** something to prepare the cloth with */
-export const headSample = () => new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(9), 3)), headCloth());
-const BALL = new THREE.SphereGeometry(1, 12, 9);
-/** hair and eyes; without hair the hood stays up */
-export function face(hero: Hero, p: { hair: number; dye: number; eyes: number }) {
-  const old = heads.get(hero);
-  if (old) { old.removeFromParent(); old.geometry.dispose(); heads.delete(hero); }
-  const sk = hero.mesh.skeleton, i = sk.bones.findIndex((b) => b.name === 'head');
-  if (i < 0) return;
-  hero.unhood.value = p.hair ? 1 : 0;
-  const P: number[] = [], N: number[] = [], C: number[] = [], I: number[] = [], M = new THREE.Matrix4(), R = new THREE.Matrix3(), v = new THREE.Vector3(), c3 = new THREE.Color(), bp = BALL.attributes.position, bn = BALL.attributes.normal, bi = BALL.index!;
-  const ball = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, tilt = 0) => {
-    M.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tilt), new THREE.Vector3(w, h, d));
-    R.getNormalMatrix(M); c3.set(color); const at = P.length / 3;
-    for (let k = 0; k < bp.count; k++) { v.fromBufferAttribute(bp, k).applyMatrix4(M); P.push(v.x, v.y, v.z); v.fromBufferAttribute(bn, k).applyMatrix3(R).normalize(); N.push(v.x, v.y, v.z); C.push(c3.r, c3.g, c3.b); }
-    for (let k = 0; k < bi.count; k++) I.push(at + bi.getX(k));
-  };
-  if (p.hair) {
-    const c = hairColors[p.dye];
-    ball(0, 1.763, -0.006, 0.096, 0.073, 0.109, c);
-    ball(0, 1.709, -0.043, 0.093, 0.1, 0.079, c);
-    for (let j = 0; j < 20; j++) {
-      const a = (j * 2 * Math.PI) / 20, s = Math.sin(a), z = Math.cos(a);
-      const h = z > 0.65 ? 0.024 : p.hair === 1 ? 0.047 : p.hair === 2 ? 0.067 : 0.138;
-      ball(0.079 * s, 1.78 - h * 0.59, 0.086 * z, 0.026, h, 0.027, c, 0.22 * s);
-    }
-    if (p.hair === 2) for (let j = 0; j < 22; j++) ball(0.086 * Math.cos(j * 2.4), 1.782 + 0.027 * Math.sin(j * 1.6), 0.084 * Math.sin(j * 2.4), 0.039, 0.042, 0.04, c);
-    if (p.hair === 3) ball(0, 1.756, -0.135, 0.069, 0.076, 0.073, c);
-  }
-  for (const s of [-1, 1]) {
-    ball(s * 0.036, 1.71, 0.12, 0.021, 0.017, 0.005, 0xf4ead8);
-    ball(s * 0.036, 1.71, 0.125, 0.012, 0.013, 0.004, eyeColors[p.eyes]);
-    ball(s * 0.036, 1.71, 0.129, 0.006, 0.007, 0.002, 0x171727);
-    ball(s * 0.036 + 0.003, 1.715, 0.131, 0.0025, 0.0025, 0.001, 0xffffff);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
-  const head = new THREE.Mesh(g, headCloth());
-  heads.set(hero, head);
-  sk.bones[i].add(head);
-  head.applyMatrix4(sk.boneInverses[i]);
-}
-const SCARF = [[[206, 84, 44], [255, 190, 90]], [[68, 146, 193], [199, 241, 255]], [[145, 38, 32], [245, 148, 74]]];
-export const dyeScarf = (h: Hero, i: number) => { const d = SCARF[i]; if (d) h.scarf.dye(d[0], d[1]); };
+/** cloth, tip; name */
+export const SCARFS: { d: [number[], number[]]; n: [string, string]; c: number }[] = [
+  { d: [[206, 84, 44], [255, 190, 90]], n: ['Kehribar', 'Amber'], c: 0xce542c }, { d: [[68, 146, 193], [199, 241, 255]], n: ['Buz', 'Ice'], c: 0x4492c1 }, { d: [[145, 38, 32], [245, 148, 74]], n: ['Kiremit', 'Brick red'], c: 0x912620 },
+  { d: [[62, 92, 58], [176, 190, 120]], n: ['Yosun', 'Moss'], c: 0x3e5c3a }, { d: [[52, 54, 60], [150, 150, 152]], n: ['Antrasit', 'Charcoal'], c: 0x34363c }, { d: [[196, 178, 140], [120, 84, 52]], n: ['Yulaf', 'Oat'], c: 0xc4b28c },
+];
+export const dyeScarf = (h: Hero, i: number) => { const d = SCARFS[i]?.d; if (d) h.scarf.dye(d[0], d[1]); };
 
 const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -96,11 +49,12 @@ export class Friend {
   hero = new Hero(); /** its body is there */ private loaded = false; /** and can be drawn at once */ ready = false; label = document.createElement('span'); private words = document.createElement('i'); private title = document.createElement('span'); private until = 0;
   /** where they are drawn */ pos = new THREE.Vector3(); yaw = 0; speed = 0; /** on the screen and in the same room */ near = false;
   /** the car they drive, or left standing */ car: { rig: Rig; a: Agent } | null = null;
-  private news: Sample[] = []; /** their clock to ours, by the quickest message */ private clock = NaN; /** how much later the others come, s */ private slip = 0; private behind = LATE; private bike: Bike | null = null; private clothes: Clothes; private hat = false; private dressed = ''; private vel = new THREE.Vector3(); private yawRate = 0; private roll = 0; private gone = false; private bench = new THREE.Vector3();
+  private news: Sample[] = []; /** their clock to ours, by the quickest message */ private clock = NaN; /** how much later the others come, s */ private slip = 0; private behind = LATE; private bike: Bike | null = null; private clothes: Clothes; private head: Head; private hat = false; private dressed = ''; private vel = new THREE.Vector3(); private yawRate = 0; private roll = 0; private gone = false; private bench = new THREE.Vector3();
 
   constructor(private g: Game, c: Card) {
     this.id = c.id; this.name = c.name; this.look = c.look; this.at = c.at;
     this.clothes = new Clothes(this.hero, (on) => { this.hat = on; this.dressed = ''; });
+    this.head = new Head(this.hero, g.heads(touchMode));
     this.label.className = 'friend';
     this.title.textContent = c.name;
     this.label.append(this.words, this.title);
@@ -130,11 +84,13 @@ export class Friend {
     if (this.title.textContent !== s) this.title.textContent = s;
     if (!this.loaded) return;
     this.hero.coat.value = l.coat;
+    const w = looks(l);
+    this.hero.shape(w.build, w.tall);
     this.clothes.wear(l.wear);
-    const k = [l.hair, l.dye, l.eyes, l.scarf, this.hat].join();
+    const k = [...Object.values(w), l.scarf, this.hat].join();
     if (k === this.dressed) return;
     this.dressed = k;
-    face(this.hero, { ...l, hair: l.hair || (this.hat ? 1 : 0) });
+    void this.head.wear(w, this.hat).catch(() => {});
     dyeScarf(this.hero, l.scarf);
   }
 
@@ -238,6 +194,7 @@ export class Friend {
       if (v?.k === 'sit') h.seat = sitting(v.h, 1, 0);
     }
     h.root.rotation.y = yaw;
+    this.head.update(s.dt);
     this.cycle(s.dt, v?.k === 'bike' ? v : null);
     const glide = anim === 'glide';
     h.update({ ...s, anim, speed: h.seat ? 0 : this.speed, vel: this.vel, vy: this.vel.y, grounded: anim === 'ground' || anim === 'land', yawRate: glide || anim === 'ground' ? this.yawRate : 0, bank: glide ? -this.yawRate * 0.42 : 0, pitch: glide ? Math.max(0, Math.min(1, -this.vel.y / 14)) : 0, side: 0, slope: 0, aim: null, hand: undefined, vault: -1 });
@@ -262,6 +219,7 @@ export class Friend {
   remove() {
     this.gone = true;
     this.shed();
+    this.head.dispose();
     this.label.remove();
     this.g.pipe.shadows.remove(this.hero.root);
     if (this.hero.scarf) { this.g.pipe.shadows.remove(this.hero.scarf.mesh); this.hero.scarf.mesh.removeFromParent(); }

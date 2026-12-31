@@ -15,12 +15,13 @@ import type { Friend } from '../game/friend';
 import { MAX_CARS, modelOf, MODELS, PAINTS, plateText, REPAINT, REPLATE } from '../game/garage';
 
 /** what the phone hands over to the rest of the interface */
-export interface Actions { map(): void; jobs(): void; taxi(p: Place): void; home(id: string): void; /** choose where the taxi goes on the map */ aim(): void; camera(): void; settings(): void; /** nickname and room code */ room(): void }
+export interface Actions { map(): void; jobs(): void; taxi(p: Place): void; home(id: string): void; /** choose where the taxi goes on the map */ aim(): void; camera(): void; settings(): void; /** nickname and room code */ room(): void; /** the character page */ character(): void }
 type App = 'home' | 'taxi' | 'cars' | 'album' | 'music' | 'notes' | 'friends' | 'games' | 'puzzles' | 'today';
 const ICON: Record<string, [string, string]> = {
   games: ['#8a5a3c', '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.500 9.200h17M3.500 14.800h17M9.200 3.500v17M14.800 3.500v17"/><circle cx="6.400" cy="17.600" r="1"/><circle cx="17.600" cy="6.400" r="1"/>'],
   today: ['#b5562f', '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.500 9.500h17M8 3v4M16 3v4M8 15l2.600 2.600L16.500 12"/>'],
   puzzles: ['#2f7f78', '<path d="M4 9h4a2.200 2.200 0 1 1 4 0h4v4a2.200 2.200 0 1 1 0 4v4H4z"/>'],
+  character: ['#6b4a86', '<circle cx="12" cy="7" r="3.6"/><path d="M5 20.500c0-4.600 2.800-7.500 7-7.500s7 2.900 7 7.500zM9.500 13.500l2.500 3 2.500-3"/>'],
   friends: ['#4a6fa5', '<circle cx="8.5" cy="8" r="3.2"/><path d="M2.5 19c0-3.500 2.600-5.500 6-5.500s6 2 6 5.500"/><circle cx="16.500" cy="9" r="2.600"/><path d="M16.500 13.500c2.900 0 5 1.700 5 4.500"/>'],
   map: ['#3d7a5c', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>'],
   jobs: ['#8a5a2b', '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3M3 13h18"/>'],
@@ -58,7 +59,7 @@ export class Phone extends Sheet {
   private home() {
     const T = this.g.life, ap = el('div', 'ap'), A = (id: string, n: string, f: () => void) => { const b = btn('', f, ''), s = el('span'); s.style.background = ICON[id][0]; s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id][1]}</svg>`; b.append(s, el('em', '', n)); (b.lastChild as HTMLElement).style.fontStyle = 'normal'; ap.append(b); };
     A('today', tx('Bugün', 'Today') + (this.g.days.left ? ` ${3 - this.g.days.left}/3` : ' ✓'), () => this.go('today')); A('map', tx('Harita', 'Map'), () => this.out(this.act.map)); A('jobs', tx('İşler', 'Jobs'), () => this.out(this.act.jobs)); A('taxi', tx('Taksi', 'Taxi'), () => this.go('taxi')); A('cars', tx('Araçlarım', 'Vehicles'), () => this.go('cars'));
-    A('camera', tx('Kamera', 'Camera'), () => this.out(this.act.camera)); A('album', tx('Galeri', 'Gallery'), () => this.go('album')); A('music', tx('Müzik', 'Music'), () => this.go('music')); A('notes', tx('Notlar', 'Notes'), () => this.go('notes')); A('friends', tx('Arkadaşlar', 'Friends'), () => this.go('friends')); A('games', tx('Oyunlar', 'Games'), () => this.go('games')); A('puzzles', tx('Bulmacalar', 'Puzzles'), () => this.go('puzzles')); A('settings', tx('Ayarlar', 'Settings'), () => this.out(this.act.settings));
+    A('camera', tx('Kamera', 'Camera'), () => this.out(this.act.camera)); A('album', tx('Galeri', 'Gallery'), () => this.go('album')); A('music', tx('Müzik', 'Music'), () => this.go('music')); A('notes', tx('Notlar', 'Notes'), () => this.go('notes')); A('character', tx('Karakterim', 'Character'), () => this.out(this.act.character)); A('friends', tx('Arkadaşlar', 'Friends'), () => this.go('friends')); A('games', tx('Oyunlar', 'Games'), () => this.go('games')); A('puzzles', tx('Bulmacalar', 'Puzzles'), () => this.go('puzzles')); A('settings', tx('Ayarlar', 'Settings'), () => this.out(this.act.settings));
     this.body.append(el('div', 'ck', this.clock()), el('div', 'dt', L(KIND_NAMES[this.g.atmo.weather.kind]) + ' · Eindhoven'), ap);
     if (!T.off) { const gg = el('div', 'gg'); for (const [n, v, d] of [[tx('Tokluk', 'Food'), T.food, tx('süzülürken daha uzun havada kalırsın', 'you glide for longer')], [tx('Enerji', 'Energy'), T.rest, tx('daha hızlı koşarsın', 'you run faster')], [tx('Keyif', 'Mood'), T.joy, tx('biraz daha çok bahşiş', 'slightly better tips')]] as const) { const b = el('div'), i = el('i'); i.style.width = Math.round(v * 100) + '%'; b.append(i); b.title = d; b.setAttribute('role', 'meter'); b.setAttribute('aria-valuenow', String(Math.round(v * 100))); b.setAttribute('aria-label', n); gg.append(el('span', '', n), b); } this.body.append(gg, el('p', '', this.boon())); }
   }

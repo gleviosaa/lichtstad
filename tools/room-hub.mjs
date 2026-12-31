@@ -14,11 +14,17 @@ const word = (v, r = WORD) => typeof v === 'string' && r.test(v);
 const list = (v, n) => Array.isArray(v) && v.length === n;
 
 /** what somebody looks like */
+const BODY = { face: 40, cut: 40, dye: 20, eyes: 20, tone: 20, build: 10, tall: 5, gear: 255 };
 function look(m) {
-  if (!int(m.hair, 0, 3) || !int(m.dye, 0, 4) || !int(m.eyes, 0, 4) || !int(m.coat, -1, 20) || !int(m.scarf, 0, 2)) return null;
+  if (!int(m.coat, -1, 40) || !int(m.scarf, 0, 20)) return null;
   if (!list(m.wear, 5) || !m.wear.every((q) => word(q)) || !word(m.title, TITLE)) return null;
-  const { hair, dye, eyes, coat, scarf, wear, title } = m;
-  return { hair, dye, eyes, coat, scarf, wear, title };
+  const { coat, scarf, wear, title } = m, body = {};
+  // a page from before the character page sends hair, dye and eyes only
+  if (m.face === undefined) {
+    if (!int(m.hair, 0, 3) || !int(m.dye, 0, 4) || !int(m.eyes, 0, 4)) return null;
+    Object.assign(body, { hair: m.hair, dye: m.dye, eyes: m.eyes });
+  } else for (const k in BODY) { if (!int(m[k], 0, BODY[k])) return null; body[k] = m[k]; }
+  return { ...body, coat, scarf, wear, title };
 }
 
 /** where somebody is and what they do: p = x y z, direction, speed; a = movement; i = the room they are in; v = what they ride */

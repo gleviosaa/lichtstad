@@ -1,15 +1,15 @@
 import { touchMode } from '../core/touch-mode';
 import {Wire,type Msg} from '../core/wire';
-import {clothes} from './wardrobe';
 import type {Hero,HeroState} from './hero';
 import type {Game} from './game';
 import {tx} from '../ui/text';
 import {Share} from './share';
 import {gesture} from './signs';
-import {ANIMS,dyeScarf,face,Friend,headSample,LIGHTS,type Look,type Place,type Ride} from './friend';
+import {ANIMS,dyeScarf,Friend,LIGHTS,SCARFS,type Look,type Place,type Ride} from './friend';
 
-interface Mine {name:string;hair:number;dye:number;eyes:number}
-const defaults:Mine={name:'',hair:0,dye:0,eyes:0};
+import {Head} from './head';
+import {looks,PLAIN,type Looks} from './looks';
+
 const CSS='.friend{position:fixed;pointer-events:none;color:white;background:#101921da;border:1px solid #fff4;border-radius:20px;padding:4px 11px;font:600 14px system-ui;transform:translate(-50%,-100%);display:none;white-space:pre;text-align:center}.friend i{display:block;font-style:normal;font-weight:500;max-width:240px;white-space:pre-wrap;overflow-wrap:anywhere;color:#14181d;background:#fff4dc;border-radius:12px;padding:4px 10px;margin:-1px -7px 4px}.friend i:empty{display:none}.friend.talk{border-radius:16px}.room-badge{position:fixed;left:50%;top:10px;transform:translateX(-50%);pointer-events:none;z-index:4;font:600 13px system-ui;color:white;border-radius:20px;background:#13222dda;padding:6px 12px;display:none;max-width:92vw;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
 const r3=(v:number)=>Math.round(v*1000)/1000;
 
@@ -19,12 +19,13 @@ export class Friends {
   /** the player's own id in the room */ me='';
   /** names of those the player does not want to hear from, while the game is open */ readonly muted=new Set<string>();
   on:{say?:(f:Friend,s:string)=>void;/** something about the room, for the chat */info?:(s:string)=>void}={};
-  private hat=false;private look={...defaults};private room='';private wire=new Wire();/** buses and trains with friends in them */ readonly share:Share;private shared=false;private next=0;private last='';private sent=0;private dressed='';
+  private hat=false;/** the player's nickname */ name='';/** face and body, see looks.ts */ looks:Looks={...PLAIN};private head:Head|null=null;private room='';private wire=new Wire();/** buses and trains with friends in them */ readonly share:Share;private shared=false;private next=0;private last='';private sent=0;private dressed='';
   private status=document.createElement('small');private scarfIndex=0;private errorUntil=0;private badge=document.createElement('span');
   constructor(private g:Game){this.share=new Share(g);
     const css=document.createElement('style');css.textContent=CSS;document.head.append(css);
     this.badge.className='room-badge';document.body.append(this.badge);
-    try{const a=JSON.parse(localStorage.getItem('lichtstad.look')||'null');if(a){this.look={...defaults,...a};this.dress();}}catch{}
+    try{const a=JSON.parse(localStorage.getItem('lichtstad.look')||'null');if(a){this.name=typeof a.name==='string'?a.name:'';this.looks=looks(a);}}catch{}
+    this.dress();
     addEventListener('pagehide',()=>this.leave());
     this.wire.on={msg:m=>this.hear(m),state:(s,why)=>{
       if(s==='lost'){this.clear();this.status.textContent=tx('Bağlantı koptu, oyun tek başına sürüyor. Tekrar deneniyor…','Connection lost, playing on alone. Trying again…');}
@@ -33,7 +34,7 @@ export class Friends {
     this.status.textContent=tx('Tek oyuncu','Solo');
   }
   get online(){return this.wire.state==='on';}
-  get name(){return this.look.name;}
+  /** which scarf: SCARFS */ get shawl(){return this.scarfIndex;}
   get code(){return this.room;}
   get list(){return [...this.peers.values()];}
   send(m:Msg){return this.wire.send(m);}
@@ -43,11 +44,14 @@ export class Friends {
   /** a hat needs hair under it instead of the hood */
   hatted(on:boolean){this.hat=on;this.dress();}
   private dress(){
-    const go=()=>face(this.g.hero,{...this.look,hair:this.look.hair||(this.hat?1:0)});
-    // while the game runs the cloth is prepared first, so that the picture does not stand still
-    if(this.g.ready)void this.g.warm(headSample()).then(go);else go();
+    const h=this.g.hero;if(!h.mesh)return;h.shape(this.looks.build,this.looks.tall);
+    void (this.head??=new Head(h,this.g.heads())).wear(this.looks,this.hat).catch(()=>{});
   }
-  private mine():Look{const {hair,dye,eyes}=this.look,g=this.g;return{hair,dye,eyes,coat:g.night.wardrobe.wearing,scarf:this.scarfIndex,wear:g.outfit.ids,title:g.work.title??''};}
+  /** another face or body; resolves when it can be seen */
+  change(l:Partial<Looks>){this.looks=looks({...this.looks,...l});this.dress();}
+  /** nickname, face and body stay in this browser */
+  keep(){try{localStorage.setItem('lichtstad.look',JSON.stringify({name:this.name,...this.looks}));}catch{}}
+  private mine():Look{const g=this.g;return{...this.looks,coat:g.night.wardrobe.wearing,scarf:this.scarfIndex,wear:g.outfit.ids,title:g.work.title??''};}
   /** the room the player is in; a home belongs to somebody */
   get inside(){const r=this.g.rooms.cur?.id??'';return r.startsWith('home-')?r+'@'+(this.g.homes.visit?.of??this.me):r;}
   /** the car somebody drives */
@@ -68,7 +72,7 @@ export class Friends {
   }
   private join(code:string){
     this.room=code;this.last=this.dressed='';this.status.textContent=tx('Bağlanıyor…','Connecting…');
-    this.wire.open(()=>({room:this.room,name:this.look.name,look:this.mine(),...this.place()}));
+    this.wire.open(()=>({room:this.room,name:this.name,look:this.mine(),...this.place()}));
   }
   private clear(){this.peers.forEach(f=>f.remove());this.peers.clear();}
   leave(){this.wire.close();this.room='';this.me='';this.clear();this.status.textContent=tx('Tek oyuncu','Solo');}
@@ -94,7 +98,7 @@ export class Friends {
     else if(m.t==='shot'){if(f&&!this.quiet(f))this.g.hoops.hear(f,m.n);}
     else if(m.t==='slow')this.on.info?.(tx('Biraz yavaş: bu mesaj gönderilmedi.','Slow down a little: this message was not sent.'));
   }
-  private roster(){this.status.textContent=this.room+'  ·  '+[this.look.name,...this.list.map(p=>p.name)].join(' + ');}
+  private roster(){this.status.textContent=this.room+'  ·  '+[this.name,...this.list.map(p=>p.name)].join(' + ');}
   /** tells the room where the player is, about fifteen times a second and only when something changed */
   private report(){
     const t=performance.now();if(!this.online||t<this.next)return;this.next=t+66;
@@ -107,7 +111,7 @@ export class Friends {
   update(s:HeroState){
     const on=(this.room||performance.now()<this.errorUntil)&&this.g.input.enabled?'block':'none';if(this.badge.style.display!==on)this.badge.style.display=on;
     if(this.badge.textContent!==this.status.textContent)this.badge.textContent=this.status.textContent;
-    if(!this.room)return;
+    this.head?.update(s.dt);if(!this.room)return;
     this.report();
     for(const f of this.peers.values())f.update(s,!this.g.fly);
   }
@@ -120,33 +124,15 @@ export class Friends {
       el.style.cssText='background:#253442;color:white;border:1px solid #fff4;border-radius:9px;padding:11px;width:144px;user-select:text';
       form.append(el);return el;
     };
-    const name=field(tx('Takma ad','Nickname'),this.look.name),room=field(tx('Oda kodu','Room code'),this.room);
+    const name=field(tx('Takma ad','Nickname'),this.name),room=field(tx('Oda kodu','Room code'),this.room);
     name.maxLength=20;room.maxLength=32;
-    const pick=(label:string,values:string[],v:number)=>{
-      const l=document.createElement('label'),el=document.createElement('select');l.textContent=label+' ';
-      values.forEach((s,i)=>el.add(new Option(s,String(i))));
-      el.value=String(v);el.style.cssText='padding:8px;color:white;background:#293946;border-radius:8px';l.append(el);form.append(l);return el;
-    };
-    const hair=pick(tx('Saç','Hair'),tx('Kapüşon,Kısa,Kıvırcık,Topuz','Hood,Short,Curls,Bun').split(','),this.look.hair);
-    const dye=pick(tx('Renk','Colour'),tx('Kahve,Bakır,Sarı,Siyah,Gümüş','Brown,Copper,Blond,Black,Silver').split(','),this.look.dye);
-    const eyes=pick(tx('Göz','Eyes'),tx('Kahve,Yeşil,Mavi,Gri,Bal','Brown,Green,Blue,Grey,Hazel').split(','),this.look.eyes);
-    const scarf=pick(tx('Atkı','Scarf'),tx('Kehribar,Buz,Kiremit','Amber,Ice,Rust').split(','),Number(localStorage.getItem('lichtstad.scarf')||0));
-    const owned=clothes().map((a,i)=>({...a,i})).filter(a=>this.g.night.wardrobe.owned(a.i));
-    const coat=pick(tx('Mont','Coat'),owned.map(a=>a.name),Math.max(0,owned.findIndex(a=>a.i===this.g.night.wardrobe.wearing)));
     const action=(s:string,run:()=>void)=>{const b=document.createElement('button');b.className='sec';b.textContent=s;b.onclick=run;form.append(b);};
     action(tx('Kaydet ve oyna','Save and play'),()=>{
       const code=room.value.trim().toLowerCase(),nick=name.value.trim();
       if(code&&(!/^[a-z0-9-]{4,32}$/.test(code)||!/^([\p{L}\p{N}_ -]){1,20}$/u.test(nick))){this.status.textContent=tx('Takma ad ve en az 4 harf/rakamdan oluşan oda kodu gir.','Enter a nickname and a room code of 4–32 letters or digits.');return;}
-      const n=this.g.night;
-      if(owned[+coat.value]){
-        clothes().forEach((_,i)=>n.flags.delete('wear:'+i));n.flags.delete('wear:none');
-        n.flags.add('wear:'+owned[+coat.value].i);n.wardrobe.restore();this.g.story.on.change?.();
-      }
       this.errorUntil=0;
-      const same=!!code&&this.online&&code===this.room&&nick===this.look.name;
-      this.look={name:nick,hair:+hair.value,dye:+dye.value,eyes:+eyes.value};
-      localStorage.setItem('lichtstad.look',JSON.stringify(this.look));this.dress();
-      localStorage.setItem('lichtstad.scarf',scarf.value);this.scarf(this.g.hero,+scarf.value);
+      const same=!!code&&this.online&&code===this.room&&nick===this.name;
+      this.name=nick;this.keep();
       if(!same){this.leave();if(code)this.join(code);}
       start?.();
     });
@@ -155,5 +141,7 @@ export class Friends {
     const tip=document.createElement('p');tip.textContent=touchMode?tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. … → Meydana git ile buluşun. Tek başına oynamak için odayı boş bırak.', 'Use different nicknames and the same room code on this server. Tap … and choose Meet at square. Leave the room blank to play solo.'):tx('Aynı sunucu ve oda kodunu, farklı takma adları kullanın. L ile açılan listeden 18 Septemberplein’i seçip buluşun. Tek başına oynamak için odayı boş bırak.','Use different nicknames and the same server and room code. Press L and pick 18 Septemberplein to meet. Leave the room blank for solo play.');
     box.append(tip,this.status);return box;
   }
-  scarf(h:Hero,i:number){if(h===this.g.hero&&i>=0&&i<3)this.scarfIndex=i;dyeScarf(h,i);}
+  /** another scarf, remembered */
+  shawl_(i:number){try{localStorage.setItem('lichtstad.scarf',String(i));}catch{}this.scarf(this.g.hero,i);}
+  scarf(h:Hero,i:number){if(h===this.g.hero&&i>=0&&i<SCARFS.length)this.scarfIndex=i;dyeScarf(h,i);}
 }

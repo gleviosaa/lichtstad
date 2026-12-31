@@ -9,7 +9,7 @@ if (!globalThis.WebSocket) {
 }
 const base = process.argv[2] || 'http://localhost:5273', url = base + '/lichtstad-presence';
 const room = 'test-' + Date.now();
-const look = { hair: 1, dye: 2, eyes: 1, coat: 2, scarf: 2, wear: ['top-cable', '', '', 'hat-cap', ''], title: '' };
+const look = { face: 3, cut: 8, dye: 2, eyes: 1, tone: 4, build: 3, tall: 2, gear: 8, coat: 2, scarf: 2, wear: ['top-cable', '', '', 'hat-cap', ''], title: '' };
 const at = { p: [309, 1, 28, 1, 2], a: 0, i: '', v: null };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const post = (body, headers = {}) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body });
@@ -50,6 +50,8 @@ const b = await Page.join('Ada');
 assert.equal(b.first.others[0].name, 'Ece');
 assert.equal(b.first.others[0].key, undefined);
 assert.equal(b.first.others[0].look.wear[0], 'top-cable');
+assert.equal(b.first.others[0].look.face, 3);
+assert.equal(b.first.others[0].look.build, 3);
 assert.equal((await a.next((m) => m.t === 'in')).p.name, 'Ada');
 a.send({ t: 'at', ...at, p: [291, 1, 28, 1, 2] });
 assert.equal((await b.next((m) => m.t === 'at')).l[0][1].p[0], 291);
@@ -68,9 +70,12 @@ for (const v of [{ ...bus, l: 1.5 }, { ...rail, w: [0] }, { ...rail, m: [9] }]) 
 await b.silent((m) => m.t === 'at');
 a.send({ t: 'look', look: { ...look, coat: 7, title: 'barista:2' } });
 assert.equal((await b.next((m) => m.t === 'look')).look.title, 'barista:2');
+// a page from before the character page
+a.send({ t: 'look', look: { hair: 2, dye: 1, eyes: 0, coat: 0, scarf: 1, wear: ['', '', '', '', ''], title: '' } });
+assert.equal((await b.next((m) => m.t === 'look')).look.hair, 2);
 
 // everything that is not as it should be stays at the server
-for (const m of [{ t: 'at', ...at, p: ['oops', 1, 2, 3, 4] }, { t: 'at', ...at, i: '<b>' }, { t: 'at', ...at, v: { ...car, c: 1e9 } }, { t: 'look', look: { ...look, scarf: 3 } }, { t: 'look', look: { ...look, title: '<b>king' } }, { t: 'look', look: { ...look, wear: ['<img>', '', '', '', ''] } }, { t: 'say', s: 'x'.repeat(161) }, { t: 'say', s: 5 }, { t: 'to', id: b.id, m: { k: 'move', n: 0, s: [1, 400], p: 0 } }, { t: 'nonsense' }, '{', '[]'.repeat(900)]) a.send(m);
+for (const m of [{ t: 'at', ...at, p: ['oops', 1, 2, 3, 4] }, { t: 'at', ...at, i: '<b>' }, { t: 'at', ...at, v: { ...car, c: 1e9 } }, { t: 'look', look: { ...look, scarf: 99 } }, { t: 'look', look: { ...look, face: 'joris' } }, { t: 'look', look: { ...look, gear: -1 } }, { t: 'look', look: { ...look, title: '<b>king' } }, { t: 'look', look: { ...look, wear: ['<img>', '', '', '', ''] } }, { t: 'say', s: 'x'.repeat(161) }, { t: 'say', s: 5 }, { t: 'to', id: b.id, m: { k: 'move', n: 0, s: [1, 400], p: 0 } }, { t: 'nonsense' }, '{', '[]'.repeat(900)]) a.send(m);
 await b.silent(() => true);
 
 // chat, gestures, mail between two players

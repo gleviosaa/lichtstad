@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import { pieceOf } from './furniture';
+import { STARTERS } from './outfit';
 
 export type HomeId = 'strijp' | 'bergen' | 'licht';
 /** one thing in a home: a piece of furniture, `item:<id>` for a find, `photo:<id>` for a picture; in the room's own frame */
@@ -15,7 +16,7 @@ const num = (v: unknown, d: number, lo = -1e6, hi = 1e6) => (Number.isFinite(v) 
 /** Everything the player owns or feels outside of the story: homes, boxes, vehicles, clothes, condition, notes. */
 export class Life {
   homes: Partial<Record<HomeId, Placed[]>> = {}; boxes: string[] = []; cars: OwnCar[] = []; bikes: string[] = ['oma']; bike = { style: 'oma', paint: 0x16181a };
-  wear: Partial<Record<Slot, string>> = {}; owned = new Set<string>(); notes: string[] = [];
+  wear: Partial<Record<Slot, string>> = {}; owned = new Set<string>(STARTERS); notes: string[] = [];
   /** 0..1; they only ever help */ food = 0.55; rest = 0.6; joy = 0.5; off = false;
   on: { store?: () => void } = {};
   constructor(private g: Game) {}
@@ -25,7 +26,7 @@ export class Life {
     this.boxes = list(s?.boxes).filter((b) => pieceOf(b)).slice(0, 200);
     this.cars = list(s?.cars).filter((c) => Number.isInteger(c?.kind) && c.kind >= 0 && c.kind < 13 && c.kind !== 7 && c.kind !== 8).slice(0, 6).map((c) => ({ kind: c.kind, tint: num(c.tint, 0x8f9396, 0, 0xffffff), plate: String(c.plate ?? '').slice(0, 9), at: Array.isArray(c.at) && c.at.length === 4 && c.at.every(Number.isFinite) ? c.at : undefined }));
     this.bikes = [...new Set(['oma', ...list(s?.bikes).filter((b) => typeof b === 'string')])]; if (s?.bike && this.bikes.includes(s.bike.style)) this.bike = { style: s.bike.style, paint: num(s.bike.paint, 0x16181a, 0, 0xffffff) };
-    this.owned = new Set(list(s?.owned).filter((b) => typeof b === 'string')); this.wear = {}; for (const k of ['top', 'bottom', 'shoes', 'hat', 'bag'] as const) { const w = s?.wear?.[k]; if (typeof w === 'string' && this.owned.has(w)) this.wear[k] = w; }
+    this.owned = new Set([...STARTERS, ...list(s?.owned).filter((b) => typeof b === 'string')]); this.wear = {}; for (const k of ['top', 'bottom', 'shoes', 'hat', 'bag'] as const) { const w = s?.wear?.[k]; if (typeof w === 'string' && this.owned.has(w)) this.wear[k] = w; }
     this.food = num(s?.needs?.food, 0.55, 0, 1); this.rest = num(s?.needs?.rest, 0.6, 0, 1); this.joy = num(s?.needs?.joy, 0.5, 0, 1); this.off = !!s?.needs?.off;
     this.notes = list(s?.notes).filter((n) => typeof n === 'string').slice(0, 60).map((n) => n.slice(0, 1200));
   }
