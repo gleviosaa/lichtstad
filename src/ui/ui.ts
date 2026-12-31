@@ -287,7 +287,7 @@ export class UI {
         ['[ ]', 'Saati değiştir', 'Change the time of day'],
       ]],
     ];
-    const box = h('div', 'in'), row = h('div', 'row'); row.append(h('button', 'big', t('resume'), () => this.resume()), h('button', 'sec', tx('Menü', 'Menu'), () => this.menu())); box.append(h('h2', 'serif', tx('Hareketler ve tuşlar', 'Moves and keys')), row, h('div', 'mv', S.map(([n, L]) => `<section><h2 class="serif">${n}</h2>${L.map(([k, a, b]) => `<div><b>${k === '1 – 0' ? '<kbd>1 – 0</kbd>' : K(k)}</b><span>${tx(a, b)}</span></div>`).join('')}</section>`).join(''))); this.scr.replaceChildren(box); this.scr.scrollTop = 0;
+    const box = h('div', 'in'), row = h('div', 'row'); row.append(h('button', 'big', t('resume'), () => this.resume()), h('button', 'sec', tx('Menü', 'Menu'), () => this.menu())); box.append(h('h2', 'serif', tx('Hareketler ve tuşlar', 'Moves and keys')), row, h('div', 'mv', S.map(([n, L]) => `<section><h2 class="serif">${n}</h2>${L.map(([k, a, b]) => `<div><b>${K(k)}</b><span>${tx(a, b)}</span></div>`).join('')}</section>`).join(''))); this.scr.replaceChildren(box); this.scr.scrollTop = 0;
   }
   private resume() { this.mode = 'play'; this.hud.classList.toggle('off', this.hidden); this.scr.classList.add('off'); this.g.input.enabled = true; this.g.input.lock(); this.store(); }
   private sheet: Sheet | null = null;
