@@ -1,4 +1,5 @@
 import { touchMode } from '../core/touch-mode';
+import { free } from '../core/free';
 import * as THREE from 'three';
 import { SLAB } from './slab';
 import { T, TILE_M, LAYERS, type TexName } from '../render/textures';
@@ -11,10 +12,25 @@ const c0 = new THREE.Color();
 // Keep positions, UVs and collision data at their original precision.
 export function surfaceAttribute(values: number[] | Float32Array) {
   if (!touchMode) return new THREE.Float32BufferAttribute(values, 4);
-  return new THREE.Float16BufferAttribute(Uint16Array.from(values, THREE.DataUtils.toHalfFloat), 4);
+  const half = new Uint16Array(values.length); for (let k = 0; k < half.length; k++) half[k] = THREE.DataUtils.toHalfFloat(values[k]);
+  return new THREE.Float16BufferAttribute(half, 4);
 }
+/** Numbers in a row that grow in place. Plain arrays left seven gigabytes of litter behind while the city was built. */
+class Row<A extends Float32Array | Uint8Array | Uint32Array> {
+  private n = 0; constructor(private a: A) {}
+  get length() { return this.n; } set length(n: number) { this.room(n); this.n = n; }
+  private room(n: number) { if (n <= this.a.length) return; const b = new (this.a.constructor as any)(Math.max(n, this.a.length * 2)) as A; b.set(this.a.subarray(0, this.n) as any); free(this.a); this.a = b; }
+  push(...v: number[]) { this.room(this.n + v.length); for (let k = 0; k < v.length; k++) this.a[this.n++] = v[k]; return this.n; }
+  two(x: number, y: number) { this.room(this.n + 2); const a = this.a; a[this.n++] = x; a[this.n++] = y; }
+  three(x: number, y: number, z: number) { this.room(this.n + 3); const a = this.a; a[this.n++] = x; a[this.n++] = y; a[this.n++] = z; }
+  four(x: number, y: number, z: number, w: number) { this.room(this.n + 4); const a = this.a; a[this.n++] = x; a[this.n++] = y; a[this.n++] = z; a[this.n++] = w; }
+  /** a copy of exactly what is in it */ get out() { return this.a.slice(0, this.n) as A; }
+  /** a look at it, until the next push */ get view() { return this.a.subarray(0, this.n) as A; }
+}
+const reals = (n = 48) => new Row(new Float32Array(n)), whole = (n = 48) => new Row(new Uint32Array(n));
+const indexOf = (r: Row<Uint32Array>, n: number) => new THREE.BufferAttribute(n < 65536 ? new Uint16Array(r.view) : r.out, 1);
 class Buf {
-  p: number[] = []; n: number[] = []; uv: number[] = []; c: number[] = []; m: number[] = []; i: number[] = [];
+  p = reals(); n = reals(); uv = reals(32); c = new Row(new Uint8Array(64)); m = reals(64); i = whole();
   get count() { return this.p.length / 3; }
 }
 export interface BoxOpt { skip?: string; bevel?: number; solid?: boolean; uv?: number }
@@ -24,10 +40,10 @@ export interface BoxOpt { skip?: string; bevel?: number; solid?: boolean; uv?: n
  * so any surface can use any baked PBR layer without unwrapping.
  */
 export class Geo {
-  arch = new Buf(); glass = new Buf(); colP: number[] = []; colI: number[] = []; shP: number[] = []; shI: number[] = [];
+  arch = new Buf(); glass = new Buf(); colP = reals(); colI = whole(); shP = reals(); shI = whole();
   mat = new THREE.Matrix4(); private stack: THREE.Matrix4[] = []; private nm = new THREE.Matrix3(); private flip = false;
   layer = 9; tint: V3 = [255, 255, 255]; ao = 255; emi = 0; seed = 0; nightOnly = 0; solid = true; shadow = true; uvRot = false; uvScale = 1; /** painted street furniture: metal and plaster without plates, rivets or lumps */ sleek = false;
-  private v = new THREE.Vector3(); private nv = new THREE.Vector3();
+  private v = new THREE.Vector3(); private nv = new THREE.Vector3(); private A = new THREE.Vector3(); private C = new THREE.Vector3(); private N = new THREE.Vector3(); private U = new THREE.Vector3(); private W = new THREE.Vector3();
 
   // --- state -------------------------------------------------------------
   /** changes every colour that is not lit, so that a whole set of pieces keeps one palette */ tone: ((layer: TexName, hex: number) => number) | null = null;
@@ -49,21 +65,23 @@ export class Geo {
   // --- raw emitters ------------------------------------------------------
   private vert(b: Buf, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number) {
     const p = this.v.set(x, y, z).applyMatrix4(this.mat), n = this.nv.set(nx, ny, nz).applyMatrix3(this.nm).normalize();
-    b.p.push(p.x, p.y, p.z); b.n.push(n.x, n.y, n.z); b.uv.push(u * this.uvScale, v * this.uvScale); b.c.push(this.tint[0], this.tint[1], this.tint[2], this.ao); b.m.push(this.layer, this.emi, this.sleek && (this.layer === T.metal || this.layer === T.plaster || this.layer === T.zinc) ? 255 : this.seed, this.nightOnly); return b.count - 1;
+    b.p.three(p.x, p.y, p.z); b.n.three(n.x, n.y, n.z); b.uv.two(u * this.uvScale, v * this.uvScale); b.c.four(this.tint[0], this.tint[1], this.tint[2], this.ao); b.m.four(this.layer, this.emi, this.sleek && (this.layer === T.metal || this.layer === T.plaster || this.layer === T.zinc) ? 255 : this.seed, this.nightOnly); return b.count - 1;
   }
-  private tri(b: Buf, a: number, c: number, d: number) { this.flip ? b.i.push(a, d, c) : b.i.push(a, c, d); }
+  private tri(b: Buf, a: number, c: number, d: number) { this.flip ? b.i.three(a, d, c) : b.i.three(a, c, d); }
   private colQuad(vs: V3[], solid = this.solid) {
-    const put = (P: number[], I: number[]) => { const s = P.length / 3; for (const q of vs) { const p = this.v.set(q[0], q[1], q[2]).applyMatrix4(this.mat); P.push(p.x, p.y, p.z); } for (let k = 1; k < vs.length - 1; k++) this.flip ? I.push(s, s + k + 1, s + k) : I.push(s, s + k, s + k + 1); };
-    if (solid) put(this.colP, this.colI); if (this.shadow) put(this.shP, this.shI);
+if (solid) this.put(vs, this.colP, this.colI); if (this.shadow) this.put(vs, this.shP, this.shI);
+  }
+  private put(vs: V3[], P: Row<Float32Array>, I: Row<Uint32Array>) {
+    const s = P.length / 3; for (let k = 0; k < vs.length; k++) { const q = vs[k], p = this.v.set(q[0], q[1], q[2]).applyMatrix4(this.mat); P.three(p.x, p.y, p.z); } for (let k = 1; k < vs.length - 1; k++) this.flip ? I.three(s, s + k + 1, s + k) : I.three(s, s + k, s + k + 1);
   }
   /** convex polygon, counter-clockwise; planar UVs in metres measured from the first edge */
   poly(vs: V3[], uv0: [number, number] = [0, 0], glass = false, solid?: boolean) {
-    const b = glass ? this.glass : this.arch; const A = new THREE.Vector3(...vs[0]), B = new THREE.Vector3(...vs[1]), C = new THREE.Vector3(...vs[vs.length - 1]);
-    const n = B.clone().sub(A).cross(C.clone().sub(A)).normalize(); if (!isFinite(n.x) || n.lengthSq() < 0.5) return this;
-    let U = new THREE.Vector3(); if (Math.abs(n.y) > 0.92) U.set(1, 0, 0); else U.set(n.z, 0, -n.x); U.addScaledVector(n, -U.dot(n)).normalize(); const W = n.clone().cross(U);
-    if (this.uvRot) { const t = U.clone(); U = W.clone(); W.copy(t); }
-    const id = vs.map((q) => { const d = new THREE.Vector3(...q).sub(uv0[0] === Infinity ? A : new THREE.Vector3()); return this.vert(b, q[0], q[1], q[2], n.x, n.y, n.z, d.dot(U) + (uv0[0] === Infinity ? 0 : uv0[0]), d.dot(W) + (uv0[0] === Infinity ? 0 : uv0[1])); });
-    for (let k = 1; k < id.length - 1; k++) this.tri(b, id[0], id[k], id[k + 1]);
+    const b = glass ? this.glass : this.arch; const l = vs[vs.length - 1], A = this.A.set(vs[0][0], vs[0][1], vs[0][2]), n = this.N.set(vs[1][0], vs[1][1], vs[1][2]).sub(A).cross(this.C.set(l[0], l[1], l[2]).sub(A)).normalize(); if (!isFinite(n.x) || n.lengthSq() < 0.5) return this;
+    let U = this.U; if (Math.abs(n.y) > 0.92) U.set(1, 0, 0); else U.set(n.z, 0, -n.x); U.addScaledVector(n, -U.dot(n)).normalize(); let W = this.W.copy(n).cross(U);
+    if (this.uvRot) { const t = U; U = W; W = t; }
+    const own = uv0[0] === Infinity, ox = own ? A.x : 0, oy = own ? A.y : 0, oz = own ? A.z : 0, u0 = own ? 0 : uv0[0], w0 = own ? 0 : uv0[1], id = b.count;
+    for (let k = 0; k < vs.length; k++) { const q = vs[k], x = q[0] - ox, y = q[1] - oy, z = q[2] - oz; this.vert(b, q[0], q[1], q[2], n.x, n.y, n.z, x * U.x + y * U.y + z * U.z + u0, x * W.x + y * W.y + z * W.z + w0); }
+    for (let k = 1; k < vs.length - 1; k++) this.tri(b, id, id + k, id + k + 1);
     if (!glass || solid) this.colQuad(vs, solid ?? this.solid); return this;
   }
   quad(a: V3, b: V3, c: V3, d: V3, glass = false, solid?: boolean) { return this.poly([a, b, c, d], [0, 0], glass, solid); }
@@ -95,9 +113,9 @@ export class Geo {
     const b = o.glass ? this.glass : this.arch; const len: number[] = [0]; for (let i = 1; i < prof.length; i++) len.push(len[i - 1] + Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1]));
     const sN = (i: number) => { const p = prof[Math.max(0, i)], q = prof[Math.min(prof.length - 1, i + 1)]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / l, -(q[0] - p[0]) / l]; }; const s = o.inside ? -1 : 1; const rm = Math.max(...prof.map((p) => p[0]));
     for (let i = 0; i < prof.length - 1; i++) { const n1 = sN(i); const na = o.hard || i === 0 ? n1 : avg(sN(i - 1), n1), nb = o.hard || i === prof.length - 2 ? n1 : avg(n1, sN(i + 1)); const base = b.count;
-      for (let k = 0; k <= seg; k++) { const a = a0 + ((a1 - a0) * k) / seg, c = Math.cos(a), q = Math.sin(a); for (const [pi, nn] of [[i, na], [i + 1, nb]] as const) this.vert(b, prof[pi][0] * c, prof[pi][1], prof[pi][0] * q, nn[0] * c * s, nn[1] * s, nn[0] * q * s, this.layer === T.wood ? len[pi] : -a * rm, this.layer === T.wood ? a * rm : len[pi]); }
+      for (let k = 0; k <= seg; k++) { const a = a0 + ((a1 - a0) * k) / seg, c = Math.cos(a), q = Math.sin(a); for (let e = 0; e < 2; e++) { const pi = i + e, nn = e ? nb : na; this.vert(b, prof[pi][0] * c, prof[pi][1], prof[pi][0] * q, nn[0] * c * s, nn[1] * s, nn[0] * q * s, this.layer === T.wood ? len[pi] : -a * rm, this.layer === T.wood ? a * rm : len[pi]); } }
       for (let k = 0; k < seg; k++) { const p = base + k * 2; if (s > 0) { this.tri(b, p, p + 1, p + 2); this.tri(b, p + 1, p + 3, p + 2); } else { this.tri(b, p, p + 2, p + 1); this.tri(b, p + 1, p + 2, p + 3); } }
-      const cs = Math.min(seg, 20); for (let k = 0; k < cs; k++) { const A = a0 + ((a1 - a0) * k) / cs, B = a0 + ((a1 - a0) * (k + 1)) / cs; const P = (r: V3[] | any, a: number, pi: number): V3 => [prof[pi][0] * Math.cos(a), prof[pi][1], prof[pi][0] * Math.sin(a)]; const vs = [P(0, A, i), P(0, A, i + 1), P(0, B, i + 1), P(0, B, i)]; this.colQuad(s > 0 ? vs : vs.reverse(), o.solid ?? this.solid); } }
+      const cs = Math.min(seg, 20); if ((o.solid ?? this.solid) || this.shadow) for (let k = 0; k < cs; k++) { const A = a0 + ((a1 - a0) * k) / cs, B = a0 + ((a1 - a0) * (k + 1)) / cs; const P = (r: V3[] | any, a: number, pi: number): V3 => [prof[pi][0] * Math.cos(a), prof[pi][1], prof[pi][0] * Math.sin(a)]; const vs = [P(0, A, i), P(0, A, i + 1), P(0, B, i + 1), P(0, B, i)]; this.colQuad(s > 0 ? vs : vs.reverse(), o.solid ?? this.solid); } }
     return this;
   }
   cyl(x: number, y: number, z: number, r0: number, r1: number, h: number, seg = 16, o: { cap?: boolean; solid?: boolean } = {}) {
@@ -138,20 +156,20 @@ export class Geo {
   releaseBuffers() {
     this.arch = new Buf();
     this.glass = new Buf();
-    this.colP = []; this.colI = [];
-    this.shP = []; this.shI = [];
+    this.colP = reals(); this.colI = whole();
+    this.shP = reals(); this.shI = whole();
   }
   // --- output ------------------------------------------------------------
   static mk(b: Buf) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); const n8 = new Int8Array(b.count * 4); for (let i = 0; i < b.count; i++) { n8[i * 4] = Math.round(b.n[i * 3] * 127); n8[i * 4 + 1] = Math.round(b.n[i * 3 + 1] * 127); n8[i * 4 + 2] = Math.round(b.n[i * 3 + 2] * 127); }
-    const ib = new THREE.InterleavedBuffer(n8, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true)); g.setAttribute('aUv', new THREE.Float32BufferAttribute(b.uv, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(b.c), 4, true)); g.setAttribute('aMat', surfaceAttribute(b.m)); g.setIndex(b.i); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.p.out, 3)); const n8 = new Int8Array(b.count * 4), N = b.n.view; for (let i = 0; i < b.count; i++) { n8[i * 4] = Math.round(N[i * 3] * 127); n8[i * 4 + 1] = Math.round(N[i * 3 + 1] * 127); n8[i * 4 + 2] = Math.round(N[i * 3 + 2] * 127); }
+    const ib = new THREE.InterleavedBuffer(n8, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true)); g.setAttribute('aUv', new THREE.BufferAttribute(b.uv.out, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(b.c.out, 4, true)); g.setAttribute('aMat', surfaceAttribute(touchMode ? b.m.view : b.m.out)); g.setIndex(indexOf(b.i, b.count)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }
-  colliderGeometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.colP, 3)); g.setIndex(this.colI); return g; }
+  colliderGeometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.colP.out, 3)); g.setIndex(indexOf(this.colI, this.colP.length / 3)); return g; }
   build(o: { shadow?: 'visual' | 'proxy' | 'none' } = {}) {
     const grp = new THREE.Group(); const sh = o.shadow || 'visual';
     if (this.arch.i.length) { const m = new THREE.Mesh(Geo.mk(this.arch), archMat()); m.castShadow = sh === 'visual'; grp.add(m); }
     if (this.glass.i.length) { const m = new THREE.Mesh(Geo.mk(this.glass), glassMat()); grp.add(m); }
-    if (sh === 'proxy' && this.shI.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.shP, 3)); g.setIndex(this.shI); g.computeBoundingSphere(); const m = new THREE.Mesh(g, proxyMat); m.castShadow = true; m.layers.set(L_SHADOW); (m as any).isProxy = true; grp.add(m); }
+    if (sh === 'proxy' && this.shI.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.shP.out, 3)); g.setIndex(indexOf(this.shI, this.shP.length / 3)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, proxyMat); m.castShadow = true; m.layers.set(L_SHADOW); (m as any).isProxy = true; grp.add(m); }
     return grp;
   }
 }

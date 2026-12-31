@@ -18,6 +18,7 @@ import { Warm } from '../render/warm';
 import * as THREE from 'three';
 import { G } from '../render/globals';
 import { touchMode } from '../core/touch-mode';
+import { sweep } from '../core/free';
 import { borrowed, packed, park, unpackNear } from '../render/park';
 import { QUALITY } from '../render/quality';
 import { Loader } from '../world/loader';
@@ -89,10 +90,13 @@ export class Game {
   outfit = new Outfit(this); cafe = new Cafe(this); bike = new Bike(); drive = new Drive(this); trip = new Trip(this); boarding = new Boarding(this); route!: Route; lampRun!: LampRun; jobs!: Jobs; stunts = new Stunts(this); feats = new Feats(this); kickabout = new Kickabout(this); skids = new Skids(); traffic!: Traffic; people = new People(this); night!:Night; wallet = new Wallet(this); life = new Life(this); garage = new Garage(this); scooters = new Scooters(this); homes!: Homes; sit = new Sit(this); work!:Work; friends!:Friends; wildlife = new Wildlife(); touch!: Touch; get glows() { return this.fx.glows; } fx!: FX; quest!: Quest; rooms!: Rooms; lmGroup!: THREE.Object3D; story = new Story(this); tuner = new Tuner(this); snd: Sound | null = null; bot = (id: string, max?: number, from?: number) => runBot(this, this.quest.list.find((p) => p.id === id)!, max, from); lm: Record<string, Placed> = {}; clock = 0; ready = false; ui: { update(dt: number): void; busy?: boolean } | null = null; /** pinned here while the surroundings stream in */ hold: THREE.Vector3 | null = null; manual = false; params = new URLSearchParams(location.search); hpos = new THREE.Vector3(); fly = false; hs: HeroState = { anim: 'ground', speed: 0, vy: 0, yawRate: 0, t: 0, dt: 0.016, grounded: true, slope: 0, wind: new THREE.Vector3(1, 0, 0.6), vel: new THREE.Vector3(), bank: 0, pitch: 0 };
   constructor(public canvas: HTMLCanvasElement) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false, alpha: false });
+    // Metal takes flat values from a triangle's first corner, WebGL from its last. Left alone, Safari rewrites the index list of every such draw
+    // into a buffer of its own and keeps them. Ours are equal on all three corners, so the order does not matter.
+    { const gl = this.r.getContext(), first = gl.getExtension('WEBGL_provoking_vertex') as { provokingVertexWEBGL(m: number): void; FIRST_VERTEX_CONVENTION_WEBGL: number } | null; first?.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL); }
     this.r.autoClear = true; this.r.info.autoReset = false; this.r.setClearColor(0, 1); this.r.shadowMap.enabled = false; this.r.toneMapping = THREE.NoToneMapping; this.r.sortObjects = true; this.input = new Input(canvas);
   }
   async start(prog: (t: number, s: string) => void = () => {}) {
-    const t0 = performance.now(); const log = (s: string) => console.log(`[boot] ${s} ${(performance.now() - t0).toFixed(0)}ms`); const tick = () => new Promise((r) => setTimeout(r, 0));
+    const t0 = performance.now(); const log = (s: string) => console.log(`[boot] ${s} ${(performance.now() - t0).toFixed(0)}ms`); const tick = () => { sweep(0.25); return new Promise((r) => setTimeout(r, 0)); };
     prog(0.02, 'Weaving clouds'); await tick(); bakeCloudNoise(this.r); const b = bakeTextures(this.r, touchMode ? 256 : 1024); for (let i = 0; i < b.steps; i++) { b.step(i); if (i % 4 === 3) { prog(0.02 + 0.13 * (i / b.steps), 'Firing bricks'); await tick(); } } b.finish(); log('textures');
     const L = (this.ld = new Loader(touchMode ? 1 : undefined)); this.ground = new Ground(L); this.ph = new Physics(this.hf); this.city = new City(L, this.ph);
     const heroP = this.hero.load(import.meta.env.BASE_URL), folkP = this.people.load(import.meta.env.BASE_URL); const aer = new THREE.TextureLoader().loadAsync(L.base + (touchMode ? 'world/aerial-mobile.jpg' : 'world/aerial.jpg')); const water = L.run({ k: 'raw', url: 'world/water.bin' }), trees = L.run({ k: 'raw', url: 'world/trees.bin' }), lamps = L.run({ k: 'raw', url: 'world/lamps.bin' }), paint = L.run({ k: 'raw', url: 'world/paint.bin' }), roads = L.run({ k: 'raw', url: 'world/roads.bin' });
@@ -132,7 +136,7 @@ export class Game {
     console.log('[boot] warmed ' + n.join('/'));
   }
   /** wait until the streamer has filled the surroundings of a place */
-  async settle(p: THREE.Vector3, max = 15000) { const t = performance.now(); const c = this.cam.clone(); c.position.copy(p); do { this.city.update(c, p); this.ground.update(p.x, p.z); await new Promise((r) => setTimeout(r, 30)); } while ((!this.city.ready(p) || !this.ground.ready) && performance.now() - t < max); if (touchMode && this.ready) await unpackNear(p, send(this.r)); this.pipe.shadows.force = 4; }
+  async settle(p: THREE.Vector3, max = 15000) { const t = performance.now(); const c = this.cam.clone(); c.position.copy(p); do { this.city.update(c, p); this.ground.update(p.x, p.z); sweep(0.3); await new Promise((r) => setTimeout(r, 30)); } while ((!this.city.ready(p) || !this.ground.ready) && performance.now() - t < max); if (touchMode && this.ready) await unpackNear(p, send(this.r)); this.pipe.shadows.force = 4; }
   /** k: pixels per point, for a picture larger than the window */
   resize(k = 0) { const w = innerWidth, h = innerHeight; const inner = k || Math.min(devicePixelRatio, touchMode ? 1 : 1.25), dpr = k || (touchMode || !this.pipe.taa ? inner : Math.min(devicePixelRatio, this.pipe.sharp)); this.r.setPixelRatio(1); this.r.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.pipe.setSize(w, h, dpr, inner); }
   /** far buildings leave the graphics card of a phone */ private parkT = 0; private put: ((g: THREE.BufferGeometry) => void) | null = null;
@@ -166,7 +170,7 @@ export class Game {
   /** the character page: the walker is always there, whatever the lens did before */ studio = false;
   /** on or off the own bicycle */
   ride() { if (this.scooters.riding) { this.scooters.end(); return; } const L = this.life.bike; if (!this.player.biking) { this.bike.use(L.style, L.paint); this.player.rideK = this.bike.style.k; } this.player.mount(); }
-  frame(dt: number) { if (touchMode && (this.parkT -= dt) < 0) { this.parkT = 0.25; park(this.cam.position, this.put ??= send(this.r)); }
+  frame(dt: number) { if (touchMode && (this.parkT -= dt) < 0) { this.parkT = 0.25; sweep(4); park(this.cam.position, this.put ??= send(this.r)); }
     if (this.still) { this.r.info.reset(); this.input.poll(); this.ui?.update(dt); this.input.end(); this.show(0, !this.rooms.inside); return; }
     this.clock += dt; G.uTime.value = this.clock; this.r.info.reset(); const P = this.player, inp = this.input; inp.poll();
     if (this.hold) { P.pos.copy(this.hold); P.prev.copy(this.hold); P.vel.set(0, 0, 0); } else { P.update(dt, inp, this.rig.yaw); if (this.drive.in) this.drive.update(dt); } for (const m of this.ph.movers) if (m.center.distanceToSquared(this.cam.position) < 1.4e6) m.sync(); P.render(this.hpos); G.uPlayer.value.copy(this.hpos);

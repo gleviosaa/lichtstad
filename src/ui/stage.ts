@@ -6,8 +6,9 @@ import { T } from '../render/textures';
 import { ITEMS, itemGeo, type ItemId } from '../game/items';
 
 const METAL = new Set<number>([T.metal, T.zinc, T.brass]); const ROUGH: Record<number, number> = { [T.brass]: 0.24, [T.zinc]: 0.3, [T.metal]: 0.34, [T.wood]: 0.52, [T.leather]: 0.68, [T.plaster]: 0.3 };
-type Raw = { p: number[]; n: number[]; c: number[]; m: number[]; i: number[] };
+type Raw = { p: ArrayLike<number>; n: ArrayLike<number>; c: ArrayLike<number>; m: ArrayLike<number>; i: ArrayLike<number> };
 /** An item as it looks in the hand: metal that mirrors the room, glazed porcelain, thin glass, and parts that glow. */
+const raw = (b: Geo['arch']): Raw => ({ p: b.p.view, n: b.n.view, c: b.c.view, m: b.m.view, i: b.i.view });
 function model(id: ItemId) {
   const g = new Geo(); itemGeo(id, g); const grp = new THREE.Group();
   const part = (A: Raw, pick: (t: number) => boolean, mat: THREE.Material, glow: boolean) => {
@@ -15,10 +16,10 @@ function model(id: ItemId) {
     for (let t = 0; t < A.i.length; t += 3) { if (!pick(A.i[t])) continue; for (let k = 0; k < 3; k++) { const v = A.i[t + k]; let q = at.get(v); if (q === undefined) { q = P.length / 3; at.set(v, q); P.push(A.p[v * 3], A.p[v * 3 + 1], A.p[v * 3 + 2]); N.push(A.n[v * 3], A.n[v * 3 + 1], A.n[v * 3 + 2]); const e = glow ? 1 + Math.min(2.4, A.m[v * ms + 1] * 0.35) : 1; for (let j = 0; j < 3; j++) C.push(Math.pow(A.c[v * cs + j] / 255, 2) * e); } I.push(q); } }
     if (!I.length) return; const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); b.setIndex(I); grp.add(new THREE.Mesh(b, mat));
   };
-  const A = g.arch as unknown as Raw, ms = A.p.length ? A.m.length / (A.p.length / 3) : 4, lay = (v: number) => A.m[v * ms], emi = (v: number) => A.m[v * ms + 1]; const layers = new Set<number>(); for (let v = 0; v < A.p.length / 3; v++) if (emi(v) < 0.3) layers.add(lay(v));
+  const A = raw(g.arch), ms = A.p.length ? A.m.length / (A.p.length / 3) : 4, lay = (v: number) => A.m[v * ms], emi = (v: number) => A.m[v * ms + 1]; const layers = new Set<number>(); for (let v = 0; v < A.p.length / 3; v++) if (emi(v) < 0.3) layers.add(lay(v));
   for (const l of layers) part(A, (v) => emi(v) < 0.3 && lay(v) === l, new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: METAL.has(l) ? 1 : 0, roughness: ROUGH[l] ?? 0.6, clearcoat: l === T.plaster || l === T.wood ? 0.5 : 0, clearcoatRoughness: 0.18, side: THREE.DoubleSide }), false);
   part(A, (v) => emi(v) >= 0.3, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), true);
-  if (g.glass.i.length) part(g.glass as unknown as Raw, () => true, new THREE.MeshPhysicalMaterial({ color: id === 'starstone' || id === 'comet' ? 0x4cc4f0 : 0xeaf6f8, flatShading: id === 'starstone' || id === 'comet', metalness: 0, roughness: 0.03, transparent: true, opacity: id === 'starstone' || id === 'comet' ? 0.34 : 0.2, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 2.2, specularIntensity: 1 }), false);
+  if (g.glass.i.length) part(raw(g.glass), () => true, new THREE.MeshPhysicalMaterial({ color: id === 'starstone' || id === 'comet' ? 0x4cc4f0 : 0xeaf6f8, flatShading: id === 'starstone' || id === 'comet', metalness: 0, roughness: 0.03, transparent: true, opacity: id === 'starstone' || id === 'comet' ? 0.34 : 0.2, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 2.2, specularIntensity: 1 }), false);
   const box = new THREE.Box3().setFromObject(grp), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 || 0.4; for (const o of grp.children) o.position.sub(c); const turn = new THREE.Group(); turn.add(grp); turn.scale.setScalar(0.5 / r); return turn;
 }
 class Studio {

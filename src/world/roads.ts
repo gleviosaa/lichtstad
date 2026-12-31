@@ -4,13 +4,20 @@ import type { Heightfield } from './heightfield';
 export interface Edge { i: number; a: number; b: number; k: number; br: boolean; uni: boolean; nf: number; nb: number; wid: number; sp: number; P: Float32Array; D: Float32Array; L: number; mx: number; mz: number; /** runs through a tunnel (worked out when needed) */ lo?: boolean }
 export const CAR = 0, CYCLE = 1, BUS = 2, RAIL = 3, FOOT = 4;
 const C = 128;
+/** The points of a stretch are looked up when somebody asks for them: a phone needs a few hundred of the 39 000, and two arrays for each came to 30 MB. */
+class Stretch implements Edge {
+  i = 0; a = 0; b = 0; k = 0; br = false; uni = false; nf = 0; nb = 0; wid = 0; sp = 0; L = 0; mx = 0; mz = 0; lo?: boolean; private p: Float32Array | null = null; private d: Float32Array | null = null;
+  constructor(private all: Float32Array, private from: number, private n: number) { const e = (from + n) * 2, h = (from + (n >> 1)) * 2; let l = 0; for (let k = from * 2 + 2; k < e; k += 2) l = Math.fround(l + Math.hypot(all[k] - all[k - 2], all[k + 1] - all[k - 1])); this.L = l; this.mx = all[h]; this.mz = all[h + 1]; }
+  get P() { return (this.p ??= this.all.subarray(this.from * 2, (this.from + this.n) * 2)); }
+  get D() { if (this.d) return this.d; const P = this.P, D = new Float32Array(this.n); for (let k = 1; k < this.n; k++) D[k] = D[k - 1] + Math.hypot(P[k * 2] - P[k * 2 - 2], P[k * 2 + 1] - P[k * 2 - 1]); return (this.d = D); }
+}
 /** The road, cycle and railway network (OpenStreetMap, fitted to the surveyed road surface). */
 export class Roads {
   E: Edge[] = []; at: Edge[][] = []; nx!: Float32Array; private cell = new Map<number, Edge[]>();
   constructor(b: Uint8Array) {
     const u = b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer, hd = new Uint32Array(u, 0, 3), [n, m, p] = hd; let o = 12; const N = (this.nx = new Float32Array(u, o, n * 3)); o += n * 12; const E = new Int32Array(u, o, m * 10); o += m * 40; const P = new Float32Array(u, o, p * 2); void N;
     for (let i = 0; i < n; i++) this.at.push([]);
-    for (let i = 0; i < m; i++) { const q = E.subarray(i * 10, i * 10 + 10); const pts = P.subarray(q[2] * 2, (q[2] + q[3]) * 2), D = new Float32Array(q[3]); for (let k = 1; k < q[3]; k++) D[k] = D[k - 1] + Math.hypot(pts[k * 2] - pts[k * 2 - 2], pts[k * 2 + 1] - pts[k * 2 - 1]); const h = q[3] >> 1; const e: Edge = { i, a: q[0], b: q[1], k: q[4] & 15, br: !!(q[4] & 16), uni: !!q[5], nf: q[6], nb: q[7], wid: q[8] / 100, sp: q[9] / 3.6, P: pts, D, L: D[q[3] - 1], mx: pts[h * 2], mz: pts[h * 2 + 1] }; this.E.push(e); this.at[q[0]].push(e); if (q[1] !== q[0]) this.at[q[1]].push(e); const key = this.key(e.mx, e.mz); (this.cell.get(key) || this.cell.set(key, []).get(key)!).push(e); }
+    for (let i = 0; i < m; i++) { const q = E.subarray(i * 10, i * 10 + 10); const e: Edge = Object.assign(new Stretch(P, q[2], q[3]), { i, a: q[0], b: q[1], k: q[4] & 15, br: !!(q[4] & 16), uni: !!q[5], nf: q[6], nb: q[7], wid: q[8] / 100, sp: q[9] / 3.6 }); this.E.push(e); this.at[q[0]].push(e); if (q[1] !== q[0]) this.at[q[1]].push(e); const key = this.key(e.mx, e.mz); (this.cell.get(key) || this.cell.set(key, []).get(key)!).push(e); }
   }
   private key(x: number, z: number) { return Math.floor(x / C) * 1000 + Math.floor(z / C); }
   /** edges whose middle lies within r metres */
