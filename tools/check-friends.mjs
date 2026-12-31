@@ -53,6 +53,9 @@ assert.equal(b.first.others[0].look.wear[0], 'top-cable');
 assert.equal((await a.next((m) => m.t === 'in')).p.name, 'Ada');
 a.send({ t: 'at', ...at, p: [291, 1, 28, 1, 2] });
 assert.equal((await b.next((m) => m.t === 'at')).l[0][1].p[0], 291);
+// the sender's own clock goes along, so that friends move evenly on an uneven line; a wrong one does not
+a.send({ t: 'at', ...at, n: 123456 }); assert.equal((await b.next((m) => m.t === 'at')).l[0][1].n, 123456);
+a.send({ t: 'at', ...at, n: 'soon' }); await b.silent((m) => m.t === 'at' && m.l[0][1].n !== undefined);
 const car = { k: 'car', c: 3, t: 0xb3342a, r: 0.31, q: [1, 2, 3, 0, 0, 0, 1], s: 0.2, v: 12, l: 1 };
 a.send({ t: 'at', ...at, v: { ...car, extra: 'x' } });
 assert.deepEqual((await b.next((m) => m.t === 'at')).l[0][1].v, car);

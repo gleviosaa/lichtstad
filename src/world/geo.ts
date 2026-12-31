@@ -30,7 +30,9 @@ export class Geo {
   private v = new THREE.Vector3(); private nv = new THREE.Vector3();
 
   // --- state -------------------------------------------------------------
+  /** changes every colour that is not lit, so that a whole set of pieces keeps one palette */ tone: ((layer: TexName, hex: number) => number) | null = null;
   use(layer: TexName, hex: number | string = 0xffffff, emi = 0) {
+    if (this.tone && !emi && typeof hex === 'number') hex = this.tone(layer, hex);
     this.layer = T[layer]; c0.set(hex as any); this.tint = [c0.r, c0.g, c0.b].map((x) => Math.round(Math.sqrt(Math.min(1, x)) * 255)) as V3; this.emi = emi; return this;
   }
   push() { this.stack.push(this.mat.clone()); return this; }

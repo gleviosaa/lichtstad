@@ -333,7 +333,7 @@ Open **J → Wardrobe** to check your balance and change owned coats. At HEMA an
 
 ## Street courses
 
-Thirty-two street courses stand beside real places in the city. Each is played with the character: light the first lamp, climb, and open the chest at the top. No two work the same way: hop over the roofs of buses that keep changing bays, cross on lids lifted by steam, run along a match that burns behind you, lean to steer a robot, ride a merry-go-round to its roof, catch platforms that only a moving spotlight shows. Together with the large puzzles that makes 55.
+Thirty-two street courses stand beside real places in the city. Each is played with the character: light the first lamp, climb, and open the chest at the top. No two work the same way: hop over the roofs of buses that keep changing bays, cross on lids lifted by steam, run along a match that burns behind you, lean to steer a robot, ride a carousel of radio valves to its roof, catch platforms that only a moving spotlight shows. Together with the large puzzles that makes 55.
 
 The keys are the usual ones: walk, `Space` to jump and grab a ledge, `Q` for the rope of light, `E` for valves, crates and the chest, `R` to go back to the last lamp. Touch works the same with the buttons on the screen. The phone (`O`) lists the courses under Puzzles and shows the way, and the turquoise pieces on the map are the ones still waiting. The first time you open a chest earns a few euros. Lit lamps are remembered.
 

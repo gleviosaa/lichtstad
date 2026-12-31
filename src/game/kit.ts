@@ -62,7 +62,7 @@ export class Puzzle {
   glow(geo: THREE.BufferGeometry, col: number, k = 1, x = 0, y = 0, z = 0) { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), toneMapped: false }); const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.userData.dyn = true; this.root.add(o); return o; }
   // ---- moving things
   mover(build: (g: Geo) => void, pose: Pose, data: any = {}) {
-    const g = new Geo(); build(g); const mesh = new THREE.Mesh(Geo.mk(g.arch), archMat()); mesh.castShadow = true; (mesh as any).maxCascade = 1; const o = new THREE.Group(); o.add(mesh); const M = this.m, P = V(0, 0, 0), Q = new THREE.Quaternion(), S = V(1, 1, 1);
+    const g = new Geo(); g.tone = this.g.tone; build(g); const mesh = new THREE.Mesh(Geo.mk(g.arch), archMat()); mesh.castShadow = true; (mesh as any).maxCascade = 1; const o = new THREE.Group(); o.add(mesh); const M = this.m, P = V(0, 0, 0), Q = new THREE.Quaternion(), S = V(1, 1, 1);
     const mv = new Mover(o, g.colliderGeometry(), (t, m) => { P.set(0, 0, 0); Q.identity(); S.setScalar(1); data.k = 1; pose(t, P, Q); if (data.k !== 1) data.fold ? S.setZ(Math.max(0.05, data.k)) : S.setScalar(Math.max(0.05, data.k)); m.compose(P, Q, S).premultiply(M); if (data.timed) mv && (mv.enabled = data.k > 0.8); });
     mv.data = data; data.ghost = !!data.timed; this.group.add(o); this.movers.push(mv); return mv;
   }
@@ -70,12 +70,12 @@ export class Puzzle {
   updraft(x: number, y: number, z: number, r: number, h: number, v = 9) { this.drafts.push({ p: this.w(x, y, z), r, h, v }); return this; }
   // ---- checkpoints and reward
   lantern(x: number, y: number, z: number, yaw = 0) {
-    const g = this.mirror ? this.seen : this.g; g.with(x, y, z, yaw, () => lampPost(g));
+    const g = this.mirror ? this.seen : this.g; { const t = g.tone; g.tone = null; g.with(x, y, z, yaw, () => lampPost(g)); g.tone = t; }
     const mk = (lit: boolean) => { const h = new Geo(); h.solid = false; h.shadow = false; lampGlass(h, lit); const o = new THREE.Mesh(Geo.mk(h.arch), archMat()); o.position.copy(this.w(x, y, z)); o.rotation.y = this.yaw + yaw; this.group.add(o); return o; };
     const flame = mk(true), cold = mk(false); flame.visible = false; this.lanterns.push({ p: this.w(x, y, z), yaw: this.yaw + yaw, lit: false, flame, cold, node: this.nodes.length }); return this;
   }
   treasure(x: number, y: number, z: number, yaw = 0) {
-    const g = this.mirror ? this.seen : this.g; g.with(x, y, z, yaw, () => chestBody(g));
+    const g = this.mirror ? this.seen : this.g; { const t = g.tone; g.tone = null; g.with(x, y, z, yaw, () => chestBody(g)); g.tone = t; }
     const lid = new THREE.Group(); lid.add(chestLid()); const hold = new THREE.Group(); hold.position.copy(this.w(x, y, z)); hold.rotation.y = this.yaw + yaw; lid.position.set(0, 0.63, -0.4); const hot = chestEye(true), cold = chestEye(false); hot.visible = false; hold.add(lid, hot, cold);
     const c = new Geo(); c.solid = false; c.shadow = false; itemGeo(GIFT[this.id] ?? 'spark', c); const coil = new THREE.Mesh(Geo.mk(c.arch), archMat()); coil.position.set(0, 0.5, 0); coil.visible = false; hold.add(coil); this.group.add(hold); this.chest = { p: this.w(x, y, z), yaw: this.yaw + yaw, lid, coil, open: 0, hot, cold }; this.light(x, y + 1, z, LUM.amber, 9, 0.9); this.node([x + Math.sin(yaw) * 1.4, y, z + Math.cos(yaw) * 1.4], 'walk'); return this;
   }

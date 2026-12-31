@@ -12,4 +12,4 @@ const js = ids.map((n) => `
  return '${n} ' + ms + 'ms ' + Math.round(tri / 1000) + 'k ' + p.movers.length + 'mv | ' + out.join(' || ');`).join('@@');
 const out = pics ? path.join(pics, 'street.png') : path.join(os.tmpdir(), 'lichtstad-street.png');
 let o; try { o = execFileSync('node', ['tools/shot.mjs', out, js, pics ? '960' : '320', pics ? '540' : '180', pics ? '12' : '1'], { encoding: 'utf8', timeout: 1700000, maxBuffer: 1e8 }); } catch (e) { o = String(e.stdout) + '\nSTOPPED'; }
-for (const l of o.split('\n')) if (!/vite|boot|useProgram/.test(l) && l.trim()) console.log(l.slice(0, 900));
+for (const l of o.split('\n')) if (l.startsWith('=>') || (!/vite|boot|useProgram/.test(l) && l.trim())) console.log(l.slice(0, 900));

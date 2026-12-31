@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { Game } from '../game';
-import { Puzzle, V, LUM, shuttle, yawQ, type Node, type V3 } from '../kit';
+import { Puzzle, V, LUM, shuttle, slabGeo, yawQ, type Node, type V3 } from '../kit';
 import type { Mover } from '../physics';
 import { Geo } from '../../world/geo';
-import { deco, pile, pylonStep, treeDeck, type Piece } from '../disguise';
+import { deco, pile, treeDeck, type Piece } from '../disguise';
 import { EASE } from '../ease';
 import type { Say } from '../enigma/board';
 
@@ -12,6 +12,14 @@ export interface Course { id: string; stars: 1 | 2 | 3 | 4 | 5; name: Say; hint:
 type Style = 'wood' | 'steel' | 'stone' | 'bare';
 interface DeckOpt { how?: Node['how'] | null; r?: number; yaw?: number; /** where the way crosses the deck, from its middle */ at?: [number, number]; rail?: string }
 export const DARK = 0x33393c, ZINC = 0xa9b0b3, TAU = Math.PI * 2;
+
+/** the paint shop of the old lamp works: what is bright becomes one of its aged coats, what is white becomes cream. Brass, stone and lit parts stay as they are. */
+const COATS: [number, number][] = [[0, 0x6e2a22], [18, 0x8a4a26], [44, 0x9a7a3a], [110, 0x35503c], [205, 0x2f4a5c], [285, 0x4a3b4c], [335, 0x74403c], [360, 0x6e2a22]], hc = new THREE.Color(), hs = { h: 0, s: 0, l: 0 };
+const aged = (layer: string, hex: number) => {
+  if (layer !== 'plaster' && layer !== 'leather' && layer !== 'metal' && layer !== 'wood') return hex; hc.setHex(hex).getHSL(hs, THREE.SRGBColorSpace);
+  if (hs.s < 0.42 || (layer === 'wood' && hs.h > 0.04 && hs.h < 0.13)) return layer === 'plaster' && hs.l > 0.8 ? 0xcfc3a6 : hex; if (hs.l > 0.8) return hs.h > 0.45 && hs.h < 0.65 ? hex : 0xcfc3a6; if (hs.l < 0.2) return hex;
+  const h = hs.h * 360; return COATS.reduce((a, b) => (Math.abs(b[0] - h) < Math.abs(a[0] - h) ? b : a))[1];
+};
 
 /** a value that moves at an even pace towards where it was last sent; known for every moment, so platforms can be foretold */
 export class Slide {
@@ -25,7 +33,7 @@ export class Slide {
 /** the ground a course stands on: x along its length, z across, y up from the ground in the middle */
 export class Site {
   g: Geo; private jobs: ((t: number, dt: number) => void)[] = [];
-  constructor(public G: Game, public k: Puzzle) { this.g = k.g; k.tick = (_t, dt) => { const t = G.ph.time; for (const f of this.jobs) f(t, dt); }; }
+  constructor(public G: Game, public k: Puzzle) { this.g = k.g; k.g.tone = aged; k.tick = (_t, dt) => { const t = G.ph.time; for (const f of this.jobs) f(t, dt); }; }
   get t() { return this.G.ph.time; }
   /** more time on the easier levels */
   get time() { return EASE.time; }
@@ -49,8 +57,8 @@ export class Site {
     g.with(x, 0, z, yaw, () => {
       if (style === 'stone') return; const X = w / 2 - 0.12, Z = d / 2 - 0.12;
       if (style === 'wood') { g.use('wood', 0x7a6143); for (const a of [-X, X]) for (const c of [-Z, Z]) g.box(a, b, c, 0.14, h - 0.07, 0.14); }
-      else { g.use('zinc', 0x8f989c); g.sleek = true; for (const a of [-X, X]) for (const c of [-Z, Z]) g.strut([a, b, c], [a, y - 0.06, c], 0.045, 8); }
-      deco(g, () => { const n = Math.max(1, Math.round((y - 0.4) / 2.2)), top = y - 0.25, q = style === 'wood'; if (y < 1.3) return; if (q) g.use('wood', 0x6a5136); else g.use('zinc', 0x7d868a); g.sleek = true;
+      else { g.use('metal', 0x4b5459); g.sleek = true; for (const a of [-X, X]) for (const c of [-Z, Z]) g.strut([a, b, c], [a, y - 0.2, c], 0.075, 10); deco(g, () => { g.use('brass', 0xc89a4a); for (const a of [-X, X]) for (const c of [-Z, Z]) for (let u = y - 0.42; u > 0.3; u -= 2.6) g.cyl(a, u, c, 0.105, 0.105, 0.09, 10); }); g.sleek = false; }
+      deco(g, () => { const n = Math.max(1, Math.round((y - 0.4) / 2.2)), top = y - 0.25, q = style === 'wood'; if (y < 1.3) return; if (q) g.use('wood', 0x6a5136); else g.use('metal', 0x3f484d); g.sleek = true;
         for (let i = 0; i < n; i++) { const y0 = 0.25 + (i / n) * (top - 0.25), y1 = 0.25 + ((i + 1) / n) * (top - 0.25), s = i % 2 ? 1 : -1; for (const c of [-Z, Z]) g.strut([-X * s, y0, c], [X * s, y1, c], q ? 0.045 : 0.022, q ? 4 : 6, { square: q }); for (const a of [-X, X]) g.strut([a, y0, Z * s], [a, y1, -Z * s], q ? 0.045 : 0.022, q ? 4 : 6, { square: q }); } });
     });
   }
@@ -58,10 +66,10 @@ export class Site {
   deck(x: number, y: number, z: number, w = 1.6, d = 1.6, style: Style = 'wood', o: DeckOpt = {}) {
     const g = this.g, yaw = o.yaw ?? 0; this.legs(x, y, z, w, d, style, yaw);
     g.with(x, y, z, yaw, () => {
-      if (style === 'wood') treeDeck(w, d)(g); else if (style === 'steel') pylonStep(d / 2, w, d)(g);
+      if (style === 'wood') treeDeck(w, d)(g); else if (style === 'steel') slabGeo(g, w, d, 0.2);
       else if (style === 'stone') { const b = this.gy(x, z) - y - 0.5; g.use('ashlar', 0xbfb39a); g.box(0, b, 0, w, -b - 0.12, d); g.use('ashlar', 0xd2c8b2); g.box(0, -0.12, 0, w + 0.1, 0.12, d + 0.1, { bevel: 0.02 }); }
-      else { g.sleek = false; g.use('zinc', 0x8d979b); g.box(0, -0.12, 0, w, 0.12, d, { bevel: 0.02 }); }
-      if (o.rail) deco(g, () => { g.use('zinc', 0x98a0a4); g.sleek = true; for (const s of o.rail!) { const X = w / 2 - 0.05, Z = d / 2 - 0.05, [a, c]: [V3, V3] = s === 'n' ? [[-X, 0, -Z], [X, 0, -Z]] : s === 's' ? [[-X, 0, Z], [X, 0, Z]] : s === 'w' ? [[-X, 0, -Z], [-X, 0, Z]] : [[X, 0, -Z], [X, 0, Z]]; for (const h of [0.55, 1.05]) g.strut([a[0], h, a[2]], [c[0], h, c[2]], 0.022, 6); for (const u of [0, 0.5, 1]) { const px = a[0] + (c[0] - a[0]) * u, pz = a[2] + (c[2] - a[2]) * u; g.strut([px, -0.05, pz], [px, 1.05, pz], 0.022, 6); } } });
+      else slabGeo(g, w, d, 0.14);
+      if (o.rail) deco(g, () => { g.use('metal', 0x4b5459); g.sleek = true; for (const s of o.rail!) { const X = w / 2 - 0.05, Z = d / 2 - 0.05, [a, c]: [V3, V3] = s === 'n' ? [[-X, 0, -Z], [X, 0, -Z]] : s === 's' ? [[-X, 0, Z], [X, 0, Z]] : s === 'w' ? [[-X, 0, -Z], [-X, 0, Z]] : [[X, 0, -Z], [X, 0, Z]]; for (const h of [0.55, 1.05]) { g.use(h > 1 ? 'brass' : 'metal', h > 1 ? 0xc89a4a : 0x4b5459); g.strut([a[0], h, a[2]], [c[0], h, c[2]], 0.026, 8); } for (const u of [0, 0.5, 1]) { const px = a[0] + (c[0] - a[0]) * u, pz = a[2] + (c[2] - a[2]) * u; g.strut([px, -0.05, pz], [px, 1.05, pz], 0.022, 6); } } });
     });
     if (o.how !== null) { const [ax, az] = o.at ?? [0, 0], c = Math.cos(yaw), s = Math.sin(yaw); this.k.node([x + ax * c + az * s, y, z - ax * s + az * c], o.how ?? 'jump', { r: o.r ?? Math.max(0.5, Math.min(w, d) * 0.42) }); } return this;
   }
