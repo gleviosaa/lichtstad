@@ -1,6 +1,10 @@
 {
   "main_module": "cloudflare/worker.mjs",
   "compatibility_date": "2026-05-01",
-  "bindings": [{"name": "LOBBY", "type": "durable_object_namespace", "class_name": "Lobby"}],
+  "bindings": [
+    {"name": "LOBBY", "type": "durable_object_namespace", "class_name": "Lobby"},
+    {"name": "REPORTS", "type": "kv_namespace", "namespace_id": "e79b55c546d44d08bd007d546c734196"},
+    {"name": "REPORT_LIMIT", "type": "ratelimit", "namespace_id": "5201", "simple": {"limit": 4, "period": 60}}
+  ],
   "migrations": {"new_tag": "v1", "new_sqlite_classes": ["Lobby"]}
 }

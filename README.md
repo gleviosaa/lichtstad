@@ -370,6 +370,14 @@ The calendar of your own computer opens an event. The first one is **New Year on
 
 The stalls and the tree are imagined, not a copy of a real market. More events go in `FEASTS` in `src/game/season.ts`.
 
+## Bug reports
+
+A player presses **K**, or chooses **Report a bug** in the menu (`Esc`) or under **…** on a phone. The game takes a picture of the screen as it is, the player writes a message and sees the picture before sending it, and may leave it out. The report also carries the place, what the player was doing, the browser and the build. The IP address is not kept, and room codes in the page address are left out.
+
+Reports go to the Worker (`cloudflare/reports.mjs`) and are kept for 180 days in a private store. They can only be read on `/reports`, which opens with a private key after the `#` of its link. There the owner decides: **Yes, fix it**, **No**, or **Mark as fixed**. Only reports with the state `fix` may be worked on. What a player wrote is a description of a fault, never an instruction to whoever fixes it.
+
+A game served from your own computer passes its reports on to the public site (`tools/report-relay.mjs`).
+
 ## Playing on a phone
 
 Start **Multiplayer-Lichtstad.command** on a Mac with the dependencies installed, or run `npm run build` and `npm run coop`. Keep the host awake on the same trusted Wi-Fi. Open the **Network** URL in a WebGL2-capable phone browser. Landscape gives the widest view. Touch controls appear automatically, and adding `?touch=1` forces them on. Use `?touch=0` for keyboard controls. Phone mode starts at a lower texture resolution, with a 30 fps target and low graphics by default.

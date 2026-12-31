@@ -7,6 +7,7 @@ import { el, btn, SHEET_CSS } from '../ui/sheet';
 import { tx, lang, setLang } from '../ui/text';
 import { friends } from './room';
 import { cityMap } from './map';
+import { openReport, reporting, snapshot } from '../ui/report';
 import './city.css';
 
 const key = 'lichtstad.save.1';
@@ -85,7 +86,7 @@ function play(e:Enigma,moon=false) {
   };
   sheet.open(moon);frame=requestAnimationFrame(draw);
 }
-addEventListener('keydown',e=>{if(e.key==='Escape')desk?.leave();else desk?.key(e);});
+addEventListener('keydown',e=>{if(reporting())return;if(e.key==='Escape')desk?.leave();else desk?.key(e);});
 function stopCard(e:Enigma) {
   const i=ENIGMAS.indexOf(e);
   const step=(delta:number)=>select(ENIGMAS[(i+delta+ENIGMAS.length)%ENIGMAS.length]);
@@ -142,6 +143,7 @@ function options(){
     'The map includes every cabinet puzzle. The full 3D city uses more memory and may close on some phones.')),
     btn(tx('3B şehri dene','Try the 3D city'),()=>location.assign(full.href)),
     btn(lang==='tr'?'English':'Türkçe',()=>{setLang(lang==='tr'?'en':'tr');location.reload();}),
+    btn(tx('Hata bildir','Report a bug'),()=>{show('map');openReport(snapshot(null),{place:'puzzle map',puzzle:chosen.id},()=>{});}),
     el('p','','© OpenStreetMap contributors · ODbL · Gemeente Eindhoven · PDOK'));
   return box;
 }

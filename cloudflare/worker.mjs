@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { roomHub, PATH, MOST } from '../tools/room-hub.mjs';
+import { reports } from './reports.mjs';
 
 const reply=(status,data={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 
@@ -7,6 +8,8 @@ export default {
   async fetch(request,env) {
     const url=new URL(request.url);
     // Cloudflare serves static files before invoking this handler.
+    const report=await reports(request,env);
+    if(report)return report;
     if(url.pathname!==PATH || url.search) return new Response('Not found',{status:404});
     const origin=request.headers.get('Origin');
     if(origin && origin!==url.origin) return reply(403);

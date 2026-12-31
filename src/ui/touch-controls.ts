@@ -12,6 +12,7 @@ const icons = {
   close:'M6 6l12 12M6 18 18 6',
   skip:'M5 5l11 7-11 7zM20 5v14',
   brake:'M8 6v12M16 6v12',
+  flag:'M6 21V4h12l-3 4.500 3 4.500H6',
 };
 
 // Hold actions use the same down/up events as the keyboard, including UI shortcuts.
@@ -69,7 +70,7 @@ export class TouchControls {
     const el=document.createElement('button');
     el.setAttribute('aria-label',label);
     if(icon)el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[icon]+'"/></svg>';
-    if(!icon||parent.className!=='touch-bar')el.append(label);
+    if(!icon||(parent.className!=='touch-bar'&&icon!=='flag'))el.append(label);
     if(hold){
       el.onpointerdown=e=>{
         if(el.classList.contains('held'))return;
@@ -115,6 +116,7 @@ export class TouchControls {
     if(mode==='map'||mode==='focus'||mode==='photo'){
       const bar=this.group('touch-exit');
       if(mode==='focus'&&g.quest.focus?.keys?.includes('KeyR'))this.button(bar,tx('Sıfırla','Reset'),'KeyR');
+      this.button(bar,tx('Hata bildir','Report a bug'),'KeyK','flag');
       this.button(bar,close,'Escape','close');
       return;
     }
@@ -139,6 +141,7 @@ export class TouchControls {
     if(!car&&!ride)this.button(tray,tx('Hareketler','Gestures'),'KeyV');
     if(g.friends.online&&!g.trip.skips)this.button(tray,tx('Mesaj yaz','Chat'),'Enter');
     this.button(tray,tx('Fotoğraf','Photo'),'KeyP');
+    this.button(tray,tx('Hata bildir','Report a bug'),'KeyK');
     this.button(tray,tx('Göstergeler','HUD'),'KeyH');
     if(car)this.button(tray,tx('İş','Job'),'KeyX');
     if(!g.friends.online||g.trip.skips)this.button(tray,tx('Geç','Skip'),'Enter');

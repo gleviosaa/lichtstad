@@ -22,6 +22,10 @@ In the Cloudflare dashboard open **Workers & Pages → lichtstad → Settings �
 
 `.node-version` picks the Node version. Room players are disconnected for a moment at each deployment and join again by themselves.
 
+## Bug reports
+
+`REPORTS` in `metadata.json` is a KV namespace. `REPORT_LIMIT` allows four reports a minute from one address, and a day takes 200 at most. The entry `admin` in that namespace holds the SHA-256 of the key for `/reports`. To change the key, write the hash of a new random one there.
+
 ## Verify
 
 Run `LICHTSTAD_CHECK_IDLE=1 node tools/check-friends.mjs https://lichtstad.<account-subdomain>.workers.dev` using the real public URL. Use two different nicknames and the same new room code in **Character & friends**. The room code is shared between players and does not provide account authentication. Use an unpredictable code and share it only with invited friends.

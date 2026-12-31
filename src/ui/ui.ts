@@ -43,6 +43,7 @@ import { STEPS } from '../game/story';
 import { GIFT, ITEMS } from '../game/items';
 import { SETTINGS_CSS, settingsPanel, type Group } from './settings';
 import { Photo, PHOTO_CSS } from './photo';
+import { openReport, reporting, snapshot } from './report';
 import { FEATS, type Tally } from '../game/feats';
 import * as Q from '../render/quality';
 import { DEEP, ID } from '../world/heightfield';
@@ -122,7 +123,7 @@ export class UI {
       ];
       return h('div','touch-help',tips.map(tip=>'<p>'+tip+'</p>').join(''));
     }
-    const K: [string, string][] = [['W A S D', 'k_move'], ['Shift', 'k_run'], ['Space', 'k_jump'], ['B', 'k_bike'], ['F', 'k_bell'], ['C', 'k_roll'], ['Q', 'k_rope'], ['Q', 'k_lamp'], ['E', 'k_car'], ['E', 'k_e'], ['Enter', 'k_enter'], ['V', 'k_sign'], ['J', 'k_j'], ['O', 'k_phone'], ['I', 'k_i'], ['R', 'k_r'], ['M', 'k_m'], ['L', 'k_l'], ['1 – 0', 'k_num'], ['[ &nbsp;]', 'k_t'], ['N', 'k_n'], ['T', 'k_goal'], ['G', 'k_give'], ['U', 'k_cave'], ['P', 'k_photo'], ['Z', 'k_z'], ['H', 'k_h'], ['Tab', 'k_tab'], ['Esc', 'k_esc']]; return h('div', 'keys', K.map(([k, s]) => `<span><kbd>${k}</kbd>${t(s)}</span>`).join('') + `<small style="grid-column:1/-1;margin-top:10px;color:#cfc7b8">${t('credits')}</small>`); }
+    const K: [string, string][] = [['W A S D', 'k_move'], ['Shift', 'k_run'], ['Space', 'k_jump'], ['B', 'k_bike'], ['F', 'k_bell'], ['C', 'k_roll'], ['Q', 'k_rope'], ['Q', 'k_lamp'], ['E', 'k_car'], ['E', 'k_e'], ['Enter', 'k_enter'], ['V', 'k_sign'], ['J', 'k_j'], ['O', 'k_phone'], ['I', 'k_i'], ['R', 'k_r'], ['M', 'k_m'], ['L', 'k_l'], ['1 – 0', 'k_num'], ['[ &nbsp;]', 'k_t'], ['N', 'k_n'], ['T', 'k_goal'], ['G', 'k_give'], ['U', 'k_cave'], ['P', 'k_photo'], ['K', 'k_report'], ['Z', 'k_z'], ['H', 'k_h'], ['Tab', 'k_tab'], ['Esc', 'k_esc']]; return h('div', 'keys', K.map(([k, s]) => `<span><kbd>${k}</kbd>${t(s)}</span>`).join('') + `<small style="grid-column:1/-1;margin-top:10px;color:#cfc7b8">${t('credits')}</small>`); }
   private title() {
     const box = h('div', 'in launch'); box.append(h('div','eyebrow','EINDHOVEN  &nbsp; / &nbsp;  NL  &nbsp; + &nbsp;  51°26′ N  5°29′ E'),h('h1', 'serif', 'Lichtstad'), h('p', 'sub', t('tag'))); const ready = this.mode !== 'load'; const row = h('div', 'row');
     if (ready) { const has = !!this.save.pos; row.append(h('button', 'big', has ? t('cont') : t('play'), () => this.begin(null))); row.append(h('button','sec shift',shift()+'  ↗',()=>{this.g.input.lock();this.scr.classList.add('off');this.visit(this.g.night.next??stores[0]);}));box.append(row,h('p','tease',tx('Altı dükkân. Altı kaset. Şehrin kayıp yayınını bul.','Six shops. Six tapes. Find the city’s lost broadcast.'))); const lv = h('div', 'row'); lv.style.marginTop = '14px'; const say = h('small', '', L2(LEVEL_NOTES[EASE.level])); say.style.cssText = 'color:#cfc7b8;font-size:14px;max-width:46ch'; const sg = h('div', 'seg'); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', tx('Zorluk', 'Difficulty')); for (const l of ['easy', 'normal', 'hard'] as const) { const b = h('button', l === EASE.level ? 'on' : '', L2(LEVEL_NAMES[l]), () => { this.level(l); [...sg.children].forEach((e, i) => { const y = (['easy', 'normal', 'hard'] as const)[i] === l; e.classList.toggle('on', y); e.setAttribute('aria-pressed', String(y)); }); say.textContent = L2(LEVEL_NOTES[l]); }); b.setAttribute('aria-pressed', String(l === EASE.level)); sg.append(b); } lv.append(h('b', '', tx('Zorluk', 'Difficulty')), sg, say); box.append(lv,this.langBtn(()=>this.title())); } else { const l = h('div'); this.step = h('div', '', t('loading')); this.step.style.marginBottom = '8px'; const b = h('div', 'bar', '<i></i>'); this.bar = b.firstChild as HTMLElement; l.append(this.step, b); box.append(l); }
@@ -214,7 +215,7 @@ export class UI {
   private openStoryMap(){this.scr.classList.add('off');this.openMap();}
   private journal() { if (this.busy) return; this.mode = 'menu'; this.hud.classList.add('off'); this.g.input.enabled = false; this.g.input.unlock(); const box = h('div', 'in'), row = h('div', 'row'); row.append(h('button', 'big', t('resume'), () => this.resume())); box.append(h('h2', 'serif', tx('Günlük', 'Journal')), row,h('h2','serif',tx('Mahalleden hikâyeler','Neighbourhood stories')),this.notebook(),this.tale.journal()); this.scr.replaceChildren(box); this.scr.classList.remove('off'); this.scr.scrollTop = 0; }
   private menu(list = false) {
-    if (this.busy) return; this.mode = 'menu'; this.hud.classList.add('off'); this.g.input.enabled = false; this.g.input.unlock(); this.store(); const box = h('div', 'in'); const row = h('div', 'row'); row.append(h('button', 'big', t('resume'), () => this.resume()), h('button', 'sec', t('map'), () => { this.scr.classList.add('off'); this.openMap(); }), h('button', 'sec', tx('Hareketler ve tuşlar', 'Moves and keys'), () => this.moves())); if(!this.g.rooms.inside&&!this.g.drive.in&&!this.g.trip.riding){
+    if (this.busy) return; this.mode = 'menu'; this.hud.classList.add('off'); this.g.input.enabled = false; this.g.input.unlock(); this.store(); const box = h('div', 'in'); const row = h('div', 'row'); row.append(h('button', 'big', t('resume'), () => this.resume()), h('button', 'sec', t('map'), () => { this.scr.classList.add('off'); this.openMap(); }), h('button', 'sec', tx('Hareketler ve tuşlar', 'Moves and keys'), () => this.moves()), h('button', 'sec', tx('Hata bildir', 'Report a bug'), () => this.report())); if(!this.g.rooms.inside&&!this.g.drive.in&&!this.g.trip.riding){
       const car=this.g.traffic.parkingSpot();
       if(car)row.append(h('button','sec',tx('Park yeri bul','Find a parked car'),()=>{
         this.scr.classList.add('off');this.g.input.lock();
@@ -316,7 +317,16 @@ export class UI {
     this.map.aim = (x, z, p, name) => { this.closeMap(); this.resume(); this.g.trip.cab.call(p ? { x: p.start?.[0] ?? p.x, z: p.start?.[1] ?? p.z, name: p.name, at: startOf(this.g, p) } : { x, z, name: name ?? tx('Seçtiğin yer', 'The place you picked') }); };
   }
   private closeMap() { if (this.map.open) { if (this.map.aim) { this.map.aim = null; this.mapBox.classList.remove('aim'); this.mapBox.querySelector('.mh span')!.textContent = t('mapHint'); } if(document.activeElement instanceof HTMLElement)document.activeElement.blur();this.map.open = false; this.mapBox.classList.add('off'); this.hud.classList.toggle('off', this.hidden); } }
+  /** a picture of the screen as it is now, and the window to write in. From the menu: of the game behind it. */
+  report() {
+    const g = this.g; if (this.busy || reporting() || g.grab || g.manual || this.mode === 'load') return;
+    if (this.mode === 'menu') { this.mode = 'play'; this.scr.classList.add('off'); this.hud.classList.toggle('off', this.hidden); }
+    const was = this.mode, p = g.hpos, q = g.quest.active, place = g.rooms.cur ? puzzleText(g.rooms.cur)[0] : PLACES.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]?.name;
+    const facts = { place, at: [p.x, p.y, p.z].map((v) => Math.round(v * 10) / 10).join(', '), doing: was === 'play' ? (g.drive.in ? 'driving' : g.trip.riding ? 'riding along' : g.player.biking ? 'cycling' : 'on foot') : was, puzzle: q?.id ?? '', story: g.story.step?.pz ?? '', friends: g.friends.online ? g.friends.list.length : 'alone', solved: this.save.done.length, time: this.clockText(), sky: this.save.sky ?? 'auto', picture: Q.QUALITY.fps + ' fps limit, ' + Math.round(g.tuner.ms) + ' ms a frame' };
+    g.grab = () => { const shot = snapshot(g.canvas); if (was === 'play') { this.mode = 'menu'; g.input.enabled = false; g.input.unlock(); } openReport(shot, facts, () => { if (was === 'play') this.resume(); }); };
+  }
   private key(e: KeyboardEvent) {
+    if (reporting() || this.g.grab) return; if (e.code === 'KeyK' && !e.metaKey && !e.ctrlKey && !e.repeat && !(this.mode === 'play' && this.fall.open > 0) && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) { e.preventDefault(); this.report(); return; }
     if(this.mode==='sheet'&&this.sheet){if(e.metaKey||e.ctrlKey)return;const T=e.target;if(e.code==='Escape'){e.preventDefault();this.sheet.leave();}else if(!(T instanceof HTMLInputElement||T instanceof HTMLTextAreaElement))this.sheet.key(e);return;}
     if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return;
     if(this.mode==='encounter'){this.conversation.key(e);return;}

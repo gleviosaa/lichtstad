@@ -37,7 +37,7 @@ if(current)delete metadata.migrations;
 metadata.assets={jwt};
 const form=new FormData();
 form.append('metadata',new Blob([JSON.stringify(metadata)],{type:'application/json'}));
-for(const file of [metadata.main_module,'tools/room-hub.mjs']){
+for(const file of [metadata.main_module,'cloudflare/reports.mjs','cloudflare/reports-page.mjs','tools/room-hub.mjs']){
   const code=readFileSync(new URL('../'+file,import.meta.url));
   form.append(file,new Blob([code],{type:'application/javascript+module'}),file);
 }
