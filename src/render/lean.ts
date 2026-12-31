@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { touchMode } from '../core/touch-mode';
 import { free } from '../core/free';
+import { canPark, known, take } from './park';
 
 // A phone stops a page that holds the whole city twice. Once the graphics card has a
 // building, puzzle or railway, the copy in main memory serves nobody: collision has its own.
@@ -27,13 +28,19 @@ let bench: { scene: THREE.Scene; cam: THREE.Camera; mat: THREE.Material; rt: THR
 export function lean(r: THREE.WebGLRenderer, root: THREE.Object3D) {
   if (!touchMode) return;
   bench ??= { scene: new THREE.Scene(), cam: new THREE.Camera(), mat: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false }), rt: new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }) };
-  const { scene, cam, mat, rt } = bench;
+  const { scene } = bench;
   root.traverse((o) => {
     const m = o as THREE.Mesh, g = m.geometry;
-    if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh /* its bounds are measured from the vertices */ || (m as THREE.InstancedMesh).isInstancedMesh || !g?.attributes.aMat || !leanGeometry(g, true)) return;
-    const q = new THREE.Mesh(g, mat); q.frustumCulled = false; scene.add(q);
+    if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh /* its bounds are measured from the vertices */ || (m as THREE.InstancedMesh).isInstancedMesh || !g?.attributes.aMat || (canPark && known(m)) || !leanGeometry(g, true)) return;
+    const still = [...Object.values(g.attributes), ...(g.index ? [g.index] : [])].every((a: any) => (a.data ?? a).usage === THREE.StaticDrawUsage); if (canPark && still && !take(m)) return;
+    const q = new THREE.Mesh(g, bench!.mat); q.frustumCulled = false; scene.add(q);
   });
-  if (!scene.children.length) return;
+  if (scene.children.length) flush(r);
+}
+/** straight to the graphics card */
+export const send = (r: THREE.WebGLRenderer) => (g: THREE.BufferGeometry) => { const q = new THREE.Mesh(g, bench!.mat); q.frustumCulled = false; bench!.scene.add(q); flush(r); };
+function flush(r: THREE.WebGLRenderer) {
+  const { scene, cam, rt } = bench!;
   const was = r.getRenderTarget();
   r.setRenderTarget(rt); r.render(scene, cam); r.setRenderTarget(was);
   scene.clear();

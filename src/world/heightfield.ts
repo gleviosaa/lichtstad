@@ -13,7 +13,7 @@ const NOWATER = -32768;
 export const DEEP = 14;
 /** laser-scanned terrain, surveyed water levels and the material class of every square metre of Eindhoven */
 export class Heightfield {
-  h!: Int16Array; wl!: Int16Array; ids!: Uint8Array; tex!: THREE.DataTexture; cells: { x: number; z: number; y: number; n: number }[] = [];
+  private h!: Int16Array; wl!: Int16Array; ids!: Uint8Array; tex!: THREE.DataTexture; cells: { x: number; z: number; y: number; n: number }[] = [];
   async load(L: Loader) {
     const [h, w, i] = await Promise.all([L.run({ k: 'grid', url: 'world/height.bin', w: GW, bytes: 2 * GW * GH, delta: true }, -9), L.run({ k: 'grid', url: 'world/wlevel.bin', w: GW, bytes: 2 * GW * GH, delta: false }, -9), L.run({ k: 'raw', url: 'world/ids.bin', bytes: WX * WZ }, -9)]);
     this.h = h.o; this.wl = w.o; this.ids = i.b; await sinkQuays(L.base, this.h, this.ids); await loadLids(L.base, this.h); const f = new Uint16Array(this.h.length); for (let k = 0; k < f.length; k++) f[k] = THREE.DataUtils.toHalfFloat(this.h[k] * 0.01 - YB);
@@ -27,7 +27,21 @@ export class Heightfield {
       const q = new THREE.DataTexture(o, mw, mh, THREE.RedFormat, THREE.UnsignedByteType); q.minFilter = q.magFilter = THREE.LinearFilter; q.unpackAlignment = 1; q.needsUpdate = true; G.uMistMap.value = q; }
     // coarse index of water bodies: culls the mirror pass and picks its plane
     const C = 16; for (let cz = 0; cz < GH - 1; cz += C) for (let cx = 0; cx < GW - 1; cx += C) { let s = 0, n = 0; for (let j = 0; j < C; j += 2) for (let q = 0; q < C; q += 2) { const v = this.wl[(cz + j) * GW + cx + q]; if (v !== NOWATER) { s += v; n++; } } if (n > 3) this.cells.push({ x: cx * 2 - HX + C, z: cz * 2 - HZ + C, y: (s / n) * 0.01 - YB, n }); }
-    if (touchMode) { this.packWater(); this.packSurfaces(); }
+    if (touchMode) { this.packWater(); this.packSurfaces(); this.packHeights(); }
+  }
+  // Heights in blocks of 8 by 8: the lowest one, and what every sample adds to it. Nearly all of them fit in one byte.
+  private lows?: Int16Array; private rise?: Int32Array; private adds!: Uint8Array;
+  private packHeights() {
+    const h = this.h, W = Math.ceil(GW / 8), H = Math.ceil(GH / 8), lows = new Int16Array(W * H), rise = new Int32Array(W * H), wide = new Uint8Array(W * H); let used = 0;
+    const each = (b: number, f: (v: number, i: number) => void) => { const x = (b % W) * 8, y = Math.floor(b / W) * 8; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) f(h[Math.min(GH - 1, y + j) * GW + Math.min(GW - 1, x + i)], j * 8 + i); };
+    for (let b = 0; b < W * H; b++) { let lo = 1e9, hi = -1e9; each(b, (v) => { if (v < lo) lo = v; if (v > hi) hi = v; }); lows[b] = lo; wide[b] = hi - lo > 255 ? 1 : 0; rise[b] = used; used += wide[b] ? 128 : 64; }
+    const adds = new Uint8Array(used); for (let b = 0; b < W * H; b++) { const o = rise[b], lo = lows[b]; if (wide[b]) { each(b, (v, i) => { adds[o + i] = (v - lo) & 255; adds[o + 64 + i] = (v - lo) >> 8; }); rise[b] = ~o; } else each(b, (v, i) => { adds[o + i] = v - lo; }); }
+    this.lows = lows; this.rise = rise; this.adds = adds; this.h = new Int16Array(0); free(h);
+  }
+  /** one sample of the survey, in centimetres */
+  sample(k: number) {
+    if (!this.rise) return this.h[k]; const j = (k / GW) | 0, i = k - j * GW, b = (j >> 3) * ((GW + 7) >> 3) + (i >> 3), o = this.rise[b], q = ((j & 7) << 3) | (i & 7);
+    return this.lows![b] + (o >= 0 ? this.adds[o + q] : this.adds[~o + q] + this.adds[~o + 64 + q] * 256);
   }
   private waterOffsets?: Int32Array;
   // Preserve the full survey at the shoreline. Most 64-sample runs are dry.
@@ -57,8 +71,8 @@ export class Heightfield {
   at(x: number, z: number) { const y = lidAt(x, z), f = this.floor(x, z); return y > f ? y : f; }
   /** height of the ground itself, the floor where there is a tunnel */
   floor(x: number, z: number) {
-    const u = Math.max(0, Math.min(GW - 1.001, (x + HX) * 0.5)), v = Math.max(0, Math.min(GH - 1.001, (z + HZ) * 0.5)); const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * GW + i, h = this.h;
-    return ((h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + GW] * (1 - a) + h[k + GW + 1] * a) * b) * 0.01 - YB;
+    const u = Math.max(0, Math.min(GW - 1.001, (x + HX) * 0.5)), v = Math.max(0, Math.min(GH - 1.001, (z + HZ) * 0.5)); const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * GW + i;
+    return ((this.sample(k) * (1 - a) + this.sample(k + 1) * a) * (1 - b) + (this.sample(k + GW) * (1 - a) + this.sample(k + GW + 1) * a) * b) * 0.01 - YB;
   }
   /** openings in the ground: ramps (always open) and halls below them (only for someone already underneath) */
   holes: { x: number; z: number; ux: number; uz: number; a: number; b: number; below: number }[] = [];

@@ -18,6 +18,7 @@ import { Warm } from '../render/warm';
 import * as THREE from 'three';
 import { G } from '../render/globals';
 import { touchMode } from '../core/touch-mode';
+import { borrowed, packed, park, unpackNear } from '../render/park';
 import { QUALITY } from '../render/quality';
 import { Loader } from '../world/loader';
 import { Ground } from '../world/ground';
@@ -79,7 +80,7 @@ import { Rooms } from './rooms';
 import { Story } from './story'; import { Tuner } from './tuner';
 import type { Sound } from '../core/audio';
 import { runBot } from './bot';
-import { lean } from '../render/lean';
+import { lean, send } from '../render/lean';
 import { damp, sat, smooth } from '../core/noise';
 
 export class Game {
@@ -98,10 +99,10 @@ export class Game {
     prog(0.16, 'Surveying Eindhoven'); { const S = touchMode ? new Loader(1) : L; await this.hf.load(S); if (S !== L) S.close(); } if (touchMode) this.r.initTexture(this.hf.tex); /* frees its staging copy before the city arrives */ log('terrain'); this.spawn.y = this.hf.at(this.spawn.x, this.spawn.z); this.ground.update(this.spawn.x, this.spawn.z); const cityP = this.city.init();
     this.atmo = new Atmosphere(this.r, this.scene); const at = await aer; at.flipY = false; at.wrapS = at.wrapT = THREE.MirroredRepeatWrapping; at.anisotropy = 8; at.colorSpace = THREE.NoColorSpace; at.needsUpdate = true; G.uAerial.value = at;
     prog(0.3, 'Laying klinkers'); await tick(); this.terrain = new Terrain(this.hf); this.scene.add(this.terrain.group); this.grass = new Grass(this.hf); this.scene.add(this.grass.group); this.water = new Water(this.r, this.hf, (await water).b); this.scene.add(this.water.mesh); this.paint = new Paint((await paint).b); this.scene.add(this.paint.group); log('ground');
-    prog(0.42, 'Planting 189 000 trees'); await tick(); this.forest = new Forest(this.r, this.hf, (await trees).b); this.scene.add(this.forest.group); this.shrubs = new Shrubs(this.hf); this.scene.add(this.shrubs.group); log('trees'); prog(0.55, 'Hanging 37 212 street lamps'); await tick(); this.lampMap = new LampMap(); this.lampMap.lamps((await lamps).b); const lm = placeLandmarks(this.hf, this.ph, this.lampMap); for (const st of lm.steps) { st(); lean(this.r, lm.group); await tick(); } this.lm = lm.at; this.lmGroup = lm.group; this.lmUpdate = lm.update; this.scene.add(lm.group); log('landmarks'); this.scene.add(this.lampMap.glow); log('lamps');
+    prog(0.42, 'Planting 189 000 trees'); await tick(); this.forest = new Forest(this.r, this.hf, (await trees).b); this.scene.add(this.forest.group); this.shrubs = new Shrubs(this.hf); this.scene.add(this.shrubs.group); log('trees'); prog(0.55, 'Hanging 37 212 street lamps'); await tick(); this.lampMap = new LampMap(); this.lampMap.lamps((await lamps).b); const lm = placeLandmarks(this.hf, this.ph, this.lampMap); for (const st of lm.steps) { st(); lean(this.r, lm.group); await tick(); await packed(); } this.lm = lm.at; this.lmGroup = lm.group; this.lmUpdate = lm.update; this.scene.add(lm.group); log('landmarks'); this.scene.add(this.lampMap.glow); log('lamps');
     prog(0.62, 'Raising 102 101 buildings'); await cityP; this.scene.add(this.city.group); log('city');
     prog(0.88, 'Waking the lamplighter'); await heroP; this.hero.root.add(this.bike.group); this.scene.add(this.hero.root, this.hero.scarf.mesh); if (this.hero.lantern && !this.hero.lantern.parent) this.scene.add(this.hero.lantern);
-    this.player = new Player(this.ph); this.player.eject = () => { this.drive.drop(); this.trip.drop(); if (this.lampRun) this.lampRun.n = 0; }; this.fx = new FX(); this.scene.add(this.fx.group, this.skids.mesh); this.touch = new Touch(this); this.scene.add(this.touch.group); this.rooms = new Rooms(this); this.quest = new Quest(this); for (const p of this.quest.build()) { lean(this.r, p.group); lean(this.r, this.quest.outdoors); await tick(); } this.quest.outdoors.add(stands(this.hf, this.ph, this.lampMap)); lean(this.r, this.quest.outdoors); this.lampMap.bake(); log('puzzles');
+    this.player = new Player(this.ph); this.player.eject = () => { this.drive.drop(); this.trip.drop(); if (this.lampRun) this.lampRun.n = 0; }; this.fx = new FX(); this.scene.add(this.fx.group, this.skids.mesh); this.touch = new Touch(this); this.scene.add(this.touch.group); this.rooms = new Rooms(this); this.quest = new Quest(this); for (const p of this.quest.build()) { lean(this.r, p.group); lean(this.r, this.quest.outdoors); await tick(); await packed(); } this.quest.outdoors.add(stands(this.hf, this.ph, this.lampMap)); lean(this.r, this.quest.outdoors); this.lampMap.bake(); log('puzzles');
     prog(0.90, 'Opening the roads'); await tick();
     this.traffic = new Traffic(this, new Roads((await roads).b), carLods); this.radar.build(); this.route = new Route(this, this.traffic.roads); this.lampRun = new LampRun(this); this.jobs = new Jobs(this); this.scene.add(this.traffic.group);
     prog(0.91, 'Preparing the stations'); await tick();
@@ -115,7 +116,7 @@ export class Game {
   }
   /** The first picture needs some sixty shaders and most textures of the city. On a phone they are built one after another, with a breath in between. */
   private async easeIn(prog: (p: number, s: string) => void) {
-    /* rooms and quays; whatever dents, dyes or flutters keeps its data */ this.scene.traverse((o) => { if (/^(puzzle-|banks$|season$)/.test(o.name)) lean(this.r, o); }); this.cam.updateMatrixWorld(true); this.scene.updateMatrixWorld(true);
+    /* rooms and quays; whatever dents, dyes or flutters keeps its data */ this.scene.traverse((o) => { if (/^(puzzle-|banks$|season$)/.test(o.name)) lean(this.r, o); }); this.cam.updateMatrixWorld(true); this.scene.updateMatrixWorld(true); borrowed(this.scene); await unpackNear(this.cam.position, send(this.r));
     // An empty city goes through once: it makes the sky's light, the shadow map and the pictures the shaders read from.
     const off = this.scene.children.filter((o) => o.visible && !(o as THREE.Light).isLight && o !== this.atmo.dome); for (const o of off) o.visible = false; this.show(0, true); for (const o of off) o.visible = true; await new Promise((r) => setTimeout(r, 0));
     const w = new Warm(this.r, this.scene, this.cam, this.pipe.shadows, this.pipe), at = new THREE.Sphere();
@@ -128,9 +129,10 @@ export class Game {
     console.log('[boot] warmed ' + n.join('/'));
   }
   /** wait until the streamer has filled the surroundings of a place */
-  async settle(p: THREE.Vector3, max = 15000) { const t = performance.now(); const c = this.cam.clone(); c.position.copy(p); do { this.city.update(c, p); this.ground.update(p.x, p.z); await new Promise((r) => setTimeout(r, 30)); } while ((!this.city.ready(p) || !this.ground.ready) && performance.now() - t < max); this.pipe.shadows.force = 4; }
+  async settle(p: THREE.Vector3, max = 15000) { const t = performance.now(); const c = this.cam.clone(); c.position.copy(p); do { this.city.update(c, p); this.ground.update(p.x, p.z); await new Promise((r) => setTimeout(r, 30)); } while ((!this.city.ready(p) || !this.ground.ready) && performance.now() - t < max); if (touchMode && this.ready) await unpackNear(p, send(this.r)); this.pipe.shadows.force = 4; }
   /** k: pixels per point, for a picture larger than the window */
   resize(k = 0) { const w = innerWidth, h = innerHeight; const inner = k || Math.min(devicePixelRatio, touchMode ? 1 : 1.25), dpr = k || (touchMode || !this.pipe.taa ? inner : Math.min(devicePixelRatio, this.pipe.sharp)); this.r.setPixelRatio(1); this.r.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.pipe.setSize(w, h, dpr, inner); }
+  /** far buildings leave the graphics card of a phone */ private parkT = 0; private put: ((g: THREE.BufferGeometry) => void) | null = null;
   private last = 0; private lastPost = new THREE.Vector3(1e9, 0, 0);
   private away = 0;
   /** a window nobody looks at must not keep the graphics card busy: 4 frames a second without focus, 30 behind a menu */
@@ -157,7 +159,7 @@ export class Game {
   }
   /** on or off the own bicycle */
   ride() { if (this.scooters.riding) { this.scooters.end(); return; } const L = this.life.bike; if (!this.player.biking) { this.bike.use(L.style, L.paint); this.player.rideK = this.bike.style.k; } this.player.mount(); }
-  frame(dt: number) {
+  frame(dt: number) { if (touchMode && (this.parkT -= dt) < 0) { this.parkT = 0.25; park(this.cam.position, this.put ??= send(this.r)); }
     if (this.still) { this.r.info.reset(); this.input.poll(); this.ui?.update(dt); this.input.end(); this.show(0, !this.rooms.inside); return; }
     this.clock += dt; G.uTime.value = this.clock; this.r.info.reset(); const P = this.player, inp = this.input; inp.poll();
     if (this.hold) { P.pos.copy(this.hold); P.prev.copy(this.hold); P.vel.set(0, 0, 0); } else { P.update(dt, inp, this.rig.yaw); if (this.drive.in) this.drive.update(dt); } for (const m of this.ph.movers) if (m.center.distanceToSquared(this.cam.position) < 1.4e6) m.sync(); P.render(this.hpos); G.uPlayer.value.copy(this.hpos);

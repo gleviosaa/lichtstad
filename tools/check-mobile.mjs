@@ -20,6 +20,15 @@ try {
   assert.ok(used < survey.byteLength);
   console.log('Verified', n, 'water levels in', (used / 2**20).toFixed(1), 'MiB');
 
+  const rawH = gunzipSync(readFileSync('public/world/height.bin')), heights = new Int16Array(n);
+  for (let i = 0; i < n; i++) heights[i] = rawH[i] | (rawH[n + i] << 8);
+  // the file holds differences along each row, from the row above at its start
+  for (let i = 0; i < n; i++) heights[i] += i % GW ? heights[i - 1] : i ? heights[i - GW] : 0;
+  heights[5] = -30000; heights[n - 3] = 30000; // steps that need two bytes
+  hf.h = heights.slice(); hf.packHeights();
+  for (let i = 0; i < n; i++) if (hf.sample(i) !== heights[i]) assert.fail('Changed height at ' + i);
+  console.log('Verified', n, 'heights in', ((hf.adds.byteLength + hf.lows.byteLength + hf.rise.byteLength) / 2**20).toFixed(1), 'MiB');
+
   const { WX, WZ, HX, HZ } = await vite.ssrLoadModule('/src/render/globals.ts');
   const surfaces = gunzipSync(readFileSync('public/world/ids.bin'));
   hf.ids = surfaces;

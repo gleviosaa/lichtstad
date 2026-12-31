@@ -15,7 +15,7 @@ export class Shadows {
   frame = 0;
   force = 4; /** 2 = distant cascades refresh half as often */ lazy = 1;
   /** texels along one side of a cascade */ tile = 0;
-  private swapped: [THREE.Mesh, THREE.Material][] = [];
+  private swapped: THREE.Mesh[] = []; private mats: THREE.Material[] = []; // kept from frame to frame
   private fallback = new THREE.MeshDepthMaterial();
   constructor(private renderer: THREE.WebGLRenderer) {
     this.size(touchMode ? 512 : 2048);
@@ -61,7 +61,7 @@ export class Shadows {
     if (this.force > 0) this.force--;
     for (const m of this.casters) {
       if (!m.visible) continue;
-      this.swapped.push([m, m.material as THREE.Material]);
+      this.swapped.push(m); this.mats.push(m.material as THREE.Material);
       m.material = (m as any).customShadow || (m.material as any).depthMat || this.fallback;
     }
     const bg = scene.background, env = scene.environment, fog = scene.fog;
@@ -73,14 +73,14 @@ export class Shadows {
       this.rt.viewport.set(x, y, TILE, TILE); this.rt.scissor.set(x, y, TILE, TILE); this.rt.scissorTest = true;
       R.setRenderTarget(this.rt);
       R.clear(true, true, false);
-      for (const [m] of this.swapped) if ((m as any).maxCascade !== undefined) (m as any)._v = m.visible, m.visible = i <= (m as any).maxCascade;
+      for (const m of this.swapped) if ((m as any).maxCascade !== undefined) (m as any)._v = m.visible, m.visible = i <= (m as any).maxCascade;
       R.render(scene, this.cams[i]);
-      for (const [m] of this.swapped) if ((m as any).maxCascade !== undefined) m.visible = (m as any)._v;
+      for (const m of this.swapped) if ((m as any).maxCascade !== undefined) m.visible = (m as any)._v;
     }
     R.autoClear = ac;
     scene.background = bg; scene.environment = env; scene.fog = fog;
-    for (const [m, mat] of this.swapped) m.material = mat;
-    this.swapped.length = 0;
+    for (let i = 0; i < this.swapped.length; i++) this.swapped[i].material = this.mats[i];
+    this.swapped.length = this.mats.length = 0;
     R.setRenderTarget(null);
   }
 }

@@ -1,3 +1,4 @@
+import { touchMode } from '../core/touch-mode';
 import * as THREE from 'three';
 import { Geo, archMat } from './geo';
 import { ID, type Heightfield } from './heightfield';
@@ -9,7 +10,7 @@ import { EX, G, HX } from '../render/globals';
 interface Hold { e: Edge; s: number; x: number; z: number; y: number }
 interface Portal { x: number; z: number; nx: number; nz: number; lo: number; hi: number; /** ground at both feet */ fl: number; fh: number; top: number; h: Hold[]; v: number[]; bare: boolean }
 interface Cell { P: Portal[]; W: number[]; x: number; z: number; o: THREE.Group | null }
-const CELL = 192, STEP = 54, HEAD = 0.29, WIRE = 5.5 + HEAD, CARRY = 6.85 + HEAD, BEAM = 7.55 + HEAD, REACH = 760;
+const CELL = 192, STEP = 54, HEAD = 0.29, WIRE = 5.5 + HEAD, CARRY = 6.85 + HEAD, BEAM = 7.55 + HEAD, REACH = touchMode ? 300 : 760;
 const FOOT_OK = new Set<number>([ID.none, ID.rail, ID.gravel, ID.dirt, ID.grass, ID.meadow, ID.shrub, ID.forest, ID.yard, ID.sand, ID.tiles, ID.concrete, ID.flower]);
 /** Height of the track along a way with ground heights Y at distances D. Under a viaduct the ground falls to the street and the track does not: hollows of up to a quarter of a kilometre that are more than two metres deep are bridged. */
 export function trackLevel(D: ArrayLike<number>, Y: number[], w = 135) {
@@ -78,6 +79,6 @@ export class Catenary {
   }
   /** one stretch at a time comes and goes with the distance */
   update(dt: number, x: number, z: number) {
-    if ((this.t -= dt) > 0) return; this.t = 0.12; let b: Cell | null = null, bd = REACH; for (const c of this.cells.values()) { const d = Math.hypot(c.x - x, c.z - z); if (!c.o) { if (d < bd) { bd = d; b = c; } } else if (d > REACH + 160) { this.group.remove(c.o); c.o.traverse((q: any) => q.geometry?.dispose()); c.o = null; } } if (b) this.build(b);
+    if ((this.t -= dt) > 0) return; this.t = touchMode ? 0.7 : 0.12; let b: Cell | null = null, bd = REACH; for (const c of this.cells.values()) { const d = Math.hypot(c.x - x, c.z - z); if (!c.o) { if (d < bd) { bd = d; b = c; } } else if (d > REACH + 160) { this.group.remove(c.o); c.o.traverse((q: any) => q.geometry?.dispose()); c.o = null; } } if (b) this.build(b);
   }
 }

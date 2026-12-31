@@ -61,7 +61,7 @@ export interface Dress { inst: Float32Array; plates: Plate[]; solid: number[] }
 /** adds what the survey leaves out to the objects of one tile. Always the same result for the same tile. Yields now and then, so that the caller can spread the work over frames. */
 export function* dress(k: number, X: number, Z: number, I: Float32Array, hf: Heightfield): Generator<void, Dress> {
   const out: number[] = [], plates: Plate[] = [], solid: number[] = []; const x0 = X - TILE / 2, z0 = Z - TILE / 2, inT = (x: number, z: number) => x >= x0 && z >= z0 && x < x0 + TILE && z < z0 + TILE; const id = (x: number, z: number) => hf.id(x, z);
-  const near = (L: number[][], x: number, z: number, f = 1) => L.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < (r * f) ** 2); const clear = (x: number, z: number) => !near(KEEP, x, z) && !near(DOORS, x, z);
+  const near = (L: number[][], x: number, z: number, f = 1) => L.some((q) => (x - q[0]) ** 2 + (z - q[1]) ** 2 < (q[2] * f) ** 2); const clear = (x: number, z: number) => !near(KEEP, x, z) && !near(DOORS, x, z);
   const put = (t: number, x: number, z: number, yaw: number, v = 0, dy = 0) => { out.push(x, hf.at(x, z) + dy, z, yaw, t, v); }; const wall = (x: number, z: number, yaw: number, a: number, h: number, b: number) => solid.push(x, hf.at(x, z), z, yaw, a, h, b);
   const taken: number[][] = []; for (let o = 0; o < I.length; o += 6) if (I[o + 4] !== 12) taken.push([I[o], I[o + 2], I[o + 4] === 10 ? 2.6 : I[o + 4] === 5 || I[o + 4] === 6 ? 1.5 : 0.7]); const open = (x: number, z: number, r: number) => { for (const [a, b, q] of taken) if ((x - a) ** 2 + (z - b) ** 2 < (r + q) ** 2) return false; taken.push([x, z, r]); return true; };
   /** all of a footprint on allowed ground */

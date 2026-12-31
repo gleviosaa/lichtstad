@@ -33,12 +33,12 @@ export class Stands {
 }
 
 /** a course is put up when the player comes this near, and taken down when they are that far */
-const UP_AT = touchMode ? 200 : 320, DOWN_AT = UP_AT * 1.6;
+const UP_AT = touchMode ? 140 : 320, DOWN_AT = UP_AT * 1.6;
 /** The street courses: thirty-two of them, each beside a place that gave it its idea. Nothing of them exists until somebody comes near. */
 export class Enigmas extends PuzzleProgress {
   private companion = new Companion();
   private nextDayCheck = 0;
-  private wait = 0;
+  private wait = 0; /** a phone first gets the street itself on screen */ later(s: number) { this.wait = Math.max(this.wait, this.g.clock + s); }
   private known: Stop[] | null = null;
   constructor(private g: Game) { super(amount => g.wallet.earn(amount)); }
   get list() { return (this.known ??= stops(this.g)); }
@@ -64,7 +64,7 @@ export class Enigmas extends PuzzleProgress {
   update() {
     const g = this.g, t = g.clock, out = !g.rooms.inside;
     if (t >= this.nextDayCheck) { this.nextDayCheck = t + 5; if (this.album.refresh()) for (const c of this.list) if (c.p && this.special(c.e) && g.quest.active !== c.p) this.drop(c); }
-    this.companion.update(g, this.album, out); if (!out || t < this.wait) return; this.wait = t + 0.4;
+    this.companion.update(g, this.album, out); if (!out || t < this.wait) return; this.wait = t + (touchMode ? 3 : 0.4);
     const h = g.hpos; let near: Stop | null = null, nd = UP_AT;
     for (const c of this.list) { const d = Math.hypot(c.x - h.x, c.z - h.z); if (c.p) { if (d > DOWN_AT) this.drop(c); } else if (d < nd) { nd = d; near = c; } }
     if (near) this.raise(near); // one at a time, so that no frame carries two
